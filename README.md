@@ -3,14 +3,14 @@
 **Ligue seu ambiente de dev e IA com 1 clique. Desligue e recupere seu PC.**
 
 O Workmode vive na bandeja do sistema e na CLI para separar trabalho e lazer na mesma máquina. Com um clique, sobe ou
-encerra todo o seu ambiente de desenvolvimento e IA (WSL dedicada, Docker, agentes e Ollama) — em modo nativo ou isolado —
+encerra todo o seu ambiente de desenvolvimento e IA (WSL dedicada, Docker, agentes e Ollama),
 devolvendo RAM, CPU e VRAM ao fim do expediente com métricas em tempo real.
 
 > **One click to enter work mode. One click to get your PC back.**
 >
 > Workmode lives in your system tray and CLI to keep work and personal life cleanly separated on the same machine. With a
-> single click, start or shut down your entire dev and AI stack (dedicated WSL, Docker, AI agents, and Ollama) — native or
-> isolated — reclaiming RAM, CPU, and VRAM when you clock out, with real-time resource stats.
+> single click, start or shut down your entire dev and AI stack (dedicated WSL, Docker, AI agents, and Ollama),
+> reclaiming RAM, CPU, and VRAM when you clock out, with real-time resource stats.
 
 ## Situação
 
