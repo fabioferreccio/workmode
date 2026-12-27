@@ -22,15 +22,15 @@ $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $env:WSL_UTF8 = '1'
 
-. "$PSScriptRoot\lib\common.ps1"
-. "$PSScriptRoot\lib\runner.ps1"
-foreach ($name in 'wsl', 'vcredist', 'maestri', 'ollama-dir', 'edge', 'accounts') { . "$PSScriptRoot\windows\machine\$name.ps1" }
-foreach ($name in 'wslconfig', 'ollama-env', 'ollama', 'ollama-models', 'vscode', 'distro', 'linux') { . "$PSScriptRoot\windows\user\$name.ps1" }
+. "$PSScriptRoot\components\windows\lib\common.ps1"
+. "$PSScriptRoot\components\windows\lib\runner.ps1"
+foreach ($name in 'wsl', 'vcredist', 'maestri', 'ollama-dir', 'edge', 'accounts') { . "$PSScriptRoot\components\windows\machine\$name.ps1" }
+foreach ($name in 'wslconfig', 'ollama-env', 'ollama', 'ollama-models', 'vscode', 'distro', 'linux') { . "$PSScriptRoot\components\windows\user\$name.ps1" }
 
 try {
     $script:Root = $PSScriptRoot
     $script:ProfileFile = (Resolve-Path -LiteralPath $ProfilePath).ProviderPath
-    $script:P = Read-SetupProfile $script:ProfileFile (Join-Path $PSScriptRoot 'config\schema.json')
+    $script:P = Read-SetupProfile $script:ProfileFile (Join-Path $PSScriptRoot 'schema\profile.schema.json')
     exit (Invoke-Setup -Mode $PSCmdlet.ParameterSetName -Only $Only -Overwrite $Overwrite)
 } catch {
     Write-Host "ERRO: $($_.Exception.Message)" -ForegroundColor Red

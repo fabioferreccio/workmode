@@ -28,7 +28,7 @@ check_shell() {
 write_bashrc() {
   new_tmp
   wanted_block > "$TMP/block"
-  python3 -IB "$ROOT/wsl/lib/textconf.py" block "$HOME/.bashrc" "$TMP/block" > "$TMP/new"
+  python3 -IB "$ROOT/lib/textconf.py" block "$HOME/.bashrc" "$TMP/block" > "$TMP/new"
   replace_file "$HOME/.bashrc" "$TMP/new"
 }
 apply_shell() {

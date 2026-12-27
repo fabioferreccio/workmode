@@ -14,7 +14,7 @@ function Invoke-Setup {
     $Only = @($Only | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
     $Overwrite = @($Overwrite | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
     $names = @($script:Components | ForEach-Object { $_.Name })
-    # Nomes que não são do Windows seguem para o wsl/setup.sh, que os valida
+    # Nomes que não são do Windows seguem para o components/linux/setup.sh, que os valida
     $script:LinuxOnly = @($Only | Where-Object { $names -notcontains $_ })
     $script:LinuxOverwrite = @($Overwrite | Where-Object { $names -notcontains $_ })
     foreach ($n in $script:LinuxOnly + $script:LinuxOverwrite) { if ($n -notmatch '^[a-z][a-z-]*$') { throw "Componente desconhecido: $n" } }

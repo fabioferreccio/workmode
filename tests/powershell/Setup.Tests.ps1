@@ -10,10 +10,10 @@ BeforeAll {
     # Comandos que só existem no Windows
     function Get-LocalUser { param($Name) } ; function New-LocalUser { param($Name, $Password) }
     function Add-LocalGroupMember { param($SID, $Member) } ; function Get-LocalGroupMember { param($SID) }
-    . "$RepoRoot/lib/common.ps1"; . "$RepoRoot/lib/runner.ps1"
+    . "$RepoRoot/components/windows/lib/common.ps1"; . "$RepoRoot/components/windows/lib/runner.ps1"
     # Na mesma ordem do setup.ps1
     foreach ($m in [regex]::Matches([IO.File]::ReadAllText("$RepoRoot/setup.ps1"), 'foreach \(\$name in ([^)]+)\).*windows\\(\w+)')) {
-        foreach ($n in $m.Groups[1].Value -replace "[' ]" -split ',') { . "$RepoRoot/windows/$($m.Groups[2].Value)/$n.ps1" }
+        foreach ($n in $m.Groups[1].Value -replace "[' ]" -split ',') { . "$RepoRoot/components/windows/$($m.Groups[2].Value)/$n.ps1" }
     }
 
     function New-TestProfile {
@@ -23,7 +23,7 @@ BeforeAll {
     }
     function Start-Run {
         param([string]$Kind, [string]$Mode, [string[]]$Only = @(), [string[]]$Overwrite = @(), [scriptblock]$Edit = {})
-        $script:P = Read-SetupProfile (New-TestProfile $Kind $Edit) "$RepoRoot/config/schema.json"
+        $script:P = Read-SetupProfile (New-TestProfile $Kind $Edit) "$RepoRoot/schema/profile.schema.json"
         $script:Root = 'C:\setup'; $script:ProfileFile = 'C:\p.json'; $script:LogFile = $null; $script:Out = @(); $script:Mutations = @()
         Invoke-Setup -Mode $Mode -Only $Only -Overwrite $Overwrite
     }
@@ -34,7 +34,7 @@ Describe 'Arquivo <Name>' -ForEach $files {
         $errors = $null; [void][Management.Automation.Language.Parser]::ParseFile($File, [ref]$null, [ref]$errors); $errors | Should -BeNullOrEmpty
     }
     It 'só altera o sistema dentro de Invoke-Change' {
-        if ($File -notmatch 'windows') { return }
+        if ($File -notmatch 'windows[/\\](machine|user)') { return }
         $ast = [Management.Automation.Language.Parser]::ParseFile($File, [ref]$null, [ref]$null)
         $mutating = '^(Set-EnvVar|Install-Package|Write-TextFile|Backup-File|Invoke-Checked|New-Item|New-ItemProperty|Set-ItemProperty|Remove-Item|Move-Item|Copy-Item|Set-Content|Add-Content|Out-File|New-LocalUser|Add-LocalGroupMember|Stop-Process|Set-Acl|Start-Process)$'
         $bad = $ast.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -match $mutating }, $true) | Where-Object {
@@ -45,7 +45,7 @@ Describe 'Arquivo <Name>' -ForEach $files {
 }
 Describe 'Execução' {
     It 'todos os arquivos de componente são carregados' {
-        $script:Components.Count | Should -Be @(Get-ChildItem "$RepoRoot/windows" -Recurse -Filter *.ps1).Count
+        $script:Components.Count | Should -Be @(Get-ChildItem "$RepoRoot/components/windows/machine", "$RepoRoot/components/windows/user" -Filter *.ps1).Count
     }
     BeforeEach {
         $script:Admin = $false; $script:UserEnv = @{}; $script:MachineEnv = @{}; $script:Tags = @(); $script:Apps = ''; $script:HasDistro = $false
@@ -133,7 +133,7 @@ Describe '.wslconfig' {
     }
 }
 Describe 'Perfil' {
-    It 'os dois exemplos são válidos' { foreach ($k in 'primary', 'secondary') { { Read-SetupProfile "$RepoRoot/config/$k.example.json" "$RepoRoot/config/schema.json" } | Should -Not -Throw } }
+    It 'os dois exemplos são válidos' { foreach ($k in 'primary', 'secondary') { { Read-SetupProfile "$RepoRoot/config/$k.example.json" "$RepoRoot/schema/profile.schema.json" } | Should -Not -Throw } }
     It 'recusa: <Why>' -ForEach @(
         @{ Why = 'porta como texto'; Edit = { param($p) $p.ollama.port = '1' } }
         @{ Why = 'campo desconhecido'; Edit = { param($p) $p | Add-Member senha x } }
@@ -141,5 +141,5 @@ Describe 'Perfil' {
         @{ Why = 'quebra de linha no fim'; Edit = { param($p) $p.wsl.memory = "8GB`n" } }
         @{ Why = 'variável fora de OLLAMA_*'; Edit = { param($p) $p.ollama.env | Add-Member PATH x } }
         @{ Why = 'secundário na 11434'; Edit = { param($p) $p.mode = 'secondary' } }
-    ) { $f = New-TestProfile 'primary' $Edit; { Read-SetupProfile $f "$RepoRoot/config/schema.json" } | Should -Throw '*Perfil inválido*' }
+    ) { $f = New-TestProfile 'primary' $Edit; { Read-SetupProfile $f "$RepoRoot/schema/profile.schema.json" } | Should -Throw '*Perfil inválido*' }
 }

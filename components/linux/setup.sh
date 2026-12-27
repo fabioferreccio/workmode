@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Setup do ambiente dentro do WSL2. Normalmente é chamado pelo setup.ps1.
 set -uo pipefail
-ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 COMPONENTS=(packages wsl-conf docker nvidia node shell claude codex codex-config agy gh glab lazygit lazydocker git ssh workspace rag-local skills ollama-link)
 
 usage() {
@@ -40,12 +40,12 @@ command -v python3 > /dev/null || { echo "Falta o python3: sudo apt install -y p
 [[ -f $PROFILE_FILE ]] || { echo "Perfil não encontrado: '$PROFILE_FILE'" >&2; exit 1; }
 PROFILE_FILE=$(realpath "$PROFILE_FILE")
 
-# shellcheck source=wsl/lib/common.sh
-. "$ROOT/wsl/lib/common.sh"
+# shellcheck source=components/linux/lib/common.sh
+. "$ROOT/lib/common.sh"
 if ! errors=$(profile check); then printf 'Perfil inválido:\n%s\n' "$errors" >&2; exit 1; fi
 for name in "${COMPONENTS[@]}"; do
   # shellcheck disable=SC1090
-  . "$ROOT/wsl/components/$name.sh"
+  . "$ROOT/steps/$name.sh"
 done
 export PATH="$HOME/.local/bin:$PATH"
 umask 022

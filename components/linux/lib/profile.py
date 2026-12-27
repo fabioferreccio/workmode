@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lê e valida o perfil JSON (subconjunto de JSON Schema usado em config/schema.json).
+"""Lê e valida o perfil JSON (subconjunto de JSON Schema usado em schema/profile.schema.json).
 
 Uso: profile.py <perfil> check | get <caminho.com.pontos> | areas | skills | render <modelo> <raiz>
 """
@@ -52,7 +52,7 @@ def main(argv):
     path, command, *args = argv
     profile = json.loads(Path(path).read_text(encoding="utf-8-sig"))
     if command == "check":
-        schema = json.loads((Path(__file__).parents[2] / "config/schema.json").read_text(encoding="utf-8"))
+        schema = json.loads((Path(__file__).parents[3] / "schema/profile.schema.json").read_text(encoding="utf-8"))
         errors = check(profile, schema)
         print("\n".join(errors), end="\n" if errors else "")
         return 1 if errors else 0

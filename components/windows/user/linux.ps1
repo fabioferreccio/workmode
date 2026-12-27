@@ -12,7 +12,7 @@ function ConvertTo-LinuxPath {
 }
 function Invoke-LinuxSetup {
     param([string]$Flag, [switch]$Show)
-    $list = @('-d', $script:P.wsl.distro, '--', 'bash', "$(ConvertTo-LinuxPath $script:Root)/wsl/setup.sh", '--profile', (ConvertTo-LinuxPath $script:ProfileFile), $Flag)
+    $list = @('-d', $script:P.wsl.distro, '--', 'bash', "$(ConvertTo-LinuxPath $script:Root)/components/linux/setup.sh", '--profile', (ConvertTo-LinuxPath $script:ProfileFile), $Flag)
     if ($script:LinuxOnly) { $list += '--only', ($script:LinuxOnly -join ',') }
     if ($script:LinuxOverwrite) { $list += '--overwrite', ($script:LinuxOverwrite -join ',') }
     if (-not $Show) { return (Invoke-Native 'wsl.exe' $list).Code }
@@ -31,6 +31,6 @@ Register-Component -Name 'linux' -Scope User -Check {
 } -Apply {
     if (-not (Test-Distro)) { Write-Line '    Aguardando a distribuição'; return }
     if ($script:Mode -eq 'Apply') {
-        Invoke-Change 'rodar wsl/setup.sh --apply' { if ((Invoke-LinuxSetup '--apply' -Show) -eq 1) { throw 'houve erro no WSL; veja acima' } }
+        Invoke-Change 'rodar components/linux/setup.sh --apply' { if ((Invoke-LinuxSetup '--apply' -Show) -eq 1) { throw 'houve erro no WSL; veja acima' } }
     } else { [void](Invoke-LinuxSetup '--dry-run' -Show) }
 }

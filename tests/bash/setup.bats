@@ -12,7 +12,7 @@ setup() {
   P="$T/perfil.json"; cp "$ROOT/config/primary.example.json" "$P"
 }
 edit() { jq "$1" "$P" > "$P.new" && mv "$P.new" "$P"; }
-setup_sh() { run "$ROOT/wsl/setup.sh" --profile "$P" "$@" < /dev/null; }
+setup_sh() { run "$ROOT/components/linux/setup.sh" --profile "$P" "$@" < /dev/null; }
 snapshot() { find "$HOME" -printf '%p %s %T@ %m %l\n' | sort | sha256sum; }
 real_calls() { grep -vE '^(curl .*api/tags|(docker|nvidia-ctk|npm) --version|docker ps|systemctl is-enabled|sudo -n docker ps)' "$CALLS" || true; }
 
@@ -33,7 +33,7 @@ import re, sys
 from pathlib import Path
 seen, bad = 0, []
 words = r"\b(sudo|apt_\w+|npm_install|install\w*|mkdir|ln|cp|rm|tee|write_\w+|set_git|register_\w+|create_\w+|add_\w+|replace_\w+)\b"
-for f in sorted(Path(sys.argv[1], "wsl/components").glob("*.sh")):
+for f in sorted(Path(sys.argv[1], "components/linux/steps").glob("*.sh")):
     body = re.search(r"^apply_\w+\(\) \{(.*?)^\}|^apply_\w+\(\) \{(.*?)\}$", f.read_text().replace("\\\n", ""), re.M | re.S)
     seen += 1
     for line in (body[1] or body[2]).splitlines():
@@ -80,7 +80,7 @@ PY
   mkdir -p "$HOME/.local/bin"; printf '#!/bin/sh\n' > "$HOME/.local/bin/rag-local"
   setup_sh --apply --only rag-local; [ "$status" -eq 2 ]; [ "$(wc -l < "$HOME/.local/bin/rag-local")" -eq 1 ]
   setup_sh --apply --only rag-local --overwrite rag-local; [ "$status" -eq 0 ]
-  cmp "$HOME/.local/bin/rag-local" "$ROOT/files/rag-local"
+  cmp "$HOME/.local/bin/rag-local" "$ROOT/components/linux/files/rag-local"
   [ "$(cat "$HOME"/.local/state/setup-dev-ia/backups/*"$HOME/.local/bin/rag-local")" = '#!/bin/sh' ]
 }
 @test "Codex sem sandbox só com opção explícita" {
@@ -131,7 +131,7 @@ C
 }
 @test "wsl.conf: preserva o resto do arquivo" {
   printf '# c\n[boot]\nsystemd=false\n\n[user]\ndefault=x\n' > "$T/w"
-  run python3 "$ROOT/wsl/lib/textconf.py" ini "$T/w" boot systemd true
+  run python3 "$ROOT/components/linux/lib/textconf.py" ini "$T/w" boot systemd true
   [ "$output" = "$(printf '# c\n[boot]\nsystemd=true\n\n[user]\ndefault=x')" ]
 }
 @test "perfil: recusa valores inválidos, campos desconhecidos e porta 11434 no secundário" {
@@ -145,4 +145,4 @@ C
 @test "opções inválidas são recusadas" {
   setup_sh --only naoexiste; [ "$status" -eq 1 ]; setup_sh --prune; [ "$status" -eq 1 ]; setup_sh --only; [ "$status" -eq 1 ]
 }
-@test "não existe docker system prune no projeto executável" { ! grep -rn 'system prune' "$ROOT/wsl" "$ROOT/windows" "$ROOT/lib" "$ROOT/setup.ps1"; }
+@test "não existe docker system prune no projeto executável" { ! grep -rn 'system prune' "$ROOT/components" "$ROOT/setup.ps1"; }

@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Funções comuns. Contrato de cada componente em components/*.sh:
+# Funções comuns. Contrato de cada componente em steps/*.sh:
 #   check_<nome>  define o estado com ok | missing | diverge. Nunca altera nada.
 #   apply_<nome>  altera o sistema somente através de `change`.
 
@@ -27,7 +27,7 @@ change() {
   "$@"
 }
 
-profile() { python3 -IB "$ROOT/wsl/lib/profile.py" "$PROFILE_FILE" "$@"; }
+profile() { python3 -IB "$ROOT/lib/profile.py" "$PROFILE_FILE" "$@"; }
 get() { profile get "$1"; }
 
 # Programa do Linux; ignora os do Windows que aparecem em /mnt.

@@ -1,5 +1,4 @@
 # Perfis reais ficam só na máquina
 config/*.json
-!config/schema.json
 !config/*.example.json
 __pycache__/

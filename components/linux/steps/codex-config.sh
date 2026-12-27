@@ -11,7 +11,7 @@ check_codex_config() {
 }
 write_codex_config() {
   new_tmp
-  python3 -IB "$ROOT/wsl/lib/textconf.py" ini "$CODEX_CONFIG" '' sandbox_mode '"danger-full-access"' > "$TMP/new"
+  python3 -IB "$ROOT/lib/textconf.py" ini "$CODEX_CONFIG" '' sandbox_mode '"danger-full-access"' > "$TMP/new"
   replace_file "$CODEX_CONFIG" "$TMP/new"
 }
 apply_codex_config() { change "remover o sandbox do Codex em ~/.codex/config.toml" write_codex_config; }

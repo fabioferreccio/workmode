@@ -18,7 +18,7 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send_response(200); self.end_headers(); self.wfile.write(open("/tmp/tags.json", "rb").read())
 http.server.HTTPServer(("127.0.0.1", 11434), H).serve_forever()
 P
-run() { /opt/setup/wsl/setup.sh --profile /tmp/perfil.json "$@"; }
+run() { /opt/setup/components/linux/setup.sh --profile /tmp/perfil.json "$@"; }
 # Tudo o que importa no sistema, menos logs do próprio setup e caches
 snapshot() {
   { dpkg-query -W; getent group docker; sudo find /etc /usr/local "$HOME" -xdev \( -path "$HOME/.local/state/setup-dev-ia" -o -path "$HOME/.cache" -o -path "$HOME/.npm" \) -prune \
@@ -26,7 +26,7 @@ snapshot() {
 }
 echo "=== chave SSH (com terminal)"; run --apply --only packages
 # As pausas esperam o ssh-keygen pedir a senha
-{ sleep 4; echo; sleep 1; echo; sleep 2; } | script -qec "/opt/setup/wsl/setup.sh --profile /tmp/perfil.json --apply --only ssh" /dev/null
+{ sleep 4; echo; sleep 1; echo; sleep 2; } | script -qec "/opt/setup/components/linux/setup.sh --profile /tmp/perfil.json --apply --only ssh" /dev/null
 for try in 1 2 3; do
   # Só uma queda de rede justifica repetir; o setup deve retomar de onde parou
   echo "=== 1a execução (tentativa $try)"; code=0; run --apply < /dev/null || code=$?

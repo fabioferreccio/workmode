@@ -10,7 +10,7 @@ check_wsl_conf() {
 }
 write_wsl_conf() {
   new_tmp
-  python3 -IB "$ROOT/wsl/lib/textconf.py" ini /etc/wsl.conf boot systemd true > "$TMP/new"
+  python3 -IB "$ROOT/lib/textconf.py" ini /etc/wsl.conf boot systemd true > "$TMP/new"
   replace_root_file /etc/wsl.conf "$TMP/new"
 }
 apply_wsl_conf() {

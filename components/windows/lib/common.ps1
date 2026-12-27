@@ -50,7 +50,7 @@ function Invoke-Checked {
 
 function Get-Prop { param($Object, [string]$Name) $p = $Object.PSObject.Properties[$Name]; if ($p) { , $p.Value } }
 
-# Subconjunto de JSON Schema usado em config/schema.json (o mesmo de wsl/lib/profile.py).
+# Subconjunto de JSON Schema usado em schema/profile.schema.json (o mesmo de components/linux/lib/profile.py).
 function Test-Schema {
     param($Value, $Schema, [string]$Path = 'perfil')
     $isObject = $Value -is [Management.Automation.PSCustomObject]
