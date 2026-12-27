@@ -1,0 +1,20 @@
+# Mudanças
+
+Formato [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e versões [SemVer 2.0.0](https://semver.org/lang/pt-BR/).
+Como lançar: [versionamento](docs/guias/versionamento.md).
+
+## [Unreleased]
+
+Primeira versão, com a base que instala e confere o ambiente. Ainda não liga nem desliga. A parte Windows foi testada só com
+simulações.
+
+### Adicionado
+- Instalação e conferência do ambiente no Windows 11 com WSL2: Docker com GPU, Ollama, Maestri, agentes, Git e `rag-local`.
+- Modos de conferir, simular e aplicar, com backup e sem mudanças na segunda execução.
+- Perfil em JSON validado, com conta principal e conta secundária.
+- Guias, arquitetura, decisões 0001 a 0010 e planos das Fases 0 e 2.
+- Fluxo de trabalho no Git, matriz de versão e conferência automática de versão, histórico e links.
+
+### Alterado
+- O projeto passa a se chamar Workmode. Os identificadores `setup-dev-ia` continuam os mesmos.
+- Em relação ao `automacao-setup-dev-ia`, o código foi para `components/` e o esquema do perfil para `schema/`.

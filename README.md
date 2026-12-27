@@ -45,13 +45,14 @@ O `-DryRun` só mostra o que mudaria. Para aplicar, siga o [guia de instalação
 | Editar o perfil ou escolher componentes | [Perfil e componentes](docs/referencia/perfil-e-componentes.md) |
 | Entender o projeto | [Arquitetura](docs/arquitetura/visao-geral.md) |
 | Saber por que é assim | [Decisões](docs/decisoes/README.md) e [estudo de viabilidade](docs/arquitetura/estudo-dem-006.md) |
-| Contribuir | [Guia de contribuição](CONTRIBUTING.md) |
+| Contribuir | [Guia de contribuição](CONTRIBUTING.md) e [versionamento](docs/guias/versionamento.md) |
+| Saber o que mudou | [CHANGELOG](CHANGELOG.md) |
 | Ver o que vem a seguir | [Fase 0](docs/planos/fase-0-checklist.md) e [Fase 2](docs/planos/fase-2-ciclo-na-cli.md) |
 
 ## Testes
 
 ```bash
-tests/run.sh            # rápidos: shellcheck, bats, Pester e documentação, em contêineres
+tests/run.sh            # rápidos: shellcheck, bats, Pester, documentação e versão, em contêineres
 tests/container/run.sh  # instalação real, duas vezes, em um Ubuntu descartável
 ```
 

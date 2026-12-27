@@ -1,16 +1,72 @@
 # Contribuir com o Workmode
 
 ## Fluxo
-1. Crie uma branch a partir de `main`: `feat/…`, `fix/…`, `docs/…` ou `refactor/…`.
-2. Mude uma coisa por vez, com o teste correspondente.
-3. Rode `tests/run.sh`. Se mexeu em `components/linux`, rode também `tests/container/run.sh`.
-4. Atualize a documentação no mesmo commit.
+Seguimos o GitHub Flow: a `main` está sempre pronta para uso e toda mudança passa por uma branch curta.
+
+1. Crie a branch a partir da `main` atual: `feat/…`, `fix/…`, `docs/…` ou outro tipo da matriz.
+2. Mude uma coisa por vez, com teste e documentação no mesmo commit.
+3. Se o usuário percebe a mudança, anote em `[Unreleased]` no [CHANGELOG](CHANGELOG.md).
+4. Rode `tests/run.sh`. Se mexeu em `components/linux`, rode também `tests/container/run.sh`.
+5. Abra o PR com o [modelo](.github/pull_request_template.md). Enquanto não houver repositório remoto, use-o como lista de
+   conferência.
+6. Integre sem commit de merge, com 0 falhas, e apague a branch.
+
+Integração e lançamento, comando a comando: [versionamento](docs/guias/versionamento.md).
 
 ## Commits
-- Formato: `tipo: resumo no infinitivo`, em português. Tipos: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`.
-- Explique o motivo no corpo quando ele não for óbvio.
-- Sem `Co-Authored-By`, assinatura, crédito ou menção a ferramentas de IA.
+Formato [Conventional Commits](https://www.conventionalcommits.org/pt-br/v1.0.0/), em português:
+
+```
+tipo: resumo no infinitivo
+
+Motivo, quando não for óbvio.
+
+BREAKING CHANGE: o que quebra e como adaptar
+```
+
+- Sem `Co-Authored-By`, assinatura, crédito ou menção a ferramentas de IA. Vale para commit, tag e PR.
 - Nunca inclua perfil real, credencial ou dado de cliente.
+
+## Matriz de versão
+Se mudar aqui, mude igual no `AGENTS.md`; um teste compara os dois.
+
+<!-- matriz:inicio -->
+**1. Classifique cada mudança. Pare na primeira resposta "sim".**
+
+| # | Pergunta | Tipo |
+|---|---|---|
+| 1 | Só muda documentação? | `docs` |
+| 2 | Só muda testes? | `test` |
+| 3 | Só muda empacotamento ou dependência de build? | `build` |
+| 4 | Só muda a integração contínua? | `ci` |
+| 5 | Corrige um comportamento diferente do documentado ou pretendido? | `fix` |
+| 6 | O usuário passa a poder fazer algo novo ou vê um comportamento novo? | `feat` |
+| 7 | O resultado é o mesmo, só que mais rápido ou com menos recurso? | `perf` |
+| 8 | O código muda e o comportamento não? | `refactor` |
+| 9 | Nenhuma das anteriores | `chore` |
+
+**2. Verifique se quebra compatibilidade, seja qual for o tipo.** Quebra se quem usa a versão anterior precisa mudar algo
+para continuar funcionando. Conta como interface pública:
+- parâmetros, nomes de componentes e códigos de saída de `setup.ps1` e `setup.sh`, e da CLI quando existir;
+- formato do perfil: remover ou renomear campo, tornar campo obrigatório ou recusar valor antes aceito;
+- saída `--json`, quando existir;
+- marcadores do `~/.bashrc` e pastas de log e backup.
+
+Se quebra: `!` depois do tipo **e** rodapé `BREAKING CHANGE: o que quebra e como adaptar`.
+
+**3. Calcule a próxima versão** pela maior linha que aparecer nos commits desde a última tag:
+
+| Maior mudança | Versão atual `0.x` | Versão atual `1.0.0` ou maior |
+|---|---|---|
+| `BREAKING CHANGE` | MINOR: `0.4.2` → `0.5.0` | MAJOR: `1.4.2` → `2.0.0` |
+| `feat` | MINOR: `0.4.2` → `0.5.0` | MINOR: `1.4.2` → `1.5.0` |
+| `fix` ou `perf` | PATCH: `0.4.2` → `0.4.3` | PATCH: `1.4.2` → `1.4.3` |
+| Só os demais tipos | Não lança versão | Não lança versão |
+
+- Um único incremento por lançamento, mesmo com vários commits. Ao subir um número, zere os da direita.
+- Passar de `0.x` para `1.0.0` nunca é automático: é decisão do responsável pelo projeto.
+- Na dúvida entre dois tipos, separe em dois commits. Se não der, use o de maior incremento.
+<!-- matriz:fim -->
 
 ## Criar um componente
 Todo componente tem duas partes: **conferir**, que nunca altera nada, e **aplicar**.

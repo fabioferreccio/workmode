@@ -14,6 +14,7 @@ situação da antiga.
 | [0007](0007-nome-workmode.md) | Nome Workmode | Aceita |
 | [0008](0008-ubuntu-atual-como-dedicada.md) | `Ubuntu` atual como distro dedicada | Aceita |
 | [0009](0009-adiar-arquivamento-do-legado.md) | Adiar o arquivamento do legado | Aceita |
+| [0010](0010-fluxo-git-e-versionamento.md) | GitHub Flow, Conventional Commits e SemVer | Aceita |
 
 ## Modelo
 

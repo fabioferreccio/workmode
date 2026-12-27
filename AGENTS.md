@@ -19,6 +19,7 @@ Projeto **Workmode**: prepara e, a partir da Fase 2, liga e desliga um ambiente 
 | `schema/profile.schema.json` | Formato do perfil, lido pelos dois lados |
 | `config/*.example.json` | Perfis de exemplo; os reais ficam fora do Git |
 | `tests/` | Testes rápidos e E2E |
+| `VERSION`, `CHANGELOG.md` | Versão atual e histórico de mudanças |
 
 ## Comandos
 ```bash
@@ -26,10 +27,61 @@ tests/run.sh            # obrigatório antes de todo commit
 tests/container/run.sh  # obrigatório ao mudar components/linux
 ```
 
+## Fluxo Git
+1. **Nunca trabalhe direto na `main`.** Crie uma branch curta a partir dela: `tipo/resumo-curto`.
+2. Classifique a mudança pela matriz abaixo e faça commits `tipo: resumo no infinitivo`.
+3. Se o usuário percebe a mudança, anote em `[Unreleased]` no `CHANGELOG.md`, no mesmo commit.
+4. Rode os testes. Só integre com 0 falhas.
+5. `VERSION` só muda em um lançamento. Passo a passo: [versionamento](docs/guias/versionamento.md).
+6. Push, publicação e alteração no GitHub só com autorização explícita.
+
+## Matriz de versão
+Se mudar aqui, mude igual no `CONTRIBUTING.md`; um teste compara os dois.
+
+<!-- matriz:inicio -->
+**1. Classifique cada mudança. Pare na primeira resposta "sim".**
+
+| # | Pergunta | Tipo |
+|---|---|---|
+| 1 | Só muda documentação? | `docs` |
+| 2 | Só muda testes? | `test` |
+| 3 | Só muda empacotamento ou dependência de build? | `build` |
+| 4 | Só muda a integração contínua? | `ci` |
+| 5 | Corrige um comportamento diferente do documentado ou pretendido? | `fix` |
+| 6 | O usuário passa a poder fazer algo novo ou vê um comportamento novo? | `feat` |
+| 7 | O resultado é o mesmo, só que mais rápido ou com menos recurso? | `perf` |
+| 8 | O código muda e o comportamento não? | `refactor` |
+| 9 | Nenhuma das anteriores | `chore` |
+
+**2. Verifique se quebra compatibilidade, seja qual for o tipo.** Quebra se quem usa a versão anterior precisa mudar algo
+para continuar funcionando. Conta como interface pública:
+- parâmetros, nomes de componentes e códigos de saída de `setup.ps1` e `setup.sh`, e da CLI quando existir;
+- formato do perfil: remover ou renomear campo, tornar campo obrigatório ou recusar valor antes aceito;
+- saída `--json`, quando existir;
+- marcadores do `~/.bashrc` e pastas de log e backup.
+
+Se quebra: `!` depois do tipo **e** rodapé `BREAKING CHANGE: o que quebra e como adaptar`.
+
+**3. Calcule a próxima versão** pela maior linha que aparecer nos commits desde a última tag:
+
+| Maior mudança | Versão atual `0.x` | Versão atual `1.0.0` ou maior |
+|---|---|---|
+| `BREAKING CHANGE` | MINOR: `0.4.2` → `0.5.0` | MAJOR: `1.4.2` → `2.0.0` |
+| `feat` | MINOR: `0.4.2` → `0.5.0` | MINOR: `1.4.2` → `1.5.0` |
+| `fix` ou `perf` | PATCH: `0.4.2` → `0.4.3` | PATCH: `1.4.2` → `1.4.3` |
+| Só os demais tipos | Não lança versão | Não lança versão |
+
+- Um único incremento por lançamento, mesmo com vários commits. Ao subir um número, zere os da direita.
+- Passar de `0.x` para `1.0.0` nunca é automático: é decisão do responsável pelo projeto.
+- Na dúvida entre dois tipos, separe em dois commits. Se não der, use o de maior incremento.
+<!-- matriz:fim -->
+
 ## Nome
 `Workmode` no texto; `workmode` em comando, pasta e pacote. Detalhes na [decisão 0007](docs/decisoes/0007-nome-workmode.md).
 
 ## Nunca
+- Fazer commit na `main`, reescrever histórico já integrado ou mover uma tag existente.
+- Pôr coautoria, assinatura, crédito ou menção a ferramentas de IA em commit, tag, título ou descrição de PR.
 - Rodar `setup.ps1 -Apply` ou `setup.sh --apply` na máquina real para testar. Use os contêineres.
 - Rodar `wsl --shutdown`, `--terminate` ou `--unregister` sem pedido explícito: encerra terminais e agentes em uso,
   inclusive quem executou o comando.

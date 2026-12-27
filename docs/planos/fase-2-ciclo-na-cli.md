@@ -55,7 +55,7 @@ A distro continua em `wsl.distro`, que já existe no perfil. Os acréscimos são
 
 | # | Entrega | Pronto quando |
 |---|---|---|
-| 1 | `core/` e `cli/` em Rust, com formatação, lint e testes em contêiner no `tests/run.sh` | `workmode --version` compila para Windows e os testes passam |
+| 1 | `core/` e `cli/` em Rust, com formatação, lint e testes em contêiner no `tests/run.sh` | A CLI compila para Windows, os testes passam e `workmode --version` mostra o número do arquivo `VERSION` |
 | 2 | Estado, planos e regras do `off` com plataforma falsa | Todas as regras acima têm teste, inclusive as recusas |
 | 3 | `lifecycle` no esquema, nos validadores Bash e PowerShell e nos exemplos | Perfis antigos continuam válidos; inválidos são recusados nos dois lados |
 | 4 | Inventário do que está ativo na `Ubuntu`: contêineres, terminais, agentes e editores | O aviso do `off` lista tudo o que P8 mostrou que fecha; nenhum dado pessoal vai para o log |
