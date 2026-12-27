@@ -1,0 +1,26 @@
+# Decisões
+
+Uma decisão por arquivo. Decisão aceita não se edita: para mudar, crie outra e marque a antiga como substituída.
+
+| Nº | Decisão | Situação |
+|---|---|---|
+| [0001](0001-base-em-repositorio-novo.md) | Base atual em repositório novo; legado arquivado | Aceita |
+| [0002](0002-isolamento-hibrido.md) | Isolamento híbrido, com distro WSL dedicada | Aceita |
+| [0003](0003-ordem-dos-sistemas.md) | Windows, depois Linux, depois macOS | Aceita |
+| [0004](0004-tauri-e-rust.md) | Tauri 2 e Rust | Aceita |
+| [0005](0005-uso-interno.md) | Uso próprio e da equipe, sem assinatura paga | Aceita |
+| [0006](0006-meta-de-recuperacao.md) | Meta de recuperação de recursos | Aceita |
+
+## Modelo
+
+```markdown
+# NNNN: título
+- **Situação:** proposta | aceita | substituída por NNNN
+- **Data:** AAAA-MM-DD
+- **Quem decidiu:**
+
+## Contexto
+## Decisão
+## Alternativas descartadas
+## Consequências
+```

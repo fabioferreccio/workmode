@@ -1,0 +1,58 @@
+# Arquitetura
+
+## Hoje
+
+```
+Windows   setup.ps1 ──► components/windows/lib/runner.ps1
+                          ├─ machine/  (administrador)
+                          └─ user/     (conta atual)
+                               └─ linux.ps1 ──► wsl.exe
+Linux                                             └─► components/linux/setup.sh ──► steps/
+Os dois lados leem o mesmo perfil, validado por schema/profile.schema.json
+```
+
+Cada componente passa pelo mesmo laço: **conferir → aplicar → conferir de novo**.
+
+| Estado | Significado |
+|---|---|
+| `ok` | Nada a fazer |
+| `ausente` | Falta instalar ou configurar |
+| `divergente` | Existe, mas diferente do perfil; só muda com autorização e backup |
+
+### Garantias que os testes cobram
+- Conferir e simular não alteram nenhum arquivo.
+- A segunda execução não muda nada.
+- Toda alteração passa por um único ponto (`Invoke-Change` ou `change`).
+- Nome e e-mail não aparecem nos logs.
+
+### Identificadores mantidos
+Os marcadores do `~/.bashrc` e as pastas de log e backup continuam com o nome `setup-dev-ia`. Trocá-los faria o setup
+duplicar o bloco em máquinas já configuradas.
+
+## Para onde vai
+
+```
+   Bandeja (Fase 3)     CLI back-dev (Fase 2)     Instalador (Fase 4)
+          └───────────────────┬──────────────────────────┘
+                   Núcleo em Rust: estado, planos, medição
+                              │
+            ┌─────────────────┼──────────────────┐
+     Windows + WSL       Linux nativo          macOS
+       (Fase 2)            (Fase 5)       (Fase 6, se houver Mac)
+```
+
+| Camada | Onde roda | Decisão |
+|---|---|---|
+| Bandeja, CLI, IDE, Maestri | Sistema hospedeiro | [0004](../decisoes/0004-tauri-e-rust.md) |
+| Ollama | Sistema hospedeiro | [0002](../decisoes/0002-isolamento-hibrido.md) |
+| Agentes, Git, Node | Distro WSL dedicada | [0002](../decisoes/0002-isolamento-hibrido.md) |
+| Bancos, filas, APIs | Docker Engine na distro | [0002](../decisoes/0002-isolamento-hibrido.md) |
+
+As pastas `core/`, `cli/`, `app/`, `installers/` e `components/macos/` serão criadas quando tiverem conteúdo.
+
+## Limites que orientam o desenho
+- Todas as distros WSL2 da conta dividem uma VM. A RAM só volta quando **todas** param.
+- Contêineres dentro do WSL usam essa mesma VM: "tudo em Docker" não economiza RAM.
+- Desligar não encolhe o disco virtual.
+
+Detalhes, medições e fontes: [estudo de viabilidade](estudo-dem-006.md).
