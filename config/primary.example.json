@@ -145,5 +145,9 @@
         "gitEmail": ""
       }
     ]
+  },
+  "lifecycle": {
+    "composeFiles": [],
+    "stopTimeoutSeconds": 30
   }
 }

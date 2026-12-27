@@ -1,6 +1,8 @@
 # Pester 5, em contêiner Linux (tests/run.sh): todo acesso ao Windows é simulado.
 BeforeDiscovery {
     $root = (Resolve-Path "$PSScriptRoot/../..").Path
+    $json = [IO.File]::ReadAllText("$root/tests/perfil-lifecycle.json") | ConvertFrom-Json
+    $lifecycleCases = @($json | ForEach-Object { @{ name = $_.name; valid = $_.valid; lifecycle = $_.lifecycle } })
     $files = @(Get-ChildItem $root -Recurse -Filter *.ps1 | Where-Object { $_.FullName -notmatch 'tests' } | ForEach-Object { @{ File = $_.FullName; Name = $_.Name } })
 }
 BeforeAll {
@@ -134,6 +136,15 @@ Describe '.wslconfig' {
 }
 Describe 'Perfil' {
     It 'os dois exemplos são válidos' { foreach ($k in 'primary', 'secondary') { { Read-SetupProfile "$RepoRoot/config/$k.example.json" "$RepoRoot/schema/profile.schema.json" } | Should -Not -Throw } }
+    It 'lifecycle: perfil antigo, sem o campo, continua válido' {
+        { Read-SetupProfile (New-TestProfile 'primary' { param($p) $p.PSObject.Properties.Remove('lifecycle') }) "$RepoRoot/schema/profile.schema.json" } | Should -Not -Throw
+    }
+    It 'lifecycle: mesmos casos dos outros validadores (<name>)' -ForEach $lifecycleCases {
+        $value = $lifecycle
+        $f = New-TestProfile 'primary' { param($p) $p.lifecycle = $value }
+        $run = { Read-SetupProfile $f "$RepoRoot/schema/profile.schema.json" }
+        if ($valid) { $run | Should -Not -Throw } else { $run | Should -Throw '*Perfil inválido*' }
+    }
     It 'recusa: <Why>' -ForEach @(
         @{ Why = 'porta como texto'; Edit = { param($p) $p.ollama.port = '1' } }
         @{ Why = 'campo desconhecido'; Edit = { param($p) $p | Add-Member senha x } }

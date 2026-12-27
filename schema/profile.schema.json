@@ -625,6 +625,27 @@
           }
         }
       }
+    },
+    "lifecycle": {
+      "type": "object",
+      "description": "Opcional. Usado pela CLI para ligar e desligar o ambiente.",
+      "additionalProperties": false,
+      "properties": {
+        "composeFiles": {
+          "type": "array",
+          "description": "Arquivos do Docker Compose, com o caminho completo dentro da distro.",
+          "items": {
+            "type": "string",
+            "pattern": "^(/\\.?[A-Za-z0-9_][A-Za-z0-9._ -]*)+\\.ya?ml$"
+          }
+        },
+        "stopTimeoutSeconds": {
+          "type": "integer",
+          "description": "Prazo para cada contêiner parar. Padrão: 30.",
+          "minimum": 1,
+          "maximum": 600
+        }
+      }
     }
   }
 }

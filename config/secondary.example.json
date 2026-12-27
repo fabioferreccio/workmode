@@ -133,5 +133,9 @@
         "description": "testes e protótipos"
       }
     ]
+  },
+  "lifecycle": {
+    "composeFiles": [],
+    "stopTimeoutSeconds": 30
   }
 }
