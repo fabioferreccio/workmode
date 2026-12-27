@@ -19,7 +19,10 @@ Os textos acima descrevem o produto planejado. Uso próprio e da equipe da back.
 **Hoje (Fase 1):** prepara o Windows 11 com WSL2, Docker com GPU, Ollama, Maestri, agentes de IA, Git e `rag-local`.
 Pode rodar quantas vezes quiser: só mexe no que falta.
 
-**Ainda não existe:** ligar e desligar (Fase 2), app de bandeja e métricas (Fase 3), instalador (Fase 4), Linux nativo e
+**Em construção (Fase 2):** a [CLI `workmode`](docs/referencia/cli.md). As regras já existem e são testadas com um ambiente
+simulado, mas ela ainda não liga nem desliga nada.
+
+**Ainda não existe:** app de bandeja e métricas (Fase 3), instalador (Fase 4), Linux nativo e
 macOS. O quanto de memória volta ao desligar ainda precisa ser provado na [Fase 0](docs/planos/fase-0-checklist.md).
 
 ## Começar
@@ -43,6 +46,7 @@ O `-DryRun` só mostra o que mudaria. Para aplicar, siga o [guia de instalação
 |---|---|
 | Instalar | [Guia de instalação](docs/guias/instalar.md) e [passos manuais](docs/guias/passos-manuais.md) |
 | Editar o perfil ou escolher componentes | [Perfil e componentes](docs/referencia/perfil-e-componentes.md) |
+| Conhecer a CLI | [Referência da CLI](docs/referencia/cli.md) |
 | Entender o projeto | [Arquitetura](docs/arquitetura/visao-geral.md) |
 | Saber por que é assim | [Decisões](docs/decisoes/README.md) e [estudo de viabilidade](docs/arquitetura/estudo-dem-006.md) |
 | Contribuir | [Guia de contribuição](CONTRIBUTING.md) e [versionamento](docs/guias/versionamento.md) |
@@ -52,8 +56,8 @@ O `-DryRun` só mostra o que mudaria. Para aplicar, siga o [guia de instalação
 ## Testes
 
 ```bash
-tests/run.sh            # rápidos: shellcheck, bats, Pester, documentação e versão, em contêineres
+tests/run.sh            # rápidos: shellcheck, bats, Pester, Rust, documentação e versão, em contêineres
 tests/container/run.sh  # instalação real, duas vezes, em um Ubuntu descartável
 ```
 
-Precisam só do Docker e não alteram a máquina, fora as imagens baixadas.
+Precisam só do Docker (o Rust também roda em contêiner) e não alteram a máquina, fora as imagens baixadas.

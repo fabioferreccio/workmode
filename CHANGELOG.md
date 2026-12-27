@@ -5,6 +5,15 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 
 ## [Unreleased]
 
+### Adicionado
+- CLI `workmode` em construção: `--version`, `--help`, leitura do perfil e regras de ligar, pausar e desligar, com `--dry-run`
+  e `--json`. Os comandos ainda recusam rodar, porque falta a ligação com o Windows.
+- Campo opcional `lifecycle` no perfil: serviços que a CLI vai subir e prazo para parar contêineres. Perfis antigos continuam
+  válidos.
+
+### Alterado
+- A descrição do produto não promete mais modo nativo.
+
 ## [0.1.0] - 2026-12-27
 
 Primeira versão, com a base que instala e confere o ambiente. Ainda não liga nem desliga. A parte Windows foi testada só com

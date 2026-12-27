@@ -16,7 +16,9 @@ Projeto **Workmode**: prepara e, a partir da Fase 2, liga e desliga um ambiente 
 | `components/windows/lib/` | Funções comuns e laço `check → apply → check` |
 | `components/linux/setup.sh` | Entrada no Linux |
 | `components/linux/steps/` | Um arquivo por componente |
-| `schema/profile.schema.json` | Formato do perfil, lido pelos dois lados |
+| `core/` | Regras em Rust: perfil, estado e planos. Não toca no sistema |
+| `cli/` | Comando `workmode`: argumentos, texto e JSON |
+| `schema/profile.schema.json` | Formato do perfil, lido por Bash, PowerShell e Rust |
 | `config/*.example.json` | Perfis de exemplo; os reais ficam fora do Git |
 | `tests/` | Testes rápidos e E2E |
 | `VERSION`, `CHANGELOG.md` | Versão atual e histórico de mudanças |
@@ -85,7 +87,7 @@ Se quebra: `!` depois do tipo **e** rodapé `BREAKING CHANGE: o que quebra e com
 - Rodar `setup.ps1 -Apply` ou `setup.sh --apply` na máquina real para testar. Use os contêineres.
 - Rodar `wsl --shutdown`, `--terminate` ou `--unregister` sem pedido explícito: encerra terminais e agentes em uso,
   inclusive quem executou o comando.
-- Alterar o sistema fora de `Invoke-Change` (PowerShell) ou `change` (Bash). Os testes verificam isso.
+- Alterar o sistema fora de `Invoke-Change` (PowerShell), `change` (Bash) ou `Platform::execute` (Rust).
 - Remover contêiner, volume ou imagem que o projeto não criou, ou usar `docker system prune`.
 - Gravar nome, e-mail, senha ou token em log, teste ou commit.
 - Renomear os identificadores `setup-dev-ia` (marcadores do `~/.bashrc`, pastas de log e backup): máquinas já

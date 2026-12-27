@@ -11,7 +11,12 @@ ubuntu 'bats jq git python3' 'python3 -B tests/docs.py && python3 -B tests/versa
 docker run --rm -v "$PWD:/repo:ro" mcr.microsoft.com/powershell:latest pwsh -NoProfile -Command '
   $ProgressPreference = "SilentlyContinue"; Install-Module Pester -RequiredVersion 5.7.1 -Force -SkipPublisherCheck -Scope CurrentUser
   Invoke-Pester /repo/tests/powershell -CI -Output Detailed' > "$OUT/3" 2>&1 & pester=$!
+{ docker build -q -t workmode-rust-test tests/rust > /dev/null && docker run --rm -v "$PWD:/repo:ro" workmode-rust-test sh -ec '
+  mkdir /tmp/repo; cd /repo; tar -c --exclude=./target --exclude=./.git . | tar -x -C /tmp/repo; cd /tmp/repo
+  cargo fmt --check; cargo clippy -q --locked --all-targets -- -D warnings; cargo test -q --locked
+  cargo build -q --locked --release --target x86_64-pc-windows-gnu -p workmode
+  ls target/x86_64-pc-windows-gnu/release/workmode.exe > /dev/null; echo "rust: OK (testes e executável do Windows)"'; } > "$OUT/4" 2>&1 & rust=$!
 code=0
-for pid in $lint $bash $pester; do wait "$pid" || code=1; done
-cat "$OUT"/[123]
+for pid in $lint $bash $pester $rust; do wait "$pid" || code=1; done
+cat "$OUT"/[1234]
 exit $code

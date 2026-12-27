@@ -8,7 +8,8 @@ Windows   setup.ps1 ──► components/windows/lib/runner.ps1
                           └─ user/     (conta atual)
                                └─ linux.ps1 ──► wsl.exe
 Linux                                             └─► components/linux/setup.sh ──► steps/
-Os dois lados leem o mesmo perfil, validado por schema/profile.schema.json
+CLI       cli/ ──► core/ ──► Platform (Windows: tarefas 4 a 7 da Fase 2)
+Todos leem o mesmo perfil, validado por schema/profile.schema.json
 ```
 
 Cada componente passa pelo mesmo laço: **conferir → aplicar → conferir de novo**.
@@ -24,6 +25,8 @@ Cada componente passa pelo mesmo laço: **conferir → aplicar → conferir de n
 - A segunda execução não muda nada.
 - Toda alteração passa por um único ponto (`Invoke-Change` ou `change`).
 - Nome e e-mail não aparecem nos logs.
+- Bash, PowerShell e Rust aceitam e recusam os mesmos casos de `lifecycle`.
+- Na CLI, a simulação e a execução usam o mesmo plano.
 
 ### Identificadores mantidos
 Os marcadores do `~/.bashrc` e as pastas de log e backup continuam com o nome `setup-dev-ia`. Trocá-los faria o setup
@@ -48,7 +51,7 @@ duplicar o bloco em máquinas já configuradas.
 | Agentes, Git, Node | Distro WSL dedicada: a `Ubuntu` atual | [0002](../decisoes/0002-isolamento-hibrido.md) e [0008](../decisoes/0008-ubuntu-atual-como-dedicada.md) |
 | Bancos, filas, APIs | Docker Engine na distro | [0002](../decisoes/0002-isolamento-hibrido.md) |
 
-As pastas `core/`, `cli/`, `app/`, `installers/` e `components/macos/` serão criadas quando tiverem conteúdo.
+As pastas `app/`, `installers/` e `components/macos/` serão criadas quando tiverem conteúdo.
 
 ## Limites que orientam o desenho
 - Todas as distros WSL2 da conta dividem uma VM. A RAM só volta quando **todas** param.

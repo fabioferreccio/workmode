@@ -1,0 +1,20 @@
+//! Regras do Workmode. Nada aqui toca no sistema: quem consulta e altera é uma [`Platform`].
+
+pub mod plan;
+pub mod profile;
+pub mod state;
+
+pub use plan::{Action, Command, Plan, Refusal, plan};
+pub use profile::Profile;
+pub use state::{Container, Distro, Session, SessionKind, Snapshot, State, Usage};
+
+/// O que cada sistema precisa oferecer.
+pub trait Platform {
+    /// Lê o estado. Nunca liga o ambiente nem altera nada. Se algo não puder ser lido, é erro:
+    /// um inventário incompleto levaria o `off` a encerrar sem avisar.
+    fn query(&self) -> Result<Snapshot, String>;
+    /// Mede o consumo, sem ligar o ambiente.
+    fn measure(&self) -> Result<Usage, String>;
+    /// Executa uma ação do plano. É o único ponto que altera o sistema.
+    fn execute(&mut self, action: &Action) -> Result<(), String>;
+}

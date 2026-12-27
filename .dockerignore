@@ -1,3 +1,4 @@
+target
 .git
 config/*.json
 !config/*.example.json

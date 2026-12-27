@@ -1,0 +1,250 @@
+//! A CLI inteira contra uma plataforma falsa, que só registra o que faria.
+
+use super::*;
+use serde_json::Value;
+use std::cell::RefCell;
+use std::rc::Rc;
+use workmode_core::{Action, Container, Distro, Session, SessionKind};
+
+const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../config/primary.example.json");
+
+struct World {
+    snapshot: Snapshot,
+    available_mb: u64,
+    done: Vec<Action>,
+    /// Texto da ação que deve falhar.
+    fails_on: &'static str,
+    query_fails: bool,
+    measure_fails: bool,
+}
+
+struct Fake(Rc<RefCell<World>>);
+
+impl Platform for Fake {
+    fn query(&self) -> Result<Snapshot, String> {
+        let world = self.0.borrow();
+        if world.query_fails { Err("sem resposta do Docker".into()) } else { Ok(world.snapshot.clone()) }
+    }
+    fn measure(&self) -> Result<Usage, String> {
+        let world = self.0.borrow();
+        if world.measure_fails {
+            return Err("contador indisponível".into());
+        }
+        Ok(Usage { available_mb: world.available_mb, vm_resident_mb: 2200, vm_private_mb: 3000 })
+    }
+    fn execute(&mut self, action: &Action) -> Result<(), String> {
+        let mut world = self.0.borrow_mut();
+        if !world.fails_on.is_empty() && action.to_string().contains(world.fails_on) {
+            return Err("tempo esgotado".into());
+        }
+        world.done.push(action.clone());
+        match action {
+            Action::HoldDistro { .. } => {
+                world.snapshot.distro = Distro::Running;
+                world.snapshot.held = true;
+            }
+            Action::StopContainer { name, .. } => world.snapshot.containers.retain(|c| &c.name != name),
+            Action::UnloadModel { name } => world.snapshot.models.retain(|m| m != name),
+            Action::TerminateDistro { .. } => {
+                world.snapshot.distro = Distro::Stopped;
+                world.available_mb += 2500;
+            }
+            Action::WaitDocker | Action::ComposeUp { .. } => {}
+        }
+        Ok(())
+    }
+}
+
+fn world(distro: Distro) -> Rc<RefCell<World>> {
+    let snapshot = Snapshot {
+        distro,
+        held: false,
+        inside_distro: false,
+        other_distros: vec![],
+        containers: vec![],
+        sessions: vec![],
+        models: vec![],
+    };
+    Rc::new(RefCell::new(World {
+        snapshot,
+        available_mb: 8000,
+        done: vec![],
+        fails_on: "",
+        query_fails: false,
+        measure_fails: false,
+    }))
+}
+fn busy() -> Rc<RefCell<World>> {
+    let world = world(Distro::Running);
+    {
+        let snapshot = &mut world.borrow_mut().snapshot;
+        snapshot.containers = vec![Container { name: "db".into(), compose_file: None }];
+        snapshot.sessions = vec![Session { kind: SessionKind::Agent, name: "agente-1".into() }];
+        snapshot.models = vec!["bge-m3:latest".into()];
+    }
+    world
+}
+
+/// Roda a CLI e devolve código, saída e erro.
+fn cli(world: &Rc<RefCell<World>>, args: &str, confirm: Confirm) -> (u8, String, String) {
+    let mut args: Vec<String> = args.split_whitespace().map(String::from).collect();
+    if !args.iter().any(|a| a == "--profile") {
+        args.extend(["--profile".into(), PROFILE.into()]);
+    }
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let mut open = |_: &Profile| Ok(Box::new(Fake(world.clone())) as Box<dyn Platform>);
+    let code = run(&args, &mut open, confirm, &mut out, &mut err);
+    (code, String::from_utf8(out).unwrap(), String::from_utf8(err).unwrap())
+}
+fn no_terminal(_: &str) -> Option<bool> {
+    None
+}
+fn json(world: &Rc<RefCell<World>>, args: &str) -> (u8, Value) {
+    let mut asks = |_: &str| -> Option<bool> { panic!("--json não pode perguntar") };
+    let (code, out, err) = cli(world, &format!("{args} --json"), &mut asks);
+    assert_eq!((err.as_str(), out.lines().count()), ("", 1), "{out}");
+    (code, serde_json::from_str(&out).unwrap())
+}
+
+#[test]
+fn versao_vem_do_arquivo_version() {
+    let (code, out, _) = cli(&world(Distro::Stopped), "--version", &mut no_terminal);
+    assert_eq!((code, out), (0, format!("workmode {}\n", include_str!("../../VERSION").trim())));
+}
+#[test]
+fn ajuda_sai_com_zero() {
+    let (code, out, _) = cli(&world(Distro::Stopped), "off --help", &mut no_terminal);
+    assert!(code == 0 && out.contains("Uso: workmode"));
+}
+#[test]
+fn argumentos_invalidos_saem_com_um_e_nao_executam() {
+    let world = busy();
+    for args in ["", "desliga", "on off", "off --force", "status --yes", "status --dry-run", "off --profile"] {
+        let (code, out, err) = cli(&world, args, &mut no_terminal);
+        assert!(code == 1 && out.is_empty() && err.starts_with("ERRO:"), "{args}: {err}");
+    }
+    assert!(world.borrow().done.is_empty());
+}
+#[test]
+fn perfil_ausente_ou_invalido_sai_com_um() {
+    let (code, _, err) = cli(&busy(), "off --yes --profile /nao/existe.json", &mut no_terminal);
+    assert!(code == 1 && err.contains("não foi possível ler o perfil"));
+    let invalid = concat!(env!("CARGO_MANIFEST_DIR"), "/../tests/perfil-lifecycle.json");
+    let (code, _, err) = cli(&busy(), &format!("off --yes --profile {invalid}"), &mut no_terminal);
+    assert!(code == 1 && err.contains("perfil inválido"));
+}
+#[test]
+fn status_mostra_estado_consumo_e_inventario_sem_alterar() {
+    let world = busy();
+    let (code, out, _) = cli(&world, "status", &mut no_terminal);
+    assert_eq!(code, 0);
+    for text in ["Ligado | distro Ubuntu", "VM 2200 MB", "8000 MB", "db", "agente-1", "bge-m3:latest"] {
+        assert!(out.contains(text), "{text}: {out}");
+    }
+    let (code, report) = json(&world, "status");
+    assert_eq!((code, &report["state"], &report["usage"]["availableMb"]), (0, &"on".into(), &8000.into()));
+    assert_eq!(report["snapshot"]["sessions"][0]["kind"], "agent");
+    assert!(world.borrow().done.is_empty());
+}
+#[test]
+fn simulacao_mostra_o_plano_e_nao_altera_nem_com_yes() {
+    let world = busy();
+    let (code, out, _) = cli(&world, "off --dry-run --yes", &mut no_terminal);
+    assert!(code == 2 && out.contains("encerrar a distro Ubuntu") && out.contains("nada foi alterado"));
+    let (code, report) = json(&world, "off --dry-run");
+    assert_eq!((code, &report["result"]), (2, &"planned".into()));
+    assert_eq!(report["plan"]["actions"][0]["type"], "stopContainer");
+    assert_eq!(report["plan"]["actions"][0]["timeoutSeconds"], 30);
+    assert!(world.borrow().done.is_empty());
+}
+#[test]
+fn off_sem_terminal_e_sem_yes_nao_altera_nada() {
+    let world = busy();
+    let (code, out, _) = cli(&world, "off", &mut no_terminal);
+    assert!(code == 2 && out.contains("--yes"));
+    let (code, report) = json(&world, "off");
+    assert_eq!((code, &report["result"]), (2, &"needsConfirmation".into()));
+    assert_eq!(report["snapshot"]["sessions"][0]["name"], "agente-1");
+    assert!(world.borrow().done.is_empty());
+}
+#[test]
+fn off_lista_o_que_fecha_antes_de_perguntar() {
+    let world = busy();
+    let (code, out, _) = cli(&world, "off", &mut |_| Some(false));
+    assert!(code == 2 && out.contains("Cancelado"));
+    for text in ["Sessões: agente-1", "Contêineres: db", "uso pessoal"] {
+        assert!(out.contains(text), "{text}: {out}");
+    }
+    assert!(world.borrow().done.is_empty());
+}
+#[test]
+fn off_confirmado_encerra_e_informa_a_memoria() {
+    let world = busy();
+    let (code, out, _) = cli(&world, "off", &mut |_| Some(true));
+    assert!(code == 0 && out.contains("+2500 MB"), "{out}");
+    assert_eq!(world.borrow().done.last(), Some(&Action::TerminateDistro { distro: "Ubuntu".into() }));
+    let (code, report) = json(&world, "off --yes");
+    assert_eq!((code, &report["result"]), (0, &"nothing".into()));
+}
+#[test]
+fn off_nao_segue_se_algo_mudou_durante_a_pergunta() {
+    let world = busy();
+    let inner = world.clone();
+    let mut opens_editor = move |_: &str| {
+        inner.borrow_mut().snapshot.sessions.push(Session { kind: SessionKind::Editor, name: "editor".into() });
+        Some(true)
+    };
+    let (code, out, _) = cli(&world, "off", &mut opens_editor);
+    assert!(code == 2 && out.contains("mudou"));
+    assert!(world.borrow().done.is_empty());
+}
+#[test]
+fn conteiner_que_nao_para_interrompe_antes_de_encerrar_a_distro() {
+    let world = busy();
+    world.borrow_mut().fails_on = "parar o contêiner";
+    let (code, report) = json(&world, "off --yes");
+    assert_eq!((code, &report["result"], &report["completed"]), (1, &"failed".into(), &0.into()));
+    assert!(report["error"].as_str().unwrap().contains("tempo esgotado"));
+    assert!(world.borrow().done.is_empty());
+    assert_eq!(world.borrow().snapshot.distro, Distro::Running);
+}
+#[test]
+fn inventario_que_falha_impede_o_off() {
+    let world = busy();
+    world.borrow_mut().query_fails = true;
+    let (code, _, err) = cli(&world, "off --yes", &mut no_terminal);
+    assert!(code == 1 && err.contains("sem resposta do Docker"));
+    assert!(world.borrow().done.is_empty());
+}
+#[test]
+fn medicao_que_falha_nao_impede_o_off() {
+    let world = busy();
+    world.borrow_mut().measure_fails = true;
+    let (code, report) = json(&world, "off --yes");
+    assert_eq!((code, report.get("gainedMb")), (0, None));
+}
+#[test]
+fn off_de_dentro_da_distro_e_recusado_mesmo_com_yes() {
+    let world = busy();
+    world.borrow_mut().snapshot.inside_distro = true;
+    let (code, report) = json(&world, "off --yes");
+    assert!(code == 1 && report["error"].as_str().unwrap().contains("dentro da distro"));
+    assert!(world.borrow().done.is_empty());
+}
+#[test]
+fn on_e_pause_nao_perguntam_e_repetir_nao_muda_nada() {
+    let world = world(Distro::Stopped);
+    let mut asks = |_: &str| -> Option<bool> { panic!("não deveria perguntar") };
+    assert_eq!(cli(&world, "on", &mut asks).0, 0);
+    assert_eq!(world.borrow().snapshot.distro, Distro::Running);
+    assert!(cli(&world, "on", &mut asks).1.contains("Nada a fazer"));
+    assert!(cli(&world, "pause", &mut asks).1.contains("Nada a fazer"));
+    assert_eq!(world.borrow().done.len(), 1);
+}
+#[test]
+fn versao_real_recusa_sem_fingir() {
+    let args: Vec<String> = ["on", "--profile", PROFILE].map(String::from).to_vec();
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let code = run(&args, &mut crate::open_platform, &mut no_terminal, &mut out, &mut err);
+    assert!(code == 1 && out.is_empty() && String::from_utf8(err).unwrap().contains("ainda não funcionam"));
+}

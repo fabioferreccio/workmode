@@ -1,0 +1,275 @@
+use crate::{Distro, Profile, Snapshot};
+use serde::Serialize;
+use std::fmt;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Command {
+    On,
+    Pause,
+    Off,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Action {
+    /// Liga a distro, se preciso, e a mantém ligada sem terminal aberto.
+    HoldDistro {
+        distro: String,
+    },
+    WaitDocker,
+    ComposeUp {
+        file: String,
+    },
+    StopContainer {
+        name: String,
+        timeout_seconds: u32,
+    },
+    UnloadModel {
+        name: String,
+    },
+    /// Encerra só esta distro. Não existe ação para encerrar o WSL inteiro.
+    TerminateDistro {
+        distro: String,
+    },
+}
+
+impl fmt::Display for Action {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Self::HoldDistro { distro } => write!(f, "ligar a distro {distro} e mantê-la ligada"),
+            Self::WaitDocker => write!(f, "esperar o Docker responder"),
+            Self::ComposeUp { file } => write!(f, "subir os serviços de {file}"),
+            Self::StopContainer { name, timeout_seconds } => {
+                write!(f, "parar o contêiner {name} (prazo de {timeout_seconds} s)")
+            }
+            Self::UnloadModel { name } => write!(f, "descarregar o modelo {name} do Ollama"),
+            Self::TerminateDistro { distro } => write!(f, "encerrar a distro {distro}"),
+        }
+    }
+}
+
+/// O que será feito. A simulação mostra esta lista e a execução percorre a mesma.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Plan {
+    pub actions: Vec<Action>,
+    pub warnings: Vec<String>,
+    pub needs_confirmation: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Refusal {
+    InsideDistro { distro: String },
+    DistroMissing { distro: String },
+}
+
+impl fmt::Display for Refusal {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Self::InsideDistro { distro } => write!(
+                f,
+                "o comando está rodando dentro da distro {distro} e encerraria a si mesmo no meio do processo; rode-o no Windows"
+            ),
+            Self::DistroMissing { distro } => {
+                write!(f, "a distro {distro} não está instalada; rode antes o setup")
+            }
+        }
+    }
+}
+
+pub fn plan(command: Command, now: &Snapshot, profile: &Profile) -> Result<Plan, Refusal> {
+    let distro = profile.wsl.distro.clone();
+    let mut actions = Vec::new();
+    let mut warnings = Vec::new();
+
+    if command == Command::On {
+        if now.distro == Distro::Missing {
+            return Err(Refusal::DistroMissing { distro });
+        }
+        if now.distro != Distro::Running || !now.held {
+            actions.push(Action::HoldDistro { distro });
+        }
+        // Repetir o "compose up" não muda o que já está de pé, e recupera serviço que caiu.
+        if !profile.lifecycle.compose_files.is_empty() {
+            actions.push(Action::WaitDocker);
+        }
+        for file in &profile.lifecycle.compose_files {
+            actions.push(Action::ComposeUp { file: file.clone() });
+        }
+        return Ok(Plan { actions, warnings, needs_confirmation: false });
+    }
+
+    if command == Command::Off && now.inside_distro {
+        return Err(Refusal::InsideDistro { distro });
+    }
+    for container in &now.containers {
+        actions.push(Action::StopContainer {
+            name: container.name.clone(),
+            timeout_seconds: profile.lifecycle.stop_timeout_seconds,
+        });
+        let returns = container.compose_file.as_ref().is_some_and(|f| profile.lifecycle.compose_files.contains(f));
+        if !returns {
+            warnings.push(format!(
+                "o contêiner {} não está nos serviços do perfil: o \"on\" não vai religá-lo",
+                container.name
+            ));
+        }
+    }
+    for name in &now.models {
+        actions.push(Action::UnloadModel { name: name.clone() });
+    }
+    if command == Command::Off && now.distro == Distro::Running {
+        actions.push(Action::TerminateDistro { distro: distro.clone() });
+        warnings.push(format!(
+            "tudo o que estiver aberto na distro {distro} será encerrado, inclusive uso pessoal; o que não foi salvo se perde"
+        ));
+        if !now.other_distros.is_empty() {
+            warnings.push(format!(
+                "outra distro está ligada ({}): a memória não voltará por completo",
+                now.other_distros.join(", ")
+            ));
+        }
+    }
+    let needs_confirmation = command == Command::Off && !actions.is_empty();
+    Ok(Plan { actions, warnings, needs_confirmation })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Container, State, Usage};
+
+    fn profile(files: &[&str]) -> Profile {
+        let mut profile = Profile::example();
+        profile.lifecycle.compose_files = files.iter().map(|f| f.to_string()).collect();
+        profile
+    }
+    fn snapshot(distro: Distro) -> Snapshot {
+        Snapshot {
+            distro,
+            held: false,
+            inside_distro: false,
+            other_distros: vec![],
+            containers: vec![],
+            sessions: vec![],
+            models: vec![],
+        }
+    }
+    fn busy() -> Snapshot {
+        Snapshot {
+            held: true,
+            containers: vec![
+                Container { name: "db".into(), compose_file: Some("/a.yaml".into()) },
+                Container { name: "avulso".into(), compose_file: None },
+            ],
+            models: vec!["bge-m3:latest".into()],
+            ..snapshot(Distro::Running)
+        }
+    }
+    fn stop(name: &str) -> Action {
+        Action::StopContainer { name: name.into(), timeout_seconds: 30 }
+    }
+    fn terminate() -> Action {
+        Action::TerminateDistro { distro: "Ubuntu".into() }
+    }
+
+    #[test]
+    fn on_liga_espera_o_docker_e_sobe_os_servicos_na_ordem() {
+        let plan = plan(Command::On, &snapshot(Distro::Stopped), &profile(&["/a.yaml", "/b.yaml"])).unwrap();
+        assert_eq!(
+            plan.actions,
+            [
+                Action::HoldDistro { distro: "Ubuntu".into() },
+                Action::WaitDocker,
+                Action::ComposeUp { file: "/a.yaml".into() },
+                Action::ComposeUp { file: "/b.yaml".into() },
+            ]
+        );
+        assert!(!plan.needs_confirmation);
+    }
+    #[test]
+    fn on_mantem_ligada_a_distro_que_so_estava_com_um_terminal() {
+        let mut now = snapshot(Distro::Running);
+        assert_eq!(plan(Command::On, &now, &profile(&[])).unwrap().actions.len(), 1);
+        now.held = true;
+        assert!(plan(Command::On, &now, &profile(&[])).unwrap().actions.is_empty());
+    }
+    #[test]
+    fn on_sem_distro_e_recusado() {
+        let refusal = plan(Command::On, &snapshot(Distro::Missing), &profile(&[])).unwrap_err();
+        assert_eq!(refusal, Refusal::DistroMissing { distro: "Ubuntu".into() });
+    }
+    #[test]
+    fn pause_nao_encerra_a_distro_nem_pede_confirmacao() {
+        let plan = plan(Command::Pause, &busy(), &profile(&["/a.yaml"])).unwrap();
+        assert_eq!(plan.actions, [stop("db"), stop("avulso"), Action::UnloadModel { name: "bge-m3:latest".into() }]);
+        assert!(!plan.needs_confirmation);
+    }
+    #[test]
+    fn off_para_os_conteineres_antes_de_encerrar_a_distro() {
+        let plan = plan(Command::Off, &busy(), &profile(&["/a.yaml"])).unwrap();
+        assert_eq!(
+            plan.actions,
+            [stop("db"), stop("avulso"), Action::UnloadModel { name: "bge-m3:latest".into() }, terminate()]
+        );
+        assert!(plan.needs_confirmation);
+    }
+    #[test]
+    fn off_usa_a_distro_e_o_prazo_do_perfil() {
+        let mut profile = profile(&[]);
+        profile.wsl.distro = "Outra".into();
+        profile.lifecycle.stop_timeout_seconds = 5;
+        let plan = plan(Command::Off, &busy(), &profile).unwrap();
+        assert_eq!(plan.actions[0], Action::StopContainer { name: "db".into(), timeout_seconds: 5 });
+        assert_eq!(plan.actions.last(), Some(&Action::TerminateDistro { distro: "Outra".into() }));
+    }
+    #[test]
+    fn avisa_sobre_conteiner_que_o_on_nao_religa() {
+        let warnings = plan(Command::Pause, &busy(), &profile(&["/a.yaml"])).unwrap().warnings;
+        assert_eq!(warnings.len(), 1);
+        assert!(warnings[0].contains("avulso"));
+    }
+    #[test]
+    fn off_avisa_sobre_uso_pessoal_e_so_cita_outra_distro_se_houver() {
+        let mut now = snapshot(Distro::Running);
+        let text = plan(Command::Off, &now, &profile(&[])).unwrap().warnings.join("\n");
+        assert!(text.contains("uso pessoal") && !text.contains("outra distro"));
+        now.other_distros = vec!["Debian".into()];
+        let text = plan(Command::Off, &now, &profile(&[])).unwrap().warnings.join("\n");
+        assert!(text.contains("outra distro está ligada (Debian)"));
+    }
+    #[test]
+    fn off_de_dentro_da_distro_e_recusado_mas_pause_nao() {
+        let now = Snapshot { inside_distro: true, ..busy() };
+        let refusal = plan(Command::Off, &now, &profile(&[])).unwrap_err();
+        assert_eq!(refusal, Refusal::InsideDistro { distro: "Ubuntu".into() });
+        assert!(plan(Command::Pause, &now, &profile(&[])).is_ok());
+    }
+    #[test]
+    fn off_com_tudo_parado_nao_faz_nada_mas_libera_modelo_carregado() {
+        let mut now = snapshot(Distro::Stopped);
+        let nothing = plan(Command::Off, &now, &profile(&[])).unwrap();
+        assert!(nothing.actions.is_empty() && !nothing.needs_confirmation);
+        now.models = vec!["m:1".into()];
+        assert_eq!(
+            plan(Command::Off, &now, &profile(&[])).unwrap().actions,
+            [Action::UnloadModel { name: "m:1".into() }]
+        );
+    }
+    #[test]
+    fn estado_vem_da_distro_e_dos_servicos() {
+        let with = profile(&["/a.yaml"]);
+        assert_eq!(snapshot(Distro::Stopped).state(&with), State::Off);
+        assert_eq!(snapshot(Distro::Missing).state(&with), State::Off);
+        assert_eq!(busy().state(&with), State::On);
+        assert_eq!(snapshot(Distro::Running).state(&with), State::Paused);
+        assert_eq!(snapshot(Distro::Running).state(&profile(&[])), State::On);
+    }
+    #[test]
+    fn memoria_recuperada_pode_ser_negativa() {
+        let usage = |available_mb| Usage { available_mb, vm_resident_mb: 0, vm_private_mb: 0 };
+        assert_eq!(usage(8000).gained_mb(&usage(10500)), 2500);
+        assert_eq!(usage(8000).gained_mb(&usage(7900)), -100);
+    }
+}

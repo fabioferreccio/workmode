@@ -2,6 +2,7 @@
 
 **Objetivo:** comando `workmode` no Windows que liga, pausa, desliga e mostra o estado do ambiente.
 **Depende de:** [Fase 0](fase-0-checklist.md) aprovada para as tarefas 4 a 8. As tarefas 1 a 3 podem começar antes.
+**Situação:** tarefas 1 a 3 concluídas em 27/12/2026, com ambiente simulado. Nada ainda conversa com o WSL real.
 
 ## Comandos
 
@@ -28,14 +29,15 @@ Saída: `0` certo, `1` erro, `2` há pendência ou falta confirmação, como no 
    intervalo. Se a prova P4 mostrar que a VM não para, rever este ponto em uma nova decisão.
 6. Se outra distro estiver ligada, dizer qual e que a RAM não voltará por completo.
 7. Nunca apagar volume, imagem, contêiner ou distro.
-8. Se for chamado de dentro da própria distro, recusar e explicar: ele encerraria a si mesmo no meio do processo.
+8. Se algo mudar entre a lista e a confirmação, ou se o inventário não puder ser lido, não alterar nada.
+9. Se for chamado de dentro da própria distro, recusar e explicar: ele encerraria a si mesmo no meio do processo.
 
 ## Desenho
 
 ```
 cli/   argumentos, texto e JSON
 core/  estado e planos (puro, sem tocar no sistema)
-       trait Platform: consultar, ligar, pausar, desligar, medir
+       trait Platform: consultar, medir e executar uma ação do plano
        └─ windows: chama wsl.exe, a API do Ollama e contadores do Windows
 ```
 
@@ -55,14 +57,16 @@ A distro continua em `wsl.distro`, que já existe no perfil. Os acréscimos são
 
 | # | Entrega | Pronto quando |
 |---|---|---|
-| 1 | `core/` e `cli/` em Rust, com formatação, lint e testes em contêiner no `tests/run.sh` | A CLI compila para Windows, os testes passam e `workmode --version` mostra o número do arquivo `VERSION` |
-| 2 | Estado, planos e regras do `off` com plataforma falsa | Todas as regras acima têm teste, inclusive as recusas |
-| 3 | `lifecycle` no esquema, nos validadores Bash e PowerShell e nos exemplos | Perfis antigos continuam válidos; inválidos são recusados nos dois lados |
+| 1 ✔ | `core/` e `cli/` em Rust, com formatação, lint e testes em contêiner no `tests/run.sh` | A CLI compila para Windows, os testes passam e `workmode --version` mostra o número do arquivo `VERSION` |
+| 2 ✔ | Estado, planos e regras do `off` com plataforma falsa | Todas as regras acima têm teste, inclusive as recusas |
+| 3 ✔ | `lifecycle` no esquema, nos validadores Bash, PowerShell e Rust e nos exemplos | Perfis antigos continuam válidos; os três recusam os mesmos casos |
 | 4 | Inventário do que está ativo na `Ubuntu`: contêineres, terminais, agentes e editores | O aviso do `off` lista tudo o que P8 mostrou que fecha; nenhum dado pessoal vai para o log |
 | 5 | `status` real no Windows | Com a VM parada, 20 consultas seguidas não a ligam |
 | 6 | `on` com sessão que mantém a distro ligada | Serviços de pé 30 min sem terminal aberto |
 | 7 | `pause` e `off` reais | Metas da decisão 0006; Postgres íntegro após 10 ciclos |
 | 8 | Falhas forçadas e guia do usuário | Queda no meio de cada etapa não perde dados e `status` explica o estado |
+
+Detalhes de uso: [referência da CLI](../referencia/cli.md).
 
 Cada tarefa é uma branch com testes e documentação.
 

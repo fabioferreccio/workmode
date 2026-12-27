@@ -85,6 +85,9 @@ Nos dois casos:
 
 ## Código
 - PowerShell compatível com a versão 5.1, em UTF-8 com BOM e CRLF. O `.gitattributes` cuida do CRLF, não do BOM.
+- Rust formatado com `cargo fmt` e sem aviso do `clippy`. Toda alteração no sistema é uma `Action` do plano.
+- Regra nova no perfil: mude o esquema e inclua casos em `tests/`, para os três validadores. Se usar uma palavra de JSON
+  Schema ainda não suportada, implemente-a nos três.
 - Bash aprovado pelo shellcheck. Python só com a biblioteca padrão.
 - Simplicidade primeiro: sem dependência ou camada nova sem uso imediato.
 
