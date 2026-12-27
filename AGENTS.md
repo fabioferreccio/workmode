@@ -21,6 +21,7 @@ Projeto **Workmode**: prepara e, a partir da Fase 2, liga e desliga um ambiente 
 | `schema/profile.schema.json` | Formato do perfil, lido por Bash, PowerShell e Rust |
 | `config/*.example.json` | Perfis de exemplo; os reais ficam fora do Git |
 | `tests/` | Testes rápidos e E2E |
+| `tests/fase-0/` | VM temporária e provas da Fase 0. Só o usuário executa; os testes rápidos simulam |
 | `VERSION`, `CHANGELOG.md` | Versão atual e histórico de mudanças |
 
 ## Comandos

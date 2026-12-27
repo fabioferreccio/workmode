@@ -3,15 +3,12 @@
 **Objetivo:** provar o que só foi simulado e confirmar as metas antes de construir a Fase 2.
 **Situação:** não iniciada. Só a função de medição foi testada, em PowerShell 5.1; os demais comandos ainda não rodaram.
 
-Faça tudo **dentro da VM**. Vários passos desligam o WSL.
+Faça tudo **dentro da VM**. Vários passos desligam o WSL. Comandos prontos, da criação à remoção da VM:
+[guia da VM](../guias/fase-0-vm.md).
 
 ## 1. Preparar a VM
-- [ ] Windows 11 Pro ou Enterprise, 4 processadores, 12 GB de RAM **fixa**, 100 GB de disco. Com 8 GB, use `memory` de 4 GB no perfil.
-- [ ] Virtualização aninhada ligada, com a VM desligada. No Hyper-V, em PowerShell de administrador do hospedeiro:
-  ```powershell
-  Set-VMProcessor -VMName workmode-f0 -ExposeVirtualizationExtensions $true
-  Set-VMMemory -VMName workmode-f0 -DynamicMemoryEnabled $false
-  ```
+- [ ] Windows 11 Pro ou Enterprise, 4 processadores, 8 GB de RAM **fixa**, disco dinâmico de até 100 GB. No perfil, `memory` de 4 GB.
+- [ ] Virtualização aninhada ligada. O script de criação já faz isso.
 - [ ] Duas contas: uma administradora (principal) e uma padrão (secundária).
 - [ ] Ponto de verificação da VM criado: `limpa`.
 - [ ] Anotar versões do Windows, do PowerShell e do WSL.
@@ -93,5 +90,6 @@ precisa de outra forma de medir.
 - [ ] Falhas da instalação corrigidas, com teste que as reproduza.
 - [ ] Metas da [decisão 0006](../decisoes/0006-meta-de-recuperacao.md) confirmadas ou nova decisão proposta.
 - [ ] Plano da [Fase 2](fase-2-ciclo-na-cli.md) ajustado.
+- [ ] Evidências copiadas para fora da VM; VM, pontos, disco e ISO removidos; espaço do `C:` anotado antes e depois.
 
 **Sai da Fase 0 quando** I1 a I7, P1, P2b, P3 e P5 passarem, P8 estiver registrada e os 10 ciclos estiverem registrados.

@@ -10,6 +10,7 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
   e `--json`. Os comandos ainda recusam rodar, porque falta a ligação com o Windows.
 - Campo opcional `lifecycle` no perfil: serviços que a CLI vai subir e prazo para parar contêineres. Perfis antigos continuam
   válidos.
+- Guia e scripts da Fase 0: criar a VM temporária no Hyper-V, fazer as provas e remover tudo, com o espaço liberado medido.
 
 ### Alterado
 - A descrição do produto não promete mais modo nativo.
