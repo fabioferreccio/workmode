@@ -5,7 +5,7 @@ BeforeDiscovery {
 BeforeAll {
     $script:RepoRoot = (Resolve-Path "$PSScriptRoot/../..").Path
     # Comandos que só existem no Windows
-    function Get-VM { param($Name) } ; function Get-VMSwitch { param($Id) } ; function Get-VMSnapshot { param($VM) }
+    function Get-VM { param($Name) } ; function Get-VMSwitch { param($Id, $Name) } ; function Get-VMSnapshot { param($VM) }
     function Get-VMHardDiskDrive { param($VM, $VMSnapshot) } ; function Get-VMDvdDrive { param($VMName) }
     function New-VM { param($Name, $Generation, $MemoryStartupBytes, $Path, $NewVHDPath, $NewVHDSizeBytes, $SwitchName) }
     function Set-VM { param($VM, $Notes, [switch]$StaticMemory, $AutomaticCheckpointsEnabled, $AutomaticStartAction) }
@@ -52,7 +52,7 @@ Describe 'Fase 0: VM temporária' {
         Mock Get-LivreBytes { $script:Free }
         Mock Get-MemoriaLivreGB { 20 }
         Mock Get-VM { $script:TheVm }
-        Mock Get-VMSwitch { [pscustomobject]@{ Name = 'Default Switch' } }
+        Mock Get-VMSwitch { if ($Id -eq 'c08cb7b8-9b3c-408e-8e30-5e16a3aeb444') { [pscustomobject]@{ Name = 'Default Switch' } } }
         Mock Get-VMSnapshot { $script:Snaps }
         Mock Get-VMHardDiskDrive { $script:Drives | ForEach-Object { [pscustomobject]@{ Path = $_ } } }
         Mock Get-VMDvdDrive { 'dvd' }
@@ -105,6 +105,13 @@ Describe 'Fase 0: VM temporária' {
         @{ Why = 'sem a rede padrão'; Prepare = { Mock Get-VMSwitch { } } }
     ) {
         . $Prepare; { New-VmDaFase $script:Iso } | Should -Throw; $script:Calls | Should -BeNullOrEmpty
+    }
+    It 'resolve a rede padrão por fallback de nome e aceita -SwitchName' {
+        Mock Get-VMSwitch { if ($Name -eq 'Default Switch') { [pscustomobject]@{ Name = 'Default Switch' } } }
+        (Get-RedePadrao).Name | Should -Be 'Default Switch'
+        Mock Get-VMSwitch { if ($Name -eq 'MinhaRede') { [pscustomobject]@{ Name = 'MinhaRede' } } }
+        (Get-RedePadrao 'MinhaRede').Name | Should -Be 'MinhaRede'
+        { Get-RedePadrao 'Inexistente' } | Should -Throw '*Inexistente*'
     }
     It 'cria o ponto só com a VM desligada, sem a ISO e sem repetir nome' {
         New-VmDaFase $script:Iso; $script:Calls = @()

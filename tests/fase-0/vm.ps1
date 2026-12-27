@@ -59,15 +59,27 @@ function Assert-VmDaFase {
 
 # --- Criar ----------------------------------------------------------------------
 
+function Get-RedePadrao {
+    param([string]$SwitchName)
+    if ($SwitchName) {
+        $rede = Get-VMSwitch -Name $SwitchName -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $rede) { throw "Comutador virtual '$SwitchName' não encontrado no Hyper-V." }
+        return $rede
+    }
+    # Rede com NAT que o Hyper-V do Windows 11 cria sozinho; o Id é igual em todos os idiomas
+    $rede = Get-VMSwitch -Id 'c08cb7b8-9b3c-408e-8e30-5e16a3aeb444' -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $rede) { $rede = Get-VMSwitch -Name 'Default Switch' -ErrorAction SilentlyContinue | Select-Object -First 1 }
+    if (-not $rede) { throw 'A rede padrão do Hyper-V (Default Switch) não existe. Reinicie o Windows depois de ativar o Hyper-V ou informe -SwitchName.' }
+    $rede
+}
+
 function New-VmDaFase {
-    param([string]$IsoPath)
+    param([string]$IsoPath, [string]$SwitchName)
     if (Get-VmDaFase) { throw "Já existe uma VM chamada '$($script:Nome)'. Nada foi alterado." }
     if (Test-Path -LiteralPath $script:Raiz) { throw "$($script:Raiz) já existe. Rode remover-vm.ps1 ou confira a pasta. Nada foi alterado." }
     if (-not (Test-CaminhoLocal $IsoPath) -or $IsoPath -notmatch '\.iso$') { throw 'Informe o caminho completo da ISO, em um disco local. Ex.: C:\Users\voce\Downloads\Win11.iso' }
     if (-not (Test-Path -LiteralPath $IsoPath -PathType Leaf) -or (Test-Atalho $IsoPath)) { throw "ISO não encontrada: $IsoPath" }
-    # Rede com NAT que o Hyper-V do Windows 11 cria sozinho; o Id é igual em todos os idiomas
-    $rede = Get-VMSwitch -Id 'c08cb7b8-9b3b-408e-8e30-5e16a3aeb444' -ErrorAction SilentlyContinue
-    if (-not $rede) { throw 'A rede padrão do Hyper-V (Default Switch) não existe. Reinicie o Windows depois de ativar o Hyper-V.' }
+    $rede = Get-RedePadrao $SwitchName
     $livre = Get-LivreBytes
     if ($livre -lt 120GB) { throw "Espaço insuficiente no C: há $(Format-GB $livre), são necessários 120 GB." }
     $memoria = Get-MemoriaLivreGB
