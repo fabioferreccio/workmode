@@ -34,6 +34,6 @@ Nos dois casos:
 
 ## Documentação
 - Um assunto, um lugar; nos outros, um link.
-- Guias em `docs/guias`, consulta em `docs/referencia`, decisões em `docs/decisoes`, planos em `docs/planos`.
+- Guias em `docs/guias`, consulta em `docs/referencia`, arquitetura em `docs/arquitetura`, decisões em `docs/decisoes`, planos em `docs/planos`.
 - Diga o que não foi testado.
 - `CLAUDE.md` só importa o `AGENTS.md`. Não é link simbólico porque, no Windows, o Git pode não criá-lo.
