@@ -1,6 +1,6 @@
 # 0002: isolamento híbrido
 
-- **Situação:** aceita
+- **Situação:** aceita; a distro dedicada foi definida pela [0008](0008-ubuntu-atual-como-dedicada.md)
 - **Data:** 2026-12-27
 - **Quem decidiu:** o responsável pelo projeto (D2 da DEM-006)
 

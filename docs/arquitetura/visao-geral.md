@@ -32,7 +32,7 @@ duplicar o bloco em máquinas já configuradas.
 ## Para onde vai
 
 ```
-   Bandeja (Fase 3)     CLI back-dev (Fase 2)     Instalador (Fase 4)
+   Bandeja (Fase 3)     CLI workmode (Fase 2)     Instalador (Fase 4)
           └───────────────────┬──────────────────────────┘
                    Núcleo em Rust: estado, planos, medição
                               │
@@ -45,13 +45,14 @@ duplicar o bloco em máquinas já configuradas.
 |---|---|---|
 | Bandeja, CLI, IDE, Maestri | Sistema hospedeiro | [0004](../decisoes/0004-tauri-e-rust.md) |
 | Ollama | Sistema hospedeiro | [0002](../decisoes/0002-isolamento-hibrido.md) |
-| Agentes, Git, Node | Distro WSL dedicada | [0002](../decisoes/0002-isolamento-hibrido.md) |
+| Agentes, Git, Node | Distro WSL dedicada: a `Ubuntu` atual | [0002](../decisoes/0002-isolamento-hibrido.md) e [0008](../decisoes/0008-ubuntu-atual-como-dedicada.md) |
 | Bancos, filas, APIs | Docker Engine na distro | [0002](../decisoes/0002-isolamento-hibrido.md) |
 
 As pastas `core/`, `cli/`, `app/`, `installers/` e `components/macos/` serão criadas quando tiverem conteúdo.
 
 ## Limites que orientam o desenho
 - Todas as distros WSL2 da conta dividem uma VM. A RAM só volta quando **todas** param.
+- A `Ubuntu` também tem uso pessoal: desligar o trabalho encerra tudo o que estiver aberto nela.
 - Contêineres dentro do WSL usam essa mesma VM: "tudo em Docker" não economiza RAM.
 - Desligar não encolhe o disco virtual.
 

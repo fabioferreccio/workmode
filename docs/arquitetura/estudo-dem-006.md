@@ -1,7 +1,8 @@
 # DEM-006: fusão do `automacao-setup-dev-ia` com o `wsl-dev-workstation`
 
 > Cópia do estudo aprovado em 27/12/2026, anterior ao repositório. As seções 7 e 8 foram resolvidas nas
-> [decisões](../decisoes/README.md); em caso de diferença, valem as decisões.
+> [decisões](../decisoes/README.md); em caso de diferença, valem as decisões. O nome provisório
+> `back-dev` virou [Workmode](../decisoes/0007-nome-workmode.md).
 
 Estudo de viabilidade e arquitetura. Escopo `pessoal`, 27/12/2026, setor Forja. Nada foi implementado.
 

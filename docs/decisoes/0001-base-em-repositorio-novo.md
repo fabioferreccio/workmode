@@ -1,6 +1,6 @@
 # 0001: base atual em repositório novo
 
-- **Situação:** aceita
+- **Situação:** aceita; o arquivamento do legado foi adiado pela [0009](0009-adiar-arquivamento-do-legado.md)
 - **Data:** 2026-12-27
 - **Quem decidiu:** o responsável pelo projeto (D1 da DEM-006)
 

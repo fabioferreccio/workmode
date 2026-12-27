@@ -1,15 +1,19 @@
 # Decisões
 
-Uma decisão por arquivo. Decisão aceita não se edita: para mudar, crie outra e marque a antiga como substituída.
+Uma decisão por arquivo. Decisão aceita não se edita: para mudar, crie outra e aponte para ela na
+situação da antiga.
 
 | Nº | Decisão | Situação |
 |---|---|---|
-| [0001](0001-base-em-repositorio-novo.md) | Base atual em repositório novo; legado arquivado | Aceita |
-| [0002](0002-isolamento-hibrido.md) | Isolamento híbrido, com distro WSL dedicada | Aceita |
+| [0001](0001-base-em-repositorio-novo.md) | Base atual em repositório novo; legado arquivado | Aceita; arquivamento adiado pela 0009 |
+| [0002](0002-isolamento-hibrido.md) | Isolamento híbrido, com distro WSL dedicada | Aceita; distro definida pela 0008 |
 | [0003](0003-ordem-dos-sistemas.md) | Windows, depois Linux, depois macOS | Aceita |
 | [0004](0004-tauri-e-rust.md) | Tauri 2 e Rust | Aceita |
 | [0005](0005-uso-interno.md) | Uso próprio e da equipe, sem assinatura paga | Aceita |
 | [0006](0006-meta-de-recuperacao.md) | Meta de recuperação de recursos | Aceita |
+| [0007](0007-nome-workmode.md) | Nome Workmode | Aceita |
+| [0008](0008-ubuntu-atual-como-dedicada.md) | `Ubuntu` atual como distro dedicada | Aceita |
+| [0009](0009-adiar-arquivamento-do-legado.md) | Adiar o arquivamento do legado | Aceita |
 
 ## Modelo
 

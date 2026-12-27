@@ -1,4 +1,4 @@
-# Contribuir
+# Contribuir com o Workmode
 
 ## Fluxo
 1. Crie uma branch a partir de `main`: `feat/…`, `fix/…`, `docs/…` ou `refactor/…`.
@@ -34,6 +34,8 @@ Nos dois casos:
 
 ## Documentação
 - Um assunto, um lugar; nos outros, um link.
-- Guias em `docs/guias`, consulta em `docs/referencia`, arquitetura em `docs/arquitetura`, decisões em `docs/decisoes`, planos em `docs/planos`.
-- Diga o que não foi testado.
+- Guias em `docs/guias`, consulta em `docs/referencia`, arquitetura em `docs/arquitetura`,
+  decisões em `docs/decisoes`, planos em `docs/planos`.
+- Diga o que não foi testado e não descreva como pronto o que é plano.
+- Escreva `Workmode` no texto e `workmode` em comando, pasta e pacote.
 - `CLAUDE.md` só importa o `AGENTS.md`. Não é link simbólico porque, no Windows, o Git pode não criá-lo.

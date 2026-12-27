@@ -1,6 +1,6 @@
 # Regras para agentes
 
-Projeto `back-dev`: prepara e, no futuro, liga e desliga um ambiente de desenvolvimento. Escopo `pessoal`.
+Projeto **Workmode**: prepara e, a partir da Fase 2, liga e desliga um ambiente de desenvolvimento. Escopo `pessoal`.
 
 ## Antes de mudar algo
 1. Leia a [arquitetura](docs/arquitetura/visao-geral.md) e a [decisão](docs/decisoes/README.md) ligada ao tema.
@@ -26,9 +26,13 @@ tests/run.sh            # obrigatório antes de todo commit
 tests/container/run.sh  # obrigatório ao mudar components/linux
 ```
 
+## Nome
+`Workmode` no texto; `workmode` em comando, pasta e pacote. Detalhes na [decisão 0007](docs/decisoes/0007-nome-workmode.md).
+
 ## Nunca
 - Rodar `setup.ps1 -Apply` ou `setup.sh --apply` na máquina real para testar. Use os contêineres.
-- Rodar `wsl --shutdown`, `--terminate` ou `--unregister` sem pedido explícito: encerra terminais e agentes em uso.
+- Rodar `wsl --shutdown`, `--terminate` ou `--unregister` sem pedido explícito: encerra terminais e agentes em uso,
+  inclusive quem executou o comando.
 - Alterar o sistema fora de `Invoke-Change` (PowerShell) ou `change` (Bash). Os testes verificam isso.
 - Remover contêiner, volume ou imagem que o projeto não criou, ou usar `docker system prune`.
 - Gravar nome, e-mail, senha ou token em log, teste ou commit.

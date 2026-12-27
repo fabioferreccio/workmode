@@ -9,8 +9,8 @@ Faça tudo **dentro da VM**. Vários passos desligam o WSL.
 - [ ] Windows 11 Pro ou Enterprise, 4 processadores, 12 GB de RAM **fixa**, 100 GB de disco. Com 8 GB, use `memory` de 4 GB no perfil.
 - [ ] Virtualização aninhada ligada, com a VM desligada. No Hyper-V, em PowerShell de administrador do hospedeiro:
   ```powershell
-  Set-VMProcessor -VMName back-dev-f0 -ExposeVirtualizationExtensions $true
-  Set-VMMemory -VMName back-dev-f0 -DynamicMemoryEnabled $false
+  Set-VMProcessor -VMName workmode-f0 -ExposeVirtualizationExtensions $true
+  Set-VMMemory -VMName workmode-f0 -DynamicMemoryEnabled $false
   ```
 - [ ] Duas contas: uma administradora (principal) e uma padrão (secundária).
 - [ ] Ponto de verificação da VM criado: `limpa`.
@@ -66,7 +66,7 @@ Instale uma segunda distro para P3: `wsl --install Debian --name outra --no-laun
 | P5 | Parada limpa | Postgres gravando; `docker stop` e depois `--terminate`; religar | Dados íntegros, sem recuperação no log |
 | P6 | Parada forçada | Igual, com `--terminate` direto | Registrar o que acontece |
 | P7 | Duas contas abertas | WSL ligado nas duas; desligar em uma | Registrar se cada conta tem sua VM |
-| P8 | Distro dedicada | `wsl --install Ubuntu --name back-dev --no-launch` | Criada sem afetar a `Ubuntu` existente |
+| P8 | Uso pessoal na mesma distro | Com um terminal e um editor abertos na `Ubuntu`, usar `--terminate` | Registrar o que fecha e o que se perde, para o aviso do `off` |
 
 - [ ] P1 · [ ] P2 · [ ] P2b · [ ] P3 · [ ] P4 · [ ] P5 · [ ] P6 · [ ] P7 · [ ] P8
 
@@ -94,4 +94,4 @@ precisa de outra forma de medir.
 - [ ] Metas da [decisão 0006](../decisoes/0006-meta-de-recuperacao.md) confirmadas ou nova decisão proposta.
 - [ ] Plano da [Fase 2](fase-2-ciclo-na-cli.md) ajustado.
 
-**Sai da Fase 0 quando** I1 a I7, P1, P2b, P3, P5 e P8 passarem e os 10 ciclos estiverem registrados.
+**Sai da Fase 0 quando** I1 a I7, P1, P2b, P3 e P5 passarem, P8 estiver registrada e os 10 ciclos estiverem registrados.

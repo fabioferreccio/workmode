@@ -1,12 +1,26 @@
-# back-dev
+# Workmode
 
-Ambiente de desenvolvimento com IA que se instala, se confere e, a partir da Fase 2, se liga e desliga.
-Uso próprio e da equipe da back.
+**Ligue seu ambiente de dev e IA com 1 clique. Desligue e recupere seu PC.**
+
+O Workmode vive na bandeja do sistema e na CLI para separar trabalho e lazer na mesma máquina. Com um clique, sobe ou
+encerra todo o seu ambiente de desenvolvimento e IA (WSL dedicada, Docker, agentes e Ollama) — em modo nativo ou isolado —
+devolvendo RAM, CPU e VRAM ao fim do expediente com métricas em tempo real.
+
+> **One click to enter work mode. One click to get your PC back.**
+>
+> Workmode lives in your system tray and CLI to keep work and personal life cleanly separated on the same machine. With a
+> single click, start or shut down your entire dev and AI stack (dedicated WSL, Docker, AI agents, and Ollama) — native or
+> isolated — reclaiming RAM, CPU, and VRAM when you clock out, with real-time resource stats.
+
+## Situação
+
+Os textos acima descrevem o produto planejado. Uso próprio e da equipe da back.
 
 **Hoje (Fase 1):** prepara o Windows 11 com WSL2, Docker com GPU, Ollama, Maestri, agentes de IA, Git e `rag-local`.
 Pode rodar quantas vezes quiser: só mexe no que falta.
 
-**Ainda não existe:** comando para ligar e desligar, app de bandeja, instalador, suporte a Linux nativo e a macOS.
+**Ainda não existe:** ligar e desligar (Fase 2), app de bandeja e métricas (Fase 3), instalador (Fase 4), Linux nativo e
+macOS. O quanto de memória volta ao desligar ainda precisa ser provado na [Fase 0](docs/planos/fase-0-checklist.md).
 
 ## Começar
 
