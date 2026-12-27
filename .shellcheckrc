@@ -1,0 +1,2 @@
+# STATE e DETAIL são lidos pelo setup.sh; os "~" entre aspas são só texto para a pessoa
+disable=SC2034,SC2088

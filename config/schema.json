@@ -1,0 +1,630 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Perfil do setup Dev+IA",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "mode",
+    "windowsUser",
+    "versions",
+    "machine",
+    "wsl",
+    "ollama",
+    "linux",
+    "git",
+    "workspace"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "primary",
+        "secondary"
+      ],
+      "description": "secondary nunca altera a máquina: só verifica e lista o que o admin deve rodar"
+    },
+    "windowsUser": {
+      "type": "string",
+      "pattern": "^[^\\\\/\\[\\]:;|=,+*?<>\\x22@%$`']{1,20}$",
+      "description": "Conta do Windows dona deste perfil. O modo aplicar para se for outra."
+    },
+    "versions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "wsl",
+        "vcredist",
+        "maestri",
+        "ollama",
+        "vscode",
+        "docker",
+        "nvidiaToolkit",
+        "nvm",
+        "node",
+        "claude",
+        "codex",
+        "agy",
+        "gh",
+        "glab",
+        "lazygit",
+        "lazydocker"
+      ],
+      "properties": {
+        "wsl": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tested",
+            "min"
+          ],
+          "properties": {
+            "tested": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){1,3}$"
+            },
+            "min": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){0,3}$"
+            }
+          }
+        },
+        "vcredist": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tested",
+            "min"
+          ],
+          "properties": {
+            "tested": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){1,3}$"
+            },
+            "min": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){0,3}$"
+            }
+          }
+        },
+        "maestri": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tested",
+            "min"
+          ],
+          "properties": {
+            "tested": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){1,3}$"
+            },
+            "min": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){0,3}$"
+            }
+          }
+        },
+        "ollama": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tested",
+            "min"
+          ],
+          "properties": {
+            "tested": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){1,3}$"
+            },
+            "min": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){0,3}$"
+            }
+          }
+        },
+        "vscode": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tested",
+            "min"
+          ],
+          "properties": {
+            "tested": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){1,3}$"
+            },
+            "min": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){0,3}$"
+            }
+          }
+        },
+        "docker": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tested",
+            "min"
+          ],
+          "properties": {
+            "tested": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){1,3}$"
+            },
+            "min": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){0,3}$"
+            }
+          }
+        },
+        "nvidiaToolkit": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tested",
+            "min"
+          ],
+          "properties": {
+            "tested": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){1,3}$"
+            },
+            "min": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){0,3}$"
+            }
+          }
+        },
+        "nvm": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tested",
+            "min"
+          ],
+          "properties": {
+            "tested": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){1,3}$"
+            },
+            "min": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){0,3}$"
+            }
+          }
+        },
+        "node": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tested",
+            "min"
+          ],
+          "properties": {
+            "tested": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){1,3}$"
+            },
+            "min": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){0,3}$"
+            }
+          }
+        },
+        "claude": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tested",
+            "min"
+          ],
+          "properties": {
+            "tested": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){1,3}$"
+            },
+            "min": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){0,3}$"
+            }
+          }
+        },
+        "codex": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tested",
+            "min"
+          ],
+          "properties": {
+            "tested": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){1,3}$"
+            },
+            "min": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){0,3}$"
+            }
+          }
+        },
+        "agy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tested",
+            "min"
+          ],
+          "properties": {
+            "tested": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){1,3}$"
+            },
+            "min": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){0,3}$"
+            }
+          }
+        },
+        "gh": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tested",
+            "min"
+          ],
+          "properties": {
+            "tested": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){1,3}$"
+            },
+            "min": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){0,3}$"
+            }
+          }
+        },
+        "glab": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tested",
+            "min"
+          ],
+          "properties": {
+            "tested": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){1,3}$"
+            },
+            "min": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){0,3}$"
+            }
+          }
+        },
+        "lazygit": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tested",
+            "min"
+          ],
+          "properties": {
+            "tested": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){1,3}$"
+            },
+            "min": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){0,3}$"
+            }
+          }
+        },
+        "lazydocker": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "tested",
+            "min"
+          ],
+          "properties": {
+            "tested": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){1,3}$"
+            },
+            "min": {
+              "type": "string",
+              "pattern": "^[0-9]+(\\.[0-9]+){0,3}$"
+            }
+          }
+        }
+      }
+    },
+    "machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "secondaryUsers",
+        "edgePolicies"
+      ],
+      "properties": {
+        "secondaryUsers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[^\\\\/\\[\\]:;|=,+*?<>\\x22@%$`']{1,20}$"
+          }
+        },
+        "edgePolicies": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "sleepingTabsSeconds",
+            "memoryLimitMb"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "sleepingTabsSeconds": {
+              "type": "integer",
+              "enum": [
+                30,
+                300,
+                900,
+                1800,
+                3600,
+                7200,
+                10800,
+                21600,
+                43200
+              ]
+            },
+            "memoryLimitMb": {
+              "type": "integer",
+              "minimum": 1024,
+              "maximum": 262144
+            }
+          }
+        }
+      }
+    },
+    "wsl": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "distro",
+        "memory",
+        "processors",
+        "swap",
+        "networkingMode",
+        "dnsTunneling",
+        "autoProxy",
+        "autoMemoryReclaim",
+        "sparseVhd"
+      ],
+      "properties": {
+        "distro": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$"
+        },
+        "memory": {
+          "type": "string",
+          "pattern": "^[0-9]{1,3}GB$"
+        },
+        "processors": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256
+        },
+        "swap": {
+          "type": "string",
+          "pattern": "^[0-9]{1,3}GB$"
+        },
+        "networkingMode": {
+          "type": "string",
+          "enum": [
+            "mirrored"
+          ]
+        },
+        "dnsTunneling": {
+          "type": "boolean"
+        },
+        "autoProxy": {
+          "type": "boolean"
+        },
+        "autoMemoryReclaim": {
+          "type": "string",
+          "enum": [
+            "disabled",
+            "gradual",
+            "dropCache"
+          ]
+        },
+        "sparseVhd": {
+          "type": "boolean"
+        }
+      }
+    },
+    "ollama": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "port",
+        "modelsDir",
+        "models",
+        "env"
+      ],
+      "properties": {
+        "port": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 65535
+        },
+        "modelsDir": {
+          "type": "string",
+          "pattern": "^[A-Za-z]:\\\\[A-Za-z0-9._ -]+(\\\\[A-Za-z0-9._ -]+)*$"
+        },
+        "models": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "digest"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]*:[A-Za-z0-9._-]+$"
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^([0-9a-f]{64})?$"
+              }
+            }
+          }
+        },
+        "env": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,60}$"
+          },
+          "propertyNames": {
+            "pattern": "^OLLAMA_[A-Z_]+$"
+          }
+        }
+      }
+    },
+    "linux": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "gpu",
+        "startInWorkspace",
+        "generateSshKey",
+        "codexDangerFullAccess",
+        "skills"
+      ],
+      "properties": {
+        "gpu": {
+          "type": "boolean"
+        },
+        "startInWorkspace": {
+          "type": "boolean"
+        },
+        "generateSshKey": {
+          "type": "boolean"
+        },
+        "codexDangerFullAccess": {
+          "type": "boolean",
+          "description": "true remove o sandbox do Codex. Só para quem precisa do Maestri dentro do Codex."
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "repo",
+              "ref"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$"
+              },
+              "repo": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$"
+              },
+              "ref": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9._-]+$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "git": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "email",
+        "defaultBranch"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[^\\r\\n\\t{}`$\\\\]{0,200}$"
+        },
+        "email": {
+          "type": "string",
+          "pattern": "^([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+)?$"
+        },
+        "defaultBranch": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]*$"
+        }
+      }
+    },
+    "workspace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "company",
+        "boardOwner",
+        "areas"
+      ],
+      "properties": {
+        "company": {
+          "type": "string",
+          "pattern": "^[^\\r\\n\\t{}`$\\\\]{0,200}$"
+        },
+        "boardOwner": {
+          "type": "string",
+          "pattern": "^[^\\r\\n\\t{}`$\\\\]{0,200}$"
+        },
+        "areas": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "description"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$"
+              },
+              "description": {
+                "type": "string",
+                "pattern": "^[^\\r\\n\\t{}`$\\\\]{0,200}$"
+              },
+              "gitName": {
+                "type": "string",
+                "pattern": "^[^\\r\\n\\t{}`$\\\\]{0,200}$"
+              },
+              "gitEmail": {
+                "type": "string",
+                "pattern": "^([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+)?$"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

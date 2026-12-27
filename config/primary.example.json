@@ -1,0 +1,149 @@
+{
+  "$schema": "./schema.json",
+  "mode": "primary",
+  "windowsUser": "TROQUE-AQUI",
+  "versions": {
+    "wsl": {
+      "tested": "3.0.5",
+      "min": "2.4.0"
+    },
+    "vcredist": {
+      "tested": "14.52.37029",
+      "min": "14.38"
+    },
+    "maestri": {
+      "tested": "0.35.6",
+      "min": "0.35.0"
+    },
+    "ollama": {
+      "tested": "0.40.26",
+      "min": "0.40.0"
+    },
+    "vscode": {
+      "tested": "1.151.1",
+      "min": "1.100.0"
+    },
+    "docker": {
+      "tested": "29.10.2",
+      "min": "28.0"
+    },
+    "nvidiaToolkit": {
+      "tested": "1.20.3",
+      "min": "1.17.0"
+    },
+    "nvm": {
+      "tested": "0.42.0",
+      "min": "0.40.0"
+    },
+    "node": {
+      "tested": "24.24.0",
+      "min": "24.0.0"
+    },
+    "claude": {
+      "tested": "2.1.358",
+      "min": "2.1.0"
+    },
+    "codex": {
+      "tested": "0.180.0",
+      "min": "0.150.0"
+    },
+    "agy": {
+      "tested": "1.6.4",
+      "min": "1.6.0"
+    },
+    "gh": {
+      "tested": "2.108.0",
+      "min": "2.60.0"
+    },
+    "glab": {
+      "tested": "1.53.0",
+      "min": "1.36.0"
+    },
+    "lazygit": {
+      "tested": "0.68.0",
+      "min": "0.50.0"
+    },
+    "lazydocker": {
+      "tested": "0.25.2",
+      "min": "0.24.0"
+    }
+  },
+  "machine": {
+    "secondaryUsers": [],
+    "edgePolicies": {
+      "enabled": true,
+      "sleepingTabsSeconds": 30,
+      "memoryLimitMb": 4096
+    }
+  },
+  "wsl": {
+    "distro": "Ubuntu",
+    "memory": "12GB",
+    "processors": 8,
+    "swap": "4GB",
+    "networkingMode": "mirrored",
+    "dnsTunneling": true,
+    "autoProxy": true,
+    "autoMemoryReclaim": "gradual",
+    "sparseVhd": true
+  },
+  "ollama": {
+    "port": 11434,
+    "modelsDir": "C:\\OllamaModels",
+    "models": [
+      {
+        "name": "bge-m3:latest",
+        "digest": "7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab"
+      },
+      {
+        "name": "llama3.2:3b",
+        "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72"
+      },
+      {
+        "name": "qwen2.5-coder:7b",
+        "digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364"
+      }
+    ],
+    "env": {
+      "OLLAMA_KEEP_ALIVE": "1m"
+    }
+  },
+  "linux": {
+    "gpu": true,
+    "startInWorkspace": true,
+    "generateSshKey": true,
+    "codexDangerFullAccess": false,
+    "skills": [
+      {
+        "name": "ferreccio-engineering-suite",
+        "repo": "fabioferreccio/antigravity-skills",
+        "ref": "v2.2.1"
+      }
+    ]
+  },
+  "git": {
+    "name": "",
+    "email": "",
+    "defaultBranch": "main"
+  },
+  "workspace": {
+    "company": "Minha Empresa",
+    "boardOwner": "Operações",
+    "areas": [
+      {
+        "name": "pessoal",
+        "description": "projetos pessoais, P&D"
+      },
+      {
+        "name": "sandbox",
+        "description": "testes e protótipos"
+      },
+      {
+        "name": "trabalho",
+        "description": "projetos de clientes",
+        "gitName": "",
+        "gitEmail": ""
+      }
+    ]
+  }
+}

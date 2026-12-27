@@ -1,0 +1,21 @@
+# Índice Operacional — {{company}}
+
+Workspace raiz: `{{root}}`
+
+## Isolamento Obrigatório
+{{areas}}
+- Nunca misture código, credenciais, `.env`, documentos ou contexto entre essas pastas.
+
+## Busca Semântica Local (`rag-local`)
+Antes de rodar `find`, `grep` amplo ou abrir arquivos inteiros, consulte o índice do escopo:
+- Documentação: `rag-local search <escopo> "<dúvida>" 4 --kind docs`
+- Código e regras: `rag-local search <escopo> "<dúvida>" 4 --kind code`
+- Testes: `rag-local search <escopo> "<dúvida>" 3 --kind tests`
+- Infra, SQL e configs: `rag-local search <escopo> "<dúvida>" 3 --kind infra`
+
+Só leia o arquivo completo se o trecho retornado não for suficiente.
+Nunca consulte o índice de uma área em demandas de outra.
+
+## Painel de Acompanhamento de Demanda
+- Responsável único por atualizar: **{{boardOwner}}**
+- Colunas: `ID | Demanda / Projeto | Escopo | Setor Atual | Status | Prioridade | Próximo Passo | Bloqueios / Dúvidas`

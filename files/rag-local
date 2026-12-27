@@ -1,0 +1,469 @@
+#!/usr/bin/env python3
+"""rag-local: busca híbrida (vetorial + BM25) local por escopo, com Ollama (só biblioteca padrão)."""
+import base64, http.client, json, math, os, re, sys, tempfile, unicodedata, urllib.error, urllib.request
+from array import array
+from collections import Counter
+from datetime import datetime
+from pathlib import Path
+
+DEFAULT_PORT = 11434
+_port = os.environ.get("RAG_OLLAMA_PORT") or str(DEFAULT_PORT)
+PORT = int(_port) if re.fullmatch(r"[0-9]{1,5}", _port) and 0 < int(_port) < 65536 else 0  # 0: valor inválido
+LOCAL_URL = f"http://localhost:{PORT}"
+ROUTE_FILE = "/proc/net/route"
+MODEL = "bge-m3"  # multilíngue: pergunta em português encontra texto em inglês
+HEALTH_TIMEOUT = 3
+EMBED_TIMEOUT = 120
+BATCH = 32
+PROJECTS = Path.home() / "projetos"
+INDEX_DIR = Path.home() / ".cache" / "back-rag"
+EXTS = {".md", ".ts", ".tsx", ".js", ".py", ".sql", ".json", ".toml"}
+IGNORE = {"node_modules", ".git", "dist", "build", "out", "coverage", "generated", ".next", ".wrangler", ".cache",
+          "__pycache__", "archivo-caducados"}
+IGNORE_FILES = re.compile(r"package-lock\.json|.*-lock\.json|.*\.min\.js|\.env.*", re.I)
+FORMAT = 3
+CHUNK, OVERLAP, MIN_CHUNK = 1200, 150, 40
+MAX_PER_FILE = 2
+LEXICAL_WEIGHT = 0.1  # peso do BM25 (0 a 1) somado à similaridade vetorial
+KINDS = ("docs", "code", "tests", "infra")
+AREAS = ("pessoal", "sandbox", "trabalho")
+SCOPE_RE = re.compile(r"back-gov|pessoal|sandbox|trabalho/[A-Za-z0-9][A-Za-z0-9._-]*")
+USAGE = """Uso:
+  rag-local index <nome_escopo> <pasta>
+  rag-local search <nome_escopo> "sua pergunta" [top_k] [--kind docs|code|tests|infra|all]
+  rag-local status
+
+Escopos: back-gov, pessoal, sandbox, trabalho/<projeto>
+Porta do Ollama: variável RAG_OLLAMA_PORT (padrão 11434)"""
+
+EXIT_ERROR = 1
+EXIT_OLLAMA = 2
+
+# Sem proxy: o conteúdo dos arquivos só pode ir para o Ollama
+_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+NET_ERRORS = (OSError, http.client.HTTPException, ValueError, KeyError, TypeError)
+
+
+class RagError(Exception):
+    def __init__(self, message, code=EXIT_ERROR):
+        super().__init__(message)
+        self.code = code
+
+
+# --- Ollama -------------------------------------------------------------------
+
+def default_gateway():
+    """IPv4 do gateway padrão (menor métrica), como em `ip route show default`."""
+    try:
+        lines = Path(ROUTE_FILE).read_text().splitlines()[1:]
+    except OSError:
+        return None
+    routes = []
+    for line in lines:
+        f = line.split()
+        if len(f) >= 8 and f[1] == "00000000" and f[7] == "00000000" and int(f[3], 16) & 2:
+            ip = ".".join(str(b) for b in reversed(bytes.fromhex(f[2])))
+            routes.append((int(f[6]), ip))
+    return min(routes)[1] if routes else None
+
+
+def list_models(base):
+    with _opener.open(f"{base}/api/tags", timeout=HEALTH_TIMEOUT) as resp:
+        return [m["name"] for m in json.loads(resp.read())["models"]]
+
+
+def find_ollama():
+    """Primeiro endereço que responde como Ollama: localhost e depois o gateway do WSL2."""
+    if not PORT:
+        raise RagError("RAG_OLLAMA_PORT inválida. Use um número de 1 a 65535.")
+    failures = []
+    gateway = default_gateway()
+    for base in [LOCAL_URL] + ([f"http://{gateway}:{PORT}"] if gateway else []):
+        try:
+            models = list_models(base)
+        except NET_ERRORS as err:
+            failures.append(f"  {base}: {getattr(err, 'reason', None) or err or type(err).__name__}")
+            continue
+        if not any(name.split(":")[0] == MODEL for name in models):
+            failures.append(f"  {base}: responde, mas falta o modelo (rode: ollama pull {MODEL})")
+            continue
+        if base != LOCAL_URL:
+            print(f"Aviso: localhost falhou; usando o Ollama em {base}", file=sys.stderr)
+        return base
+    raise RagError("Ollama indisponível. Endereços tentados:\n" + "\n".join(failures), EXIT_OLLAMA)
+
+
+def embed(base, texts):
+    """Vetores normalizados (float32), um por texto, numa só chamada."""
+    req = urllib.request.Request(
+        f"{base}/api/embed",
+        data=json.dumps({"model": MODEL, "input": texts}).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with _opener.open(req, timeout=EMBED_TIMEOUT) as resp:
+            vectors = json.loads(resp.read())["embeddings"]
+        if len(vectors) != len(texts) or not all(vectors):
+            raise ValueError("resposta incompleta")
+        out = []
+        for v in vectors:
+            norm = math.hypot(*v) or 1.0
+            out.append(array("f", [x / norm for x in v]))
+        return out
+    except NET_ERRORS as err:
+        raise RagError(f"Falha ao gerar embedding em {base}: {err}", EXIT_OLLAMA) from err
+
+
+# --- Escopos ------------------------------------------------------------------
+
+def index_path(scope):
+    if not SCOPE_RE.fullmatch(scope):
+        raise RagError(f"Escopo inválido: '{scope}'. Use back-gov, pessoal, sandbox ou trabalho/<projeto>.")
+    return INDEX_DIR / f"{scope}.json"
+
+
+def in_scope(scope, path):
+    """O caminho real (links resolvidos) pertence ao escopo?"""
+    projects = PROJECTS.resolve()
+    if scope == "back-gov":
+        return path.is_relative_to(projects) and not any(path.is_relative_to(projects / a) for a in AREAS)
+    return path.is_relative_to(projects / scope)
+
+
+def rel_path(scope, name):
+    """Caminho dentro do escopo; não muda se só uma subpasta for indexada."""
+    base = PROJECTS.resolve()
+    return Path(name).relative_to(base if scope == "back-gov" else base / scope).as_posix()
+
+
+def kind_of(rel):
+    """Função do arquivo dentro do escopo: docs, code, tests ou infra."""
+    path = Path(rel)
+    folders = {p.lower() for p in path.parts[:-1]}
+    if folders & {"__tests__", "tests", "test", "e2e"} or re.search(r"\.(test|spec)\.|^test_|_test\.", path.name):
+        return "tests"
+    if path.suffix == ".md":
+        return "docs"
+    if path.suffix in {".sql", ".toml", ".json"} or folders & {".github", "scripts", "infra", "deploy"} or ".config." in path.name:
+        return "infra"
+    return "code"
+
+
+def scan(scope, root):
+    """Arquivos indexáveis do escopo: {caminho: stat}. Não desce em pastas ignoradas ou de outro escopo."""
+    def fail(err):
+        raise RagError(f"Não foi possível ler a pasta {err.filename}: {err.strerror}")
+
+    found = {}
+    for folder, dirs, names in os.walk(root, onerror=fail):
+        here = Path(folder)
+        dirs[:] = sorted(d for d in dirs if d not in IGNORE and in_scope(scope, (here / d).resolve()))
+        for name in sorted(names):
+            p = here / name
+            if p.suffix not in EXTS or IGNORE_FILES.fullmatch(name) or not in_scope(scope, p.resolve()):
+                continue
+            try:
+                if p.is_file():
+                    found[str(p)] = p.stat()
+            except OSError:
+                continue
+    return found
+
+
+# --- Índice -------------------------------------------------------------------
+
+def load_index(scope):
+    """Lê o índice. Os de formato ou modelo antigo vêm com "stale": só servem para o status."""
+    path = index_path(scope)
+    if not path.exists():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, list):  # primeiro formato: só a lista de trechos
+            data = {"version": 1, "scope": scope, "files": {}, "chunks": data,
+                    "updated_at": datetime.fromtimestamp(path.stat().st_mtime).astimezone().isoformat("T", "seconds")}
+        if data["scope"] != scope:
+            raise RagError(f"O índice {path} pertence ao escopo '{data['scope']}', não a '{scope}'.")
+        if data["version"] > FORMAT:
+            raise RagError(f"O índice {path} é de uma versão mais nova do rag-local.")
+        data["files"], data["updated_at"]  # campos obrigatórios
+        data["stale"] = data["version"] < FORMAT or data["model"] != MODEL
+        if not data["stale"]:
+            for c in data["chunks"]:
+                c["vec"] = array("f", base64.b64decode(c["vec"]))
+        return data
+    except (OSError, ValueError, KeyError, TypeError) as err:
+        raise RagError(f"Índice ilegível: {path} ({err}). Apague-o e indexe de novo.") from err
+
+
+def save_index(scope, root, files, chunks):
+    """Grava de forma atômica e legível só pelo dono: uma interrupção não corrompe o índice."""
+    path = index_path(scope)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = {"version": FORMAT, "model": MODEL, "scope": scope, "root": str(root),
+            "updated_at": datetime.now().astimezone().isoformat("T", "seconds"),
+            "files": files,
+            "chunks": [{**c, "vec": base64.b64encode(c["vec"].tobytes()).decode()} for c in chunks]}
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as out:
+            json.dump(data, out)
+        os.replace(tmp, path)
+    except BaseException:
+        os.unlink(tmp)
+        raise
+    return path
+
+
+def sections(text):
+    """Seções de um Markdown: (títulos encadeados, início, fim). Ignora "#" dentro de blocos de código."""
+    path, title, start, pos, fence = [], "", 0, 0, False
+    for line in text.splitlines(True):
+        if line.lstrip().startswith(("```", "~~~")):
+            fence = not fence
+        m = None if fence else re.match(r"(#{1,6})\s+(.+)", line)
+        if m:
+            yield title, start, pos
+            level = len(m[1])
+            path = (path + [""] * level)[:level - 1] + [m[2].strip()]
+            title, start = " > ".join(p for p in path if p), pos + len(line)
+        pos += len(line)
+    yield title, start, pos
+
+
+def split_text(text, markdown):
+    """Trechos (título, posição, texto) de até CHUNK caracteres, cortados em parágrafo, linha ou espaço."""
+    for title, pos, end in (sections(text) if markdown else [("", 0, len(text))]):
+        while pos < end:
+            stop = end
+            if end - pos > CHUNK:
+                stop = pos + CHUNK
+                half = pos + CHUNK // 2
+                for sep in ("\n\n", "\n", " "):
+                    found = text.rfind(sep, half, stop)
+                    if found > 0:
+                        stop = found + len(sep)
+                        break
+            piece = text[pos:stop]
+            clean = piece.strip()
+            if len(clean) >= MIN_CHUNK or (title and clean):
+                yield title, pos + len(piece) - len(piece.lstrip()), clean
+            if stop >= end:
+                break
+            # Sobreposição a partir do início de uma linha ou palavra
+            back = max(stop - OVERLAP, pos + 1)
+            line, space = text.find("\n", back, stop - 1), text.find(" ", back, stop - 1)
+            pos = line + 1 if line >= 0 else space + 1 if space >= 0 else stop
+
+
+def embed_input(scope, chunk):
+    """O vetor inclui o caminho e os títulos: o trecho sozinho perde esse contexto."""
+    title = f" > {chunk['title']}" if chunk["title"] else ""
+    return f"{rel_path(scope, chunk['file'])}{title}\n{chunk['text']}"
+
+
+def index_scope(scope, target_dir):
+    index_path(scope)  # valida o nome antes de qualquer acesso
+    root = Path(target_dir).expanduser().resolve()
+    if not root.is_dir():
+        raise RagError(f"Pasta não encontrada: {root}")
+    if not in_scope(scope, root):
+        raise RagError(f"A pasta {root} não pertence ao escopo '{scope}'.")
+    old = load_index(scope)
+    if old is None or old["stale"]:
+        old = {"files": {}, "chunks": []}
+    base = find_ollama()
+
+    old_chunks = {}
+    for c in old["chunks"]:
+        old_chunks.setdefault(c["file"], []).append(c)
+    found = scan(scope, root)
+    removed = len(set(old["files"]) - set(found))
+    files, by_file, pending = {}, {}, []
+    skipped = updated = 0
+    for name, st in found.items():
+        meta = {"mtime": st.st_mtime, "size": st.st_size}
+        if old["files"].get(name) == meta:
+            files[name], by_file[name] = meta, old_chunks.get(name, [])
+            skipped += 1
+            continue
+        try:
+            text = Path(name).read_text(encoding="utf-8", errors="ignore")
+        except OSError as err:
+            print(f"Aviso: não foi possível ler {name}: {err.strerror}", file=sys.stderr)
+            continue
+        # Trecho idêntico ao anterior reaproveita o vetor
+        known = {(c["title"], c["text"]): c["vec"] for c in old_chunks.get(name, [])}
+        by_file[name] = [{"file": name, "title": title, "offset": i, "text": piece, "vec": known.get((title, piece))}
+                         for title, i, piece in split_text(text, name.endswith(".md"))]
+        pending += [c for c in by_file[name] if c["vec"] is None]
+        files[name] = meta
+        updated += 1
+    try:
+        for i in range(0, len(pending), BATCH):
+            batch = pending[i:i + BATCH]
+            for c, vec in zip(batch, embed(base, [embed_input(scope, c) for c in batch])):
+                c["vec"] = vec
+            if sys.stderr.isatty():
+                print(f"\r{i + len(batch)}/{len(pending)} trechos", end="", file=sys.stderr)
+        if pending and sys.stderr.isatty():
+            print(file=sys.stderr)
+    except (RagError, KeyboardInterrupt):
+        # Guarda os arquivos completos; os demais voltam à entrada antiga e serão refeitos
+        for name in {c["file"] for c in pending if c["vec"] is None}:
+            by_file[name] = old_chunks.get(name, [])
+            files.pop(name)
+            if name in old["files"]:
+                files[name] = old["files"][name]
+        save_index(scope, root, files, [c for cs in by_file.values() for c in cs])
+        print("Indexação interrompida; o progresso foi salvo. Rode de novo para continuar.", file=sys.stderr)
+        raise
+    chunks = [c for cs in by_file.values() for c in cs]
+    out = save_index(scope, root, files, chunks)
+    print(f"Indexados {len(chunks)} trechos em {out}")
+    print(f"Arquivos: {updated} novos ou alterados, {skipped} sem mudança, {removed} removidos")
+
+
+# --- Busca --------------------------------------------------------------------
+
+STOPWORDS = set("a o os as de do da dos das e em no na nos nas por para com um uma como que se "
+                "el la los las del y en con un una al the of and to in for is".split())
+# Termos equivalentes em português, espanhol e inglês, para a parte lexical da busca
+GLOSSARY = [g.split() for g in (
+    "regra regras regla reglas rule rules norma normas convention conventions guideline",
+    "repositorio repository repo", "teste testes test tests prueba pruebas", "arquivo arquivos archivo archivos file files",
+    "nome nomes nombre nombres name naming", "empresa empresas company tenant", "filial filiais sede sedes site sites sucursal",
+    "retificacao rectificacion rectification", "bloqueio bloqueo lockout lock", "tentativa tentativas intento intentos attempt attempts",
+    "homologacao homologacion staging", "pagamento pago payment", "aislamiento isolamento isolation",
+    "implantacao despliegue deploy deployment", "privacidade privacidad privacy rgpd gdpr", "senha contrasena password",
+    "sincronizacao sincronizacion sync", "permissao permissoes permiso permisos permission",
+)]
+SYNONYMS = {word: group for group in GLOSSARY for word in group}
+
+
+def tokens(text):
+    """Palavras sem acento; nomes em camelCase viram palavras separadas."""
+    text = "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
+    words = re.findall(r"[a-z0-9]+", re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", text).lower())
+    return [w for w in words if len(w) > 1 and w not in STOPWORDS]
+
+
+def bm25(query, docs):
+    """Nota BM25 de cada documento (0 a 1), com os sinônimos da pergunta."""
+    terms = {s for w in tokens(query) for s in SYNONYMS.get(w, [w])}
+    counts = [Counter(tokens(d)) for d in docs]
+    sizes = [c.total() for c in counts]
+    average = sum(sizes) / len(sizes) or 1
+    scores = [0.0] * len(docs)
+    for term in terms:
+        hits = [i for i, c in enumerate(counts) if term in c]
+        idf = math.log(1 + (len(docs) - len(hits) + 0.5) / (len(hits) + 0.5))
+        for i in hits:
+            tf = counts[i][term]
+            scores[i] += idf * tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * sizes[i] / average))
+    top = max(scores) or 1
+    return [x / top for x in scores]
+
+
+def excerpt(text, limit=800):
+    return text if len(text) <= limit else text[:limit].rsplit(None, 1)[0] + " …"
+
+
+def search_scope(scope, query, top_k=4, kind="all"):
+    data = load_index(scope)
+    if data is None:
+        raise RagError(f"Índice '{scope}' não encontrado. Rode: rag-local index {scope} <pasta>")
+    if data["stale"]:
+        raise RagError(f"O índice '{scope}' é de um formato ou modelo antigo. Rode: rag-local index {scope} <pasta>")
+    chunks = []
+    for c in data["chunks"]:
+        c["rel"] = rel_path(scope, c["file"])
+        c["kind"] = kind_of(c["rel"])
+        if kind in ("all", c["kind"]):
+            chunks.append(c)
+    if not chunks:
+        print(f"Nenhum trecho do tipo '{kind}' no escopo '{scope}'.")
+        return
+    qvec = embed(find_ollama(), [query])[0]
+    # Caminho e título contam em dobro na parte lexical
+    lexical = bm25(query, [f"{c['rel']} {c['title']} " * 2 + c["text"] for c in chunks])
+    for c, lex in zip(chunks, lexical):
+        c["score"] = math.sumprod(qvec, c["vec"]) + LEXICAL_WEIGHT * lex
+    per_file, seen, rank = Counter(), set(), 0
+    for c in sorted(chunks, key=lambda c: c["score"], reverse=True):
+        if per_file[c["file"]] == MAX_PER_FILE or c["text"] in seen:
+            continue
+        per_file[c["file"]] += 1
+        seen.add(c["text"])
+        rank += 1
+        print(f"\n--- [{rank}] {c['file']} (offset {c['offset']}) | {c['kind']} | score {c['score']:.3f} ---")
+        if c["title"]:
+            print(f"# {c['title']}")
+        print(excerpt(c["text"]))
+        if rank == top_k:
+            break
+
+
+def status():
+    rows, code = [], 0
+    for path in sorted(INDEX_DIR.rglob("*.json")):
+        scope = path.relative_to(INDEX_DIR).with_suffix("").as_posix()
+        if path.name.startswith("."):
+            continue
+        try:
+            data = load_index(scope)
+            when = datetime.fromisoformat(data["updated_at"]).strftime("%Y-%m-%d %H:%M")
+            kinds = Counter(kind_of(rel_path(scope, c["file"])) for c in data["chunks"])
+            note = "  (formato ou modelo antigo: rode index de novo)" if data["stale"] else ""
+            rows.append([scope] + [str(kinds[k]) for k in KINDS] + [str(len(data["chunks"])), when + note])
+        except (RagError, ValueError) as err:
+            print(f"Aviso: {err}", file=sys.stderr)
+            code = EXIT_ERROR
+    if not rows:
+        print(f"Nenhum escopo indexado em {INDEX_DIR}")
+        return code
+    width = max(len("ESCOPO"), *(len(r[0]) for r in rows))
+    for scope, *counts, when in [["ESCOPO"] + [k.upper() for k in KINDS] + ["TRECHOS", "ATUALIZADO EM"]] + rows:
+        print(f"{scope:<{width}}  " + "  ".join(f"{n:>7}" for n in counts) + f"  {when}")
+    return code
+
+
+def take_kind(argv):
+    """Separa a opção --kind (ou --kind=x) dos demais argumentos."""
+    args, kind = list(argv), "all"
+    for i, arg in enumerate(args):
+        if arg == "--kind" or arg.startswith("--kind="):
+            kind = arg[7:] if "=" in arg else (args[i + 1] if i + 1 < len(args) else "")
+            del args[i:i + (1 if "=" in arg else 2)]
+            break
+    if kind not in KINDS + ("all",):
+        raise RagError(f"Tipo inválido: '{kind}'. Use {', '.join(KINDS)} ou all.")
+    return args, kind
+
+
+def main(argv):
+    try:
+        if argv == ["status"]:
+            return status()
+        if len(argv) == 3 and argv[0] == "index":
+            index_scope(argv[1], argv[2])
+            return 0
+        if argv[:1] == ["search"]:
+            argv, kind = take_kind(argv)
+        if len(argv) in (3, 4) and argv[0] == "search":
+            top_k = argv[3] if len(argv) == 4 else "4"
+            if not top_k.isdecimal() or int(top_k) < 1:
+                raise RagError(f"top_k inválido: '{top_k}'. Use um número inteiro a partir de 1.")
+            search_scope(argv[1], argv[2], int(top_k), kind)
+            return 0
+        print(USAGE)
+        return EXIT_ERROR
+    except RagError as err:
+        print(f"Erro: {err}", file=sys.stderr)
+        return err.code
+    except KeyboardInterrupt:
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
