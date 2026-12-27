@@ -20,7 +20,7 @@ Os textos acima descrevem o produto planejado. Uso próprio e da equipe da back.
 Pode rodar quantas vezes quiser: só mexe no que falta.
 
 **Em construção (Fase 2):** a [CLI `workmode`](docs/referencia/cli.md). As regras já existem e são testadas com um ambiente
-simulado, mas ela ainda não liga nem desliga nada.
+simulado, mas `status`, `on`, `pause` e `off` ainda recusam rodar (não consulta, liga nem desliga nada).
 
 **Ainda não existe:** app de bandeja e métricas (Fase 3), instalador (Fase 4), Linux nativo e
 macOS. O quanto de memória volta ao desligar ainda precisa ser provado na [Fase 0](docs/planos/fase-0-checklist.md).

@@ -8,7 +8,7 @@
 workmode <status|on|pause|off> --profile <arquivo.json> [--dry-run] [--yes] [--json]
 ```
 
-| Comando | O que faz | Pede confirmação |
+| Comando | O que fará | Pede confirmação |
 |---|---|---|
 | `status` | Mostra estado, consumo e o que está aberto. Não liga nada | — |
 | `on` | Liga a distro, a mantém ligada e sobe os serviços do perfil | Não |
@@ -18,8 +18,8 @@ workmode <status|on|pause|off> --profile <arquivo.json> [--dry-run] [--yes] [--j
 | Opção | Efeito |
 |---|---|
 | `--profile` | Perfil do setup. Obrigatório. Campos em [perfil e componentes](perfil-e-componentes.md) |
-| `--dry-run` | Só mostra o que seria feito. Vale mais que `--yes` |
-| `--yes` | Não pergunta. O que não foi salvo na distro se perde |
+| `--dry-run` | Só mostra o que seria feito (só `on`, `pause` e `off`). Vale mais que `--yes` |
+| `--yes` | Não pergunta (só `on`, `pause` e `off`). O que não foi salvo na distro se perde |
 | `--json` | Responde em JSON, em uma linha, e nunca pergunta |
 
 ## Códigos de saída
