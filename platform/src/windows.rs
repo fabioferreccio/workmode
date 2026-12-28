@@ -4,7 +4,7 @@ use crate::system::{Output, System};
 use serde_json::Value;
 use std::time::Duration;
 use workmode_core::inventory::{self, Processes};
-use workmode_core::{Action, Container, Distro, Lock, Platform, Profile, Snapshot, Usage};
+use workmode_core::{Action, Container, Distro, Glance, Lock, Platform, Profile, Snapshot, Usage};
 
 /// Para consultas. Só passa disso o que travou.
 const QUERY_LIMIT: Duration = Duration::from_secs(30);
@@ -169,27 +169,31 @@ impl<S: System> Windows<S> {
 }
 
 impl<S: System> Platform for Windows<S> {
-    fn query(&self) -> Result<Snapshot, String> {
+    fn glance(&self) -> Result<Glance, String> {
         let installed = self.wsl(&["--list", "--quiet"])?;
         if installed.code != 0 {
             return Err(format!("o WSL não respondeu ou não tem distro instalada: {}", reason(&installed)));
         }
         let running = self.running()?;
-        let is_running = running.iter().any(|name| self.is_ours(name));
-        let distro = if is_running {
+        let distro = if running.iter().any(|name| self.is_ours(name)) {
             Distro::Running
         } else if inventory::parse_distros(&installed.stdout).iter().any(|name| self.is_ours(name)) {
             Distro::Stopped
         } else {
             Distro::Missing
         };
+        Ok(Glance { distro, other_distros: running.into_iter().filter(|name| !self.is_ours(name)).collect() })
+    }
+
+    fn query(&self) -> Result<Snapshot, String> {
+        let Glance { distro, other_distros } = self.glance()?;
         // Só entra na distro que já está ligada, senão a consulta acordaria a VM
-        let processes = if is_running { self.processes()? } else { Processes::default() };
+        let processes = if distro == Distro::Running { self.processes()? } else { Processes::default() };
         Ok(Snapshot {
             distro,
             held: processes.held,
             inside_distro: processes.called_from_here,
-            other_distros: running.into_iter().filter(|name| !self.is_ours(name)).collect(),
+            other_distros,
             containers: self.containers(&processes)?,
             sessions: processes.sessions,
             models: self.models()?,
