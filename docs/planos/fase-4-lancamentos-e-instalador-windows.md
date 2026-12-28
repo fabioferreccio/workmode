@@ -1,0 +1,143 @@
+# Fase 4: lançamentos e instalador do Windows
+
+**Objetivo:** publicar versões conferíveis no GitHub e instalar o Workmode no Windows sem compilar nada.
+**Situação:** plano; nada implementado. O instalador do Linux está na [Fase 5](fase-5-linux.md).
+
+| Parte | Depende de |
+|---|---|
+| **A. Lançamentos** (tarefas 1 a 4) | [Decisão 0013](../decisoes/0013-lancar-pelo-github-releases.md) aceita. Para lançar a CLI: tarefas 4 a 8 da [Fase 2](fase-2-ciclo-na-cli.md) provadas no Windows real e integradas |
+| **B. Instalador** (tarefas 5 a 8) | Parte A e Fase 3, a bandeja, concluída |
+
+A parte A não espera a bandeja: dá para lançar só a CLI, em um `.zip`.
+
+## Escopo
+
+| Entra | Fica fora |
+|---|---|
+| Conferência automática em todo PR | Publicar sem uma pessoa conferir |
+| Tag SemVer e GitHub Release com notas, SHA-256 e atestado | Versões `alpha`, `beta` e `rc`: o teste é feito no rascunho |
+| `.zip` da CLI e instalador `.exe` para Windows 11 de 64 bits | `.msi`, `winget`, Microsoft Store e ARM |
+| Atualizar instalando por cima; desinstalar | Atualização automática |
+| Preparar o computador pelo setup atual, com retomada após reinício | Reescrever o setup; instalar ou apagar distro pelo desinstalador |
+| Avisos de licença dos componentes incluídos | Assinatura paga |
+
+## Como uma versão sai
+
+```
+branch chore/lancar-X.Y.Z ──► ensaio no Actions ──► PR ──► main ──► tag vX.Y.Z
+                                                                      │
+     pessoa instala, confere e publica ◄── rascunho do Release ◄── Actions gera
+```
+
+1. O número vem da matriz do [CONTRIBUTING](../../CONTRIBUTING.md) e o passo a passo é o do
+   [versionamento](../guias/versionamento.md). Este plano acrescenta o que acontece **depois** da tag.
+2. **Ensaio antes da tag:** a mesma rotina roda na branch de lançamento, sem publicar. Tag criada não se move; descobrir ali que
+   a geração falha custaria um número de versão.
+3. A tag dispara a rotina, que para se `VERSION`, `CHANGELOG.md` e tag não disserem o mesmo número.
+4. O Release nasce como rascunho. As notas são a seção da versão no `CHANGELOG.md`, sem texto automático com nomes de pessoas.
+5. Uma pessoa baixa, confere o SHA-256 e o atestado, instala, usa e publica.
+
+| Arquivo do Release | A partir de |
+|---|---|
+| `workmode-X.Y.Z-windows-x64.zip`: CLI, exemplo de perfil, licenças | Parte A |
+| `workmode-X.Y.Z-windows-x64-setup.exe`: bandeja, CLI e setup | Parte B |
+| `workmode_X.Y.Z_amd64.deb` | Fase 5 |
+| `SHA256SUMS` | Sempre |
+
+## Tarefas
+Uma branch por tarefa, em ordem, com testes e documentação.
+
+### A. Lançamentos
+
+| # | Tipo | Entrega | Pronto quando |
+|---|---|---|---|
+| 1 | `ci` | Conferência em todo PR: `tests/run.sh`, testes Rust em um Windows do GitHub e **conferência de privacidade** | Um PR de teste com cada problema plantado é barrado; as conferências passam a ser obrigatórias na `main` |
+| 2 | `ci` | Rotina que gera o `.zip`, o `SHA256SUMS` e o atestado, em modo ensaio | O `.zip` do ensaio abre em outro Windows e `workmode --version` mostra o `VERSION`; nenhum caminho pessoal dentro do executável |
+| 3 | `ci` | Tag cria o Release em rascunho, com as notas do CHANGELOG; Releases imutáveis ligados | Tag com número diferente do `VERSION` não gera nada; repetir a rotina não duplica nem troca arquivo publicado |
+| 4 | `docs` | Guia de lançamento e guia de "baixar e conferir"; primeira versão lançada | Alguém que não escreveu o guia lança e outra pessoa confere o arquivo só com os guias |
+
+### B. Instalador do Windows
+
+| # | Tipo | Entrega | Pronto quando |
+|---|---|---|---|
+| 5 | `build` | Instalador NSIS do Tauri, **para a conta atual, sem administrador**: bandeja, CLI, componentes do setup, menu Iniciar e avisos de licença | Conta comum instala em Windows 11 limpo; bandeja abre; `workmode` funciona em um terminal novo |
+| 6 | `feat` | Atualizar e desinstalar | Atualizar mantém perfil e preferências e não derruba o ambiente ligado; durante uma operação, o instalador espera ou desiste; versão mais antiga por cima é recusada; desinstalar não toca em distro, volumes, modelos nem perfil |
+| 7 | `feat` | "Preparar este computador…" na bandeja: mostra a simulação do setup, pede confirmação, aplica e retoma após o reinício | Windows limpo chega a "Ligado" sem digitar comando; cancelar em qualquer ponto não deixa retomada agendada |
+| 8 | `docs` | Guia de instalação novo, provas registradas e primeira versão com instalador | Todas as provas abaixo com resultado |
+
+**Sai da Fase 4 quando** uma máquina limpa vai do download ao "Ligado" sem compilar nem digitar comandos, e uma atualização real
+entre duas versões publicadas funciona.
+
+## Desenho do instalador
+- **Sem administrador para instalar.** Só o "Preparar este computador…" pede elevação, na hora e pelo `setup.ps1`, como hoje.
+- **Compilado com MSVC no Actions**, o alvo recomendado pelo Tauri. Assim não precisa do `WebView2Loader.dll` à parte.
+- **Retomada após reinício:** uma entrada `RunOnce` da conta, que o Windows apaga ao usar. O setup já confere tudo de novo, então
+  retomar é rodar outra vez.
+- **O que fica ao desinstalar:** distro, volumes, modelos, `.wslconfig` e perfil. O guia mostra como remover cada um. Se o
+  ambiente estiver ligado, o desinstalador avisa que ele continuará ligado.
+- **O que sai:** programa, atalhos, entrada no `PATH` da conta, "abrir com o Windows" e o caminho do perfil salvo.
+
+## Segurança e privacidade
+
+| Ponto | Regra |
+|---|---|
+| Permissões do Actions | Só leitura por padrão. Escrita apenas na etapa que cria o rascunho e o atestado, e só a partir de tag |
+| PR de fora | Evento `pull_request`, sem segredo e sem escrita. Nunca `pull_request_target` com código do PR |
+| Ações de terceiros | Só as necessárias, presas ao commit, não à tag |
+| Segredos | Nenhum: atestado e Release usam a credencial temporária do próprio Actions |
+| Conteúdo | gitleaks sem achados em todo o histórico do que será publicado |
+| Metadados | Autor, committer e tag só com endereço `noreply`, conferido **também depois do merge**, porque o GitHub cria commits com o e-mail configurado na conta |
+| Mensagens e PR | Sem coautoria nem crédito de ferramenta |
+| Relatório da conferência | Diz arquivo e regra, nunca o valor achado |
+| Executável | Sem pasta de usuário nos textos embutidos; campos de empresa e autor só com o nome do projeto |
+| Dependências | Versões presas no `Cargo.lock`; conferência de falhas conhecidas e de licenças |
+
+O atestado diz que o arquivo saiu deste repositório e deste commit. Não diz que o código é seguro.
+
+## Testes
+
+| Camada | O que cobre | Onde roda |
+|---|---|---|
+| Rotinas de apoio | Notas a partir do CHANGELOG, comparação de versão, conferência de privacidade com casos plantados | Contêiner, em `tests/run.sh` |
+| Rust no Windows | Testes atuais e abrir o `workmode.exe` com `--version` e `--help` | Windows do GitHub, em todo PR |
+| Pacote | Conteúdo do `.zip` e do instalador, SHA-256, atestado, textos embutidos | Actions, no ensaio e na tag |
+| Instalar, atualizar e remover em silêncio | Arquivos, `PATH`, registro e o que deve ficar | Windows do GitHub, no ensaio |
+| Ciclo completo | Roteiro abaixo | VM Windows 11 |
+
+O Windows do GitHub não substitui a VM: ele não prova WSL, reinício, SmartScreen nem uso real.
+
+### Provas na VM
+
+| # | Prova | Passa se |
+|---|---|---|
+| L1 | Baixar pelo navegador e seguir o guia | SmartScreen aparece como o guia descreve; SHA-256 e atestado conferem |
+| L2 | Instalar em conta comum e em conta principal, com pasta de usuário com espaço e acento | Funciona nas duas, e uma não altera a outra |
+| L3 | Windows limpo, "Preparar este computador…", com reinício no meio | Retoma e chega a "Ligado" |
+| L4 | Negar a elevação; cancelar no meio; ficar sem rede | Explica, não deixa retomada agendada e repetir funciona |
+| L5 | Atualizar com o ambiente ligado e contêineres gravando | Serviços continuam de pé e o perfil é mantido |
+| L6 | Atualizar durante um `off` | Nada é interrompido no meio |
+| L7 | Desinstalar com o ambiente ligado | Distro, volumes, modelos e perfil intactos; nada sobra no `PATH` nem na inicialização |
+
+## Riscos
+
+| Risco | Resposta |
+|---|---|
+| Aviso do SmartScreen afastar pessoas ou ensinar a ignorar avisos | Guia mostra como conferir **antes** de abrir; rever a assinatura conforme a 0013 |
+| Publicar dado pessoal: o que sai em Release público não volta | Conferência obrigatória no PR, no ensaio e no rascunho; publicação sempre manual |
+| Tag criada e geração quebrada | Ensaio antes da tag; se ainda assim falhar, próximo PATCH |
+| Ação de terceiro ou dependência comprometida | Presas ao commit, poucas, permissão mínima, sem segredo |
+| Desinstalar ou atualizar causar perda de dados | O instalador nunca chama `wsl --unregister` nem `--shutdown`; provas L5 a L7 |
+| Antivírus acusar o instalador sem assinatura | Testar no Defender na VM; registrar no guia; enviar para análise se ocorrer |
+| Setup falhar em um Windows comum, como na Fase 0 | Tarefa 7 só começa com a [Fase 0](fase-0-checklist.md) aprovada |
+| Regra da `main` travar o lançamento por falha do GitHub | Quem administra pode integrar com justificativa no PR; a tag continua exigindo o ensaio |
+
+## Decisões pendentes
+1. **[0013](../decisoes/0013-lancar-pelo-github-releases.md):** GitHub Releases em rascunho, com atestado e sem assinatura paga.
+   **Recomendada.**
+2. **Release da `v0.1.0`:** a tag já é pública, sem Release. **Recomendado** não criar: ela só tem o setup e nunca foi testada em
+   Windows real. A primeira versão com Release seria a da CLI provada.
+
+Fontes: [instalador do Windows](https://v2.tauri.app/distribute/windows-installer/) no Tauri;
+[Releases](https://docs.github.com/repositories/releasing-projects-on-github/about-releases),
+[Releases imutáveis](https://docs.github.com/code-security/concepts/supply-chain-security/immutable-releases) e
+[atestados](https://docs.github.com/actions/concepts/security/artifact-attestations) no GitHub.
