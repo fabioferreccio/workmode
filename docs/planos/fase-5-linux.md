@@ -1,7 +1,8 @@
 # Fase 5: Linux nativo
 
 **Objetivo:** ligar, pausar e desligar o ambiente em um Ubuntu instalado direto na máquina, com pacote `.deb`.
-**Situação:** plano; nada implementado.
+**Situação:** só o pacote com a CLI existe, como ensaio. Ele instala e remove, mas a CLI **ainda recusa rodar no Linux**, então não vai
+para o Release.
 **Depende de:** [Fase 4](fase-4-lancamentos-e-instalador-windows.md) concluída. A ordem dos sistemas é a da
 [decisão 0003](../decisoes/0003-ordem-dos-sistemas.md).
 
@@ -28,7 +29,9 @@ O `off` **não para o serviço do Docker**, porque exigiria senha de administrad
 | Uso do ambiente que já existe | Rodar o `.deb` dentro do WSL: lá, quem controla é o Windows |
 
 ## Tarefas
-Uma branch por tarefa, em ordem, com testes e documentação.
+Uma branch por tarefa, em ordem, com testes e documentação. O pacote da CLI, das tarefas 5 e 6, foi adiantado como ensaio.
+
+◐ em parte: falta a bandeja no `.deb` (tarefa 4) e a entrada no Release, que espera as tarefas 1 a 4.
 
 | # | Tipo | Entrega | Pronto quando |
 |---|---|---|---|
@@ -36,8 +39,8 @@ Uma branch por tarefa, em ordem, com testes e documentação.
 | 2 | `refactor` | `core/` planeja sem distro. O que é só do WSL sai do caminho comum | Testes do Windows passam sem mudar o esperado; planos do Linux têm teste, inclusive as recusas |
 | 3 | `feat` | Linux em `platform/`: Docker, Ollama e memória | `status`, `on`, `pause` e `off` passam em contêiner com Docker falso e, no Actions, com Docker real; dentro do WSL, recusa e explica |
 | 4 | `feat` | Bandeja no Linux, com **tudo no menu** | Menu completo no GNOME do Ubuntu; sem suporte a ícone, abrir pelo lançador explica e mostra o estado |
-| 5 | `build` | `.deb` com CLI, bandeja, atalho e licenças, gerado no Actions na LTS mais antiga suportada | Instala com `apt` nas duas LTS, em contêiner limpo, sem script que altere o sistema |
-| 6 | `ci` | `.deb` no ensaio, no `SHA256SUMS`, no atestado e no Release | Mesmas conferências do Windows, inclusive a de privacidade |
+| 5 ◐ | `build` | `.deb` com CLI, bandeja, atalho e licenças, gerado no Actions na LTS mais antiga suportada | Instala com `apt` nas duas LTS, em contêiner limpo, sem script que altere o sistema |
+| 6 ◐ | `ci` | `.deb` no ensaio, no `SHA256SUMS`, no atestado e no Release | Mesmas conferências do Windows, inclusive a de privacidade |
 | 7 | `docs` | Guia de instalar, atualizar e remover; provas registradas | Todas as provas abaixo com resultado |
 
 **Sai da Fase 5 quando** o mesmo conjunto de testes de ciclo passar no Windows e no Ubuntu, e as provas abaixo estiverem registradas.
@@ -50,6 +53,9 @@ Uma branch por tarefa, em ordem, com testes e documentação.
 - **O campo `Maintainer` é obrigatório e público:** nome do projeto e endereço `noreply`.
 - **Dependências:** a bandeja do Tauri pede WebKitGTK e a biblioteca de ícone. Um pacote só com a CLI fica para quando alguém
   precisar.
+
+Conferido em 28/12/2026, em contêineres do Ubuntu 24.04 e 26.04: instala, abre, recusa rodar fora do Windows com explicação, reinstala
+e remove sem sobra, sem criar conta nem grupo; o `lintian` passa. O workflow que repete isso no GitHub ainda não rodou.
 
 ## Testes
 
@@ -86,7 +92,7 @@ física com GPU, com autorização.
 | Sem repositório apt, a pessoa fica em versão velha | Aceito nesta fase; o guia mostra como conferir a versão |
 
 ## Decisões pendentes
-Só para quando a fase começar, na tarefa 1:
+Precisam de resposta do responsável para começar a tarefa 1:
 1. Formato do perfil sem `wsl`. **Recomendado:** tornar `wsl` opcional e exigi-lo só no Windows, sem quebrar perfis atuais.
 2. O que o `pause` e o `off` param no Linux. **Recomendado:** só os serviços do perfil, porque ali o Docker pode ter outros usos.
 
