@@ -4,7 +4,7 @@ use super::*;
 use serde_json::Value;
 use std::cell::RefCell;
 use std::rc::Rc;
-use workmode_core::{Action, Container, Distro, Session, SessionKind};
+use workmode_core::{Container, Distro, Session, SessionKind};
 
 const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../config/primary.example.json");
 
@@ -16,6 +16,8 @@ struct World {
     fails_on: &'static str,
     query_fails: bool,
     measure_fails: bool,
+    /// Memória que a VM ainda ocupa depois do `off`.
+    vm_left_mb: u64,
 }
 
 struct Fake(Rc<RefCell<World>>);
@@ -31,6 +33,10 @@ impl Platform for Fake {
             return Err("contador indisponível".into());
         }
         Ok(Usage { available_mb: world.available_mb, vm_resident_mb: 2200, vm_private_mb: 3000 })
+    }
+    fn measure_after_off(&self) -> Result<Usage, String> {
+        let vm_resident_mb = self.0.borrow().vm_left_mb;
+        Ok(Usage { vm_resident_mb, ..self.measure()? })
     }
     fn execute(&mut self, action: &Action) -> Result<(), String> {
         let mut world = self.0.borrow_mut();
@@ -72,6 +78,7 @@ fn world(distro: Distro) -> Rc<RefCell<World>> {
         fails_on: "",
         query_fails: false,
         measure_fails: false,
+        vm_left_mb: 0,
     }))
 }
 fn busy() -> Rc<RefCell<World>> {
@@ -181,10 +188,17 @@ fn off_lista_o_que_fecha_antes_de_perguntar() {
 fn off_confirmado_encerra_e_informa_a_memoria() {
     let world = busy();
     let (code, out, _) = cli(&world, "off", &mut |_| Some(true));
-    assert!(code == 0 && out.contains("+2500 MB"), "{out}");
+    assert!(code == 0 && out.contains("+2500 MB") && !out.contains("ainda ocupa"), "{out}");
     assert_eq!(world.borrow().done.last(), Some(&Action::TerminateDistro { distro: "Ubuntu".into() }));
     let (code, report) = json(&world, "off --yes");
     assert_eq!((code, &report["result"]), (0, &"nothing".into()));
+}
+#[test]
+fn off_avisa_quando_a_vm_nao_parou() {
+    let world = busy();
+    world.borrow_mut().vm_left_mb = 1800;
+    let (code, out, _) = cli(&world, "off --yes", &mut no_terminal);
+    assert!(code == 0 && out.contains("ainda ocupa 1800 MB"), "{out}");
 }
 #[test]
 fn off_nao_segue_se_algo_mudou_durante_a_pergunta() {

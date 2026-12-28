@@ -1,7 +1,7 @@
 # CLI `workmode`
 
-> **Em construção.** `status`, `on` e `--dry-run` já funcionam no Windows, mas só foram testados com um WSL simulado. `pause` e
-> `off` ainda **não alteram nada** e saem com código `1`. Acompanhe na [Fase 2](../planos/fase-2-ciclo-na-cli.md).
+> **Ainda não provada em um Windows real.** Os quatro comandos estão prontos, mas só foram testados com um WSL simulado. As
+> provas que faltam estão na [Fase 2](../planos/fase-2-ciclo-na-cli.md).
 
 Roda no Windows. Em outro sistema, só `--version` e `--help` funcionam.
 
@@ -9,7 +9,7 @@ Roda no Windows. Em outro sistema, só `--version` e `--help` funcionam.
 workmode <status|on|pause|off> --profile <arquivo.json> [--dry-run] [--yes] [--json]
 ```
 
-| Comando | O que fará | Pede confirmação |
+| Comando | O que faz | Pede confirmação |
 |---|---|---|
 | `status` | Mostra estado, consumo e o que está aberto. Não liga nada | — |
 | `on` | Liga a distro, a mantém ligada e sobe os serviços do perfil | Não |
@@ -60,9 +60,15 @@ cada serviço ficar saudável: só o `docker compose up -d` terminar.
 - Lista contêineres, sessões e modelos antes de perguntar.
 - Se algo mudar entre a lista e a resposta, não faz nada e pede para rodar de novo.
 - Se não conseguir ler o que está aberto, não encerra nada.
-- Se uma etapa falhar, para ali: a distro não é encerrada com contêiner ainda rodando.
-- É recusado quando chamado de dentro da própria distro.
+- Pede a cada contêiner para parar e espera o prazo do perfil. **Não força**: quem não para continua rodando, e o `off` diz
+  qual foi. O mesmo vale para o `pause`.
+- Se uma etapa falhar, para ali: a distro não é encerrada com contêiner ainda rodando, nem com um que subiu no meio.
+- É recusado quando chamado de dentro da própria distro. Um PowerShell aberto a partir do Ubuntu escapa dessa conferência se o
+  comando for digitado nele depois: use um terminal do Windows.
 - Encerra só a distro do perfil, nunca o WSL inteiro, e não apaga nada.
+
+Depois de encerrar, espera até 2 minutos a VM do WSL parar e mostra quanto de memória voltou. Com outra distro ligada, não
+espera, porque a VM não vai parar.
 
 ## Estados
 

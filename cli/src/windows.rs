@@ -4,7 +4,7 @@ use crate::system::{Output, System};
 use serde_json::Value;
 use std::time::Duration;
 use workmode_core::inventory::{self, Processes};
-use workmode_core::{Action, Distro, Platform, Profile, Snapshot, Usage};
+use workmode_core::{Action, Container, Distro, Platform, Profile, Snapshot, Usage};
 
 /// Para consultas. Só passa disso o que travou.
 const QUERY_LIMIT: Duration = Duration::from_secs(30);
@@ -13,6 +13,10 @@ const QUERY_LIMIT: Duration = Duration::from_secs(30);
 const BOOT_LIMIT: Duration = Duration::from_secs(60);
 const DOCKER_LIMIT: Duration = Duration::from_secs(120);
 const COMPOSE_LIMIT: Duration = Duration::from_secs(15 * 60);
+const UNLOAD_LIMIT: Duration = Duration::from_secs(30);
+const TERMINATE_LIMIT: Duration = Duration::from_secs(60);
+/// O padrão documentado para a VM ociosa parar é 60 s.
+const VM_STOP_LIMIT: Duration = Duration::from_secs(120);
 
 /// Memória disponível e memória da VM, em MB. São as mesmas medidas da Fase 0 (`tests/fase-0/provas.ps1`).
 const MEASURE: &str = "$ErrorActionPreference = 'Stop'; \
@@ -38,13 +42,18 @@ impl<S: System> Windows<S> {
 
     /// Roda na distro. **Liga a distro se ela estiver parada**: nas consultas, confira antes com [`Self::running`].
     fn in_distro(&self, args: &[&str], limit: Duration) -> Result<String, String> {
-        let mut all = vec!["-d", &self.distro, "--cd", "/", "--exec"];
-        all.extend(args);
-        let output = self.system.run("wsl.exe", &all, limit)?;
+        let output = self.exec(args, limit)?;
         if output.code != 0 {
             return Err(format!("o {} falhou na distro {}: {}", args[0], self.distro, reason(&output)));
         }
         Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    }
+
+    /// Igual a [`Self::in_distro`], mas quem chama decide o que fazer com o código de saída.
+    fn exec(&self, args: &[&str], limit: Duration) -> Result<Output, String> {
+        let mut all = vec!["-d", &self.distro, "--cd", "/", "--exec"];
+        all.extend(args);
+        self.system.run("wsl.exe", &all, limit)
     }
 
     /// Distros ligadas. Pergunta ao serviço do WSL, sem ligar a VM.
@@ -57,8 +66,58 @@ impl<S: System> Windows<S> {
         name.eq_ignore_ascii_case(&self.distro)
     }
 
+    fn is_running(&self) -> Result<bool, String> {
+        Ok(self.running()?.iter().any(|name| self.is_ours(name)))
+    }
+
     fn processes(&self) -> Result<Processes, String> {
         inventory::parse_processes(&self.in_distro(&inventory::PS_ARGS, QUERY_LIMIT)?)
+    }
+
+    /// Só com a distro ligada: entrar nela a ligaria.
+    fn containers(&self, processes: &Processes) -> Result<Vec<Container>, String> {
+        if !processes.docker {
+            return Ok(vec![]);
+        }
+        inventory::parse_containers(&self.in_distro(&inventory::DOCKER_PS_ARGS, QUERY_LIMIT)?)
+    }
+
+    /// Pede para parar e espera. O `-1` tira do Docker a ordem de matar no fim do prazo: um banco morto no meio de uma
+    /// gravação é o que se quer evitar. Quem não para fica como está, e a decisão volta para a pessoa.
+    fn stop(&self, name: &str, seconds: u32) -> Result<(), String> {
+        let limit = Duration::from_secs(u64::from(seconds) + 30);
+        let output = self.exec(&["timeout", &seconds.to_string(), "docker", "stop", "-t", "-1", name], limit)?;
+        match output.code {
+            0 => Ok(()),
+            124 => Err(format!(
+                "ele não parou em {seconds} s e continua rodando; veja o motivo com \"docker logs {name}\" ou force com \
+                 \"docker kill {name}\", sabendo que o que ele não gravou se perde"
+            )),
+            _ => Err(reason(&output)),
+        }
+    }
+
+    fn unload(&self, name: &str) -> Result<(), String> {
+        let body = serde_json::json!({ "model": name, "keep_alive": 0 }).to_string();
+        self.system.ollama(self.ollama_port, "POST", "/api/generate", &body)?;
+        self.wait("o modelo continua carregado", UNLOAD_LIMIT, || Ok(!self.models()?.iter().any(|item| item == name)))
+    }
+
+    fn terminate(&self) -> Result<(), String> {
+        if !self.is_running()? {
+            return Ok(());
+        }
+        // Última conferência: um contêiner pode ter subido depois da lista
+        let containers = self.containers(&self.processes()?)?;
+        if !containers.is_empty() {
+            let names: Vec<_> = containers.iter().map(|container| container.name.as_str()).collect();
+            return Err(format!("há contêiner rodando de novo ({}); rode o comando outra vez", names.join(", ")));
+        }
+        let output = self.wsl(&["--terminate", &self.distro])?;
+        if output.code != 0 {
+            return Err(reason(&output));
+        }
+        self.wait("a distro continua ligada", TERMINATE_LIMIT, || Ok(!self.is_running()?))
     }
 
     /// Abre a sessão que mantém a distro ligada. O `Start-Process` a separa deste comando: ela não segura a saída de quem
@@ -75,9 +134,7 @@ impl<S: System> Windows<S> {
         if output.code != 0 {
             return Err(reason(&output));
         }
-        self.wait("a distro não ficou ligada", BOOT_LIMIT, || {
-            Ok(self.running()?.iter().any(|name| self.is_ours(name)) && self.processes()?.held)
-        })
+        self.wait("a distro não ficou ligada", BOOT_LIMIT, || Ok(self.is_running()? && self.processes()?.held))
     }
 
     /// Repete até dar certo. Erro no caminho é normal enquanto algo inicia; no fim do prazo, o último é informado.
@@ -128,17 +185,12 @@ impl<S: System> Platform for Windows<S> {
         };
         // Só entra na distro que já está ligada, senão a consulta acordaria a VM
         let processes = if is_running { self.processes()? } else { Processes::default() };
-        let containers = if processes.docker {
-            inventory::parse_containers(&self.in_distro(&inventory::DOCKER_PS_ARGS, QUERY_LIMIT)?)?
-        } else {
-            vec![]
-        };
         Ok(Snapshot {
             distro,
             held: processes.held,
             inside_distro: processes.called_from_here,
             other_distros: running.into_iter().filter(|name| !self.is_ours(name)).collect(),
-            containers,
+            containers: self.containers(&processes)?,
             sessions: processes.sessions,
             models: self.models()?,
         })
@@ -156,6 +208,15 @@ impl<S: System> Platform for Windows<S> {
         }
     }
 
+    fn measure_after_off(&self) -> Result<Usage, String> {
+        // Com outra distro ligada, a VM não vai parar: esperar seria à toa
+        if self.running()?.is_empty() {
+            // Se não parar no prazo, a medida mostra a VM ainda ocupando memória
+            self.wait("a VM continua ligada", VM_STOP_LIMIT, || Ok(self.measure()?.vm_resident_mb == 0)).ok();
+        }
+        self.measure()
+    }
+
     fn execute(&mut self, action: &Action) -> Result<(), String> {
         match action {
             Action::HoldDistro { .. } => self.hold(),
@@ -166,9 +227,9 @@ impl<S: System> Platform for Windows<S> {
             Action::ComposeUp { file } => {
                 self.in_distro(&["docker", "compose", "-f", file, "up", "-d"], COMPOSE_LIMIT).map(|_| ())
             }
-            Action::StopContainer { .. } | Action::UnloadModel { .. } | Action::TerminateDistro { .. } => {
-                Err("pausar e desligar ainda não funcionam nesta versão".into())
-            }
+            Action::StopContainer { name, timeout_seconds } => self.stop(name, *timeout_seconds),
+            Action::UnloadModel { name } => self.unload(name),
+            Action::TerminateDistro { .. } => self.terminate(),
         }
     }
 }

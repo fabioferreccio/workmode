@@ -1,7 +1,7 @@
 use crate::args::{self, Options, Request};
 use serde::Serialize;
 use std::io::Write;
-use workmode_core::{Command, Plan, Platform, Profile, Snapshot, State, Usage, plan};
+use workmode_core::{Action, Command, Plan, Platform, Profile, Snapshot, State, Usage, plan};
 
 const VERSION: &str = include_str!("../../VERSION");
 
@@ -167,9 +167,19 @@ fn execute(options: &Options, open: Open, confirm: Confirm, out: &mut dyn Write)
         }
     }
     let mut report = Report::new(Outcome::Done);
-    if let (Some(before), Ok(after)) = (before, platform.measure()) {
+    let terminated = plan.actions.iter().any(|action| matches!(action, Action::TerminateDistro { .. }));
+    let after = if terminated {
+        writeln!(out, "Distro encerrada. Esperando a memória voltar; pode levar 2 minutos.").ok();
+        platform.measure_after_off()
+    } else {
+        platform.measure()
+    };
+    if let (Some(before), Ok(after)) = (before, after) {
         let gained = before.gained_mb(&after);
         writeln!(out, "Memória disponível: {gained:+} MB").ok();
+        if terminated && after.vm_resident_mb > 0 {
+            writeln!(out, "A VM do WSL ainda ocupa {} MB. Confira depois com o status.", after.vm_resident_mb).ok();
+        }
         report.gained_mb = Some(gained);
         report.usage = Some(after);
     }
