@@ -3,7 +3,7 @@
 use super::*;
 use std::cell::RefCell;
 use std::rc::Rc;
-use workmode_core::State;
+use workmode_core::{Command, State, plan};
 
 const IDLE: &str = "1 0 ? /sbin/init\n";
 const BUSY: &str = "1 0 ? /sbin/init\n5 1 ? /usr/bin/dockerd\n8 7 pts/0 -bash\n9 8 pts/0 claude\n";
@@ -12,13 +12,17 @@ const BUSY: &str = "1 0 ? /sbin/init\n5 1 ? /usr/bin/dockerd\n8 7 pts/0 -bash\n9
 struct Machine {
     installed: Vec<&'static str>,
     running: Vec<&'static str>,
-    processes: &'static str,
-    containers: &'static str,
+    processes: String,
+    containers: String,
     ollama: Option<&'static str>,
     memory: &'static str,
     /// Pedido que contém este texto falha.
     fails_on: &'static str,
     calls: Vec<String>,
+    clock: Duration,
+    /// Quando a sessão que mantém ligada e o Docker passam a responder.
+    held_at: Duration,
+    docker_at: Duration,
 }
 
 #[derive(Clone)]
@@ -52,10 +56,30 @@ impl System for Fake {
                     machine.running.push("Ubuntu"); // é o que o wsl.exe de verdade faz
                 }
                 match command {
-                    ["ps", ..] => ok(machine.processes),
-                    ["docker", "ps", ..] => ok(machine.containers),
+                    ["ps", ..] if machine.clock < machine.held_at => ok(IDLE),
+                    ["ps", ..] => ok(machine.processes.clone()),
+                    ["docker", "ps", ..] => ok(machine.containers.clone()),
+                    ["timeout", "10", "docker", "version", ..] if machine.clock < machine.docker_at => Ok(Output {
+                        code: 1,
+                        stderr: b"Cannot connect to the Docker daemon".to_vec(),
+                        ..Output::default()
+                    }),
+                    ["timeout", "10", "docker", "version", ..] => ok("29.10.2"),
+                    ["docker", "compose", "-f", file, "up", "-d"] => {
+                        let line = format!("servico|{file}\n");
+                        if !machine.containers.contains(&line) {
+                            machine.containers.push_str(&line);
+                        }
+                        ok("")
+                    }
                     _ => panic!("comando inesperado: {command:?}"),
                 }
+            }
+            ("powershell.exe", [.., command]) if command.contains("Start-Process") => {
+                machine.running.push("Ubuntu");
+                let hold = format!("20 19 ? {}\n5 1 ? /usr/bin/dockerd\n", inventory::HOLD_ARGS.join(" "));
+                machine.processes.push_str(&hold);
+                ok("")
             }
             ("powershell.exe", _) => ok(machine.memory),
             _ => panic!("pedido inesperado: {call}"),
@@ -69,6 +93,12 @@ impl System for Fake {
         }
         Ok(machine.ollama.map(String::from))
     }
+    fn now(&self) -> Duration {
+        self.0.borrow().clock
+    }
+    fn sleep(&self, time: Duration) {
+        self.0.borrow_mut().clock += time;
+    }
 }
 
 fn profile() -> Profile {
@@ -78,12 +108,15 @@ fn machine() -> Machine {
     Machine {
         installed: vec!["Ubuntu", "Debian"],
         running: vec![],
-        processes: IDLE,
-        containers: "",
+        processes: IDLE.into(),
+        containers: String::new(),
         ollama: None,
         memory: "9000 0 0\r\n",
         fails_on: "",
         calls: vec![],
+        clock: Duration::ZERO,
+        held_at: Duration::ZERO,
+        docker_at: Duration::ZERO,
     }
 }
 fn start(machine: Machine) -> (Windows<Fake>, Rc<RefCell<Machine>>) {
@@ -118,8 +151,8 @@ fn distro_que_nao_existe_e_informada() {
 fn com_a_distro_ligada_monta_o_inventario() {
     let (windows, machine) = start(Machine {
         running: vec!["Ubuntu"],
-        processes: BUSY,
-        containers: "db|/srv/compose.yaml\n",
+        processes: BUSY.into(),
+        containers: "db|/srv/compose.yaml\n".into(),
         ollama: Some(r#"{"models":[{"name":"bge-m3:latest","size":1}]}"#),
         ..machine()
     });
@@ -140,7 +173,7 @@ fn sem_docker_rodando_nao_chama_o_docker_que_o_ligaria() {
 #[test]
 fn o_que_nao_pode_ser_lido_e_erro_e_nunca_lista_vazia() {
     for fails_on in ["--list --quiet", "--exec ps", "--exec docker", "ollama"] {
-        let (windows, _) = start(Machine { running: vec!["Ubuntu"], processes: BUSY, fails_on, ..machine() });
+        let (windows, _) = start(Machine { running: vec!["Ubuntu"], processes: BUSY.into(), fails_on, ..machine() });
         let error = windows.query().unwrap_err();
         assert!(error.contains("falha forcada"), "{fails_on}: {error}");
     }
@@ -155,5 +188,53 @@ fn medida_ilegivel_e_erro() {
     for memory in ["", "9000 1"] {
         let (windows, _) = start(Machine { memory, ..machine() });
         assert!(windows.measure().is_err(), "{memory}");
+    }
+}
+
+/// Liga, pausa ou desliga pelo plano, como a CLI faz. Devolve o erro da primeira ação que falhar.
+fn follow(windows: &mut Windows<Fake>, command: Command) -> Result<(), String> {
+    let now = windows.query()?;
+    let plan = plan(command, &now, &with_service()).map_err(|refusal| refusal.to_string())?;
+    plan.actions.iter().try_for_each(|action| windows.execute(action))
+}
+fn with_service() -> Profile {
+    let mut profile = profile();
+    profile.lifecycle.compose_files = vec!["/srv/compose.yaml".into()];
+    profile
+}
+
+#[test]
+fn on_liga_mantem_ligada_espera_o_docker_e_sobe_os_servicos() {
+    let seconds = Duration::from_secs;
+    let (mut windows, shared) = start(Machine { held_at: seconds(5), docker_at: seconds(40), ..machine() });
+    follow(&mut windows, Command::On).unwrap();
+    let now = windows.query().unwrap();
+    assert!(now.held && now.state(&with_service()) == State::On);
+    assert_eq!(now.containers[0].compose_file.as_deref(), Some("/srv/compose.yaml"));
+    assert_eq!(shared.borrow().clock, seconds(40));
+
+    let holds = |shared: &Rc<RefCell<Machine>>| {
+        shared.borrow().calls.iter().filter(|call| call.contains("Start-Process")).cloned().collect::<Vec<_>>()
+    };
+    assert_eq!(holds(&shared).len(), 1);
+    assert!(holds(&shared)[0].ends_with(
+        "-WindowStyle Hidden -ArgumentList '-d Ubuntu --cd / --exec sh -c \"sleep infinity; :\" workmode-hold'"
+    ));
+    // De novo: não abre outra sessão nem duplica serviço
+    follow(&mut windows, Command::On).unwrap();
+    assert_eq!((holds(&shared).len(), windows.query().unwrap().containers.len()), (1, 1));
+}
+#[test]
+fn on_que_nao_fica_pronto_desiste_e_diz_por_que() {
+    let never = Duration::MAX;
+    let (mut windows, _) = start(Machine { held_at: never, ..machine() });
+    assert!(follow(&mut windows, Command::On).unwrap_err().contains("não ficou ligada em 60 s"));
+    let (mut windows, shared) = start(Machine { docker_at: never, ..machine() });
+    let error = follow(&mut windows, Command::On).unwrap_err();
+    assert!(error.contains("não ficou pronto em 120 s") && error.contains("Cannot connect"), "{error}");
+    assert!(shared.borrow().containers.is_empty());
+    for fails_on in ["Start-Process", "compose"] {
+        let (mut windows, _) = start(Machine { fails_on, ..machine() });
+        assert!(follow(&mut windows, Command::On).unwrap_err().contains("falha forcada"), "{fails_on}");
     }
 }

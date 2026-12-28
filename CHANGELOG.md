@@ -7,9 +7,10 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 
 ### Adicionado
 - CLI `workmode` em construção: `--version`, `--help`, leitura do perfil e regras de ligar, pausar e desligar, com `--dry-run`
-  e `--json`. `on`, `pause` e `off` ainda não alteram nada.
+  e `--json`. `pause` e `off` ainda não alteram nada.
 - `workmode status` mostra no Windows a distro, a memória, os contêineres, os agentes, os editores, os terminais e os modelos do
   Ollama, sem ligar a VM. Testado só com simulação.
+- `workmode on` liga a distro, a mantém ligada sem terminal aberto e sobe os serviços do perfil. Testado só com simulação.
 - Campo opcional `lifecycle` no perfil: serviços que a CLI vai subir e prazo para parar contêineres. Perfis antigos continuam
   válidos.
 - Guia e scripts da Fase 0: criar a VM temporária no Hyper-V, fazer as provas e remover tudo, com o espaço liberado medido.
