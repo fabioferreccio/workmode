@@ -1,8 +1,8 @@
 # 0013: lançar pelo GitHub Releases, sem assinatura paga
 
-- **Situação:** proposta
+- **Situação:** aceita
 - **Data:** 2026-12-27
-- **Quem decidiu:** pendente; cabe ao responsável pelo projeto
+- **Quem decidiu:** o responsável pelo projeto (DEM-013)
 
 ## Contexto
 A [0005](0005-uso-interno.md) manda rever a falta de assinatura antes da Fase 4 ou de entregar a alguém de fora da equipe. Com o

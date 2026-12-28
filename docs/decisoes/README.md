@@ -17,7 +17,7 @@ situação da antiga.
 | [0010](0010-fluxo-git-e-versionamento.md) | GitHub Flow, Conventional Commits e SemVer | Aceita |
 | [0011](0011-bandeja-sem-janela.md) | Primeira bandeja sem janela | Aceita |
 | [0012](0012-codigo-publico-com-licenca-mit.md) | Código público com licença MIT | Aceita |
-| [0013](0013-lancar-pelo-github-releases.md) | Lançar pelo GitHub Releases, sem assinatura paga | Proposta |
+| [0013](0013-lancar-pelo-github-releases.md) | Lançar pelo GitHub Releases, sem assinatura paga | Aceita |
 
 ## Modelo
 
