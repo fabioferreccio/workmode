@@ -18,6 +18,7 @@ situação da antiga.
 | [0011](0011-bandeja-sem-janela.md) | Primeira bandeja sem janela | Aceita |
 | [0012](0012-codigo-publico-com-licenca-mit.md) | Código público com licença MIT | Aceita |
 | [0013](0013-lancar-pelo-github-releases.md) | Lançar pelo GitHub Releases, sem assinatura paga | Aceita |
+| [0014](0014-validacao-real-em-bloco.md) | Validação real em bloco, antes do lançamento | Aceita |
 
 ## Modelo
 
