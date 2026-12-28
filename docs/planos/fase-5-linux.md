@@ -71,6 +71,9 @@ Uma branch por tarefa, em ordem, com testes e documentação.
 | U5 | Atualizar e remover com serviços de pé | Serviços e dados intactos |
 | U6 | Instalar o `.deb` dentro do WSL | Recusa ao usar, dizendo para usar o Windows |
 
+Na U2, a medida é feita 60 s depois de os serviços pararem: não há VM para esperar. VRAM em zero só pode ser provada em máquina
+física com GPU, com autorização.
+
 ## Riscos
 
 | Risco | Resposta |

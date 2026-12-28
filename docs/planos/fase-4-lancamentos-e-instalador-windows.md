@@ -52,8 +52,8 @@ Uma branch por tarefa, em ordem, com testes e documentação.
 | # | Tipo | Entrega | Pronto quando |
 |---|---|---|---|
 | 1 | `ci` | Conferência em todo PR: `tests/run.sh`, testes Rust em um Windows do GitHub e **conferência de privacidade** | Um PR de teste com cada problema plantado é barrado; as conferências passam a ser obrigatórias na `main` |
-| 2 | `ci` | Rotina que gera o `.zip`, o `SHA256SUMS` e o atestado, em modo ensaio | O `.zip` do ensaio abre em outro Windows e `workmode --version` mostra o `VERSION`; nenhum caminho pessoal dentro do executável |
-| 3 | `ci` | Tag cria o Release em rascunho, com as notas do CHANGELOG; Releases imutáveis ligados | Tag com número diferente do `VERSION` não gera nada; repetir a rotina não duplica nem troca arquivo publicado |
+| 2 | `ci` | Rotina que gera o `.zip`, o `SHA256SUMS` e o atestado, em modo ensaio | O `.zip` do ensaio abre em outro Windows e `workmode --version` mostra o `VERSION`; nenhum caminho pessoal dentro do executável; a conferência de privacidade, inclusive a de metadados, passa sobre todo o histórico da branch ensaiada |
+| 3 | `ci` | Tag cria o Release em rascunho, com as notas do CHANGELOG; Releases imutáveis ligados | Tag com número diferente do `VERSION` não gera nada; repetir a rotina não duplica nem troca arquivo publicado; a conferência de privacidade roda de novo sobre a tag, já com os commits que o GitHub criou no merge, e um metadado fora do `noreply` impede o rascunho |
 | 4 | `docs` | Guia de lançamento e guia de "baixar e conferir"; primeira versão lançada | Alguém que não escreveu o guia lança e outra pessoa confere o arquivo só com os guias |
 
 ### B. Instalador do Windows
@@ -71,6 +71,8 @@ entre duas versões publicadas funciona.
 ## Desenho do instalador
 - **Sem administrador para instalar.** Só o "Preparar este computador…" pede elevação, na hora e pelo `setup.ps1`, como hoje.
 - **Compilado com MSVC no Actions**, o alvo recomendado pelo Tauri. Assim não precisa do `WebView2Loader.dll` à parte.
+- **Primeiro uso sem perfil:** "Preparar este computador…" oferece abrir um perfil existente ou copiar o exemplo de conta principal
+  para a pasta da pessoa, com o usuário do Windows já preenchido, e abri-lo no editor. Só segue depois de o perfil ser validado.
 - **Retomada após reinício:** uma entrada `RunOnce` da conta, que o Windows apaga ao usar. O setup já confere tudo de novo, então
   retomar é rodar outra vez.
 - **O que fica ao desinstalar:** distro, volumes, modelos, `.wslconfig` e perfil. O guia mostra como remover cada um. Se o
