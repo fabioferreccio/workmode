@@ -33,7 +33,7 @@ jobs:
         shell: bash
         run: |
           cargo build --locked -p workmode
-          [ "$(target/debug/workmode.exe --version)" = "workmode $(cat VERSION)" ]
+          [ "$(target/debug/workmode.exe --version)" = "workmode $(tr -d '\r' < VERSION)" ]
           target/debug/workmode.exe --help
 
   dependencias:
