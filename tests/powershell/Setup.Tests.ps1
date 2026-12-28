@@ -1,4 +1,4 @@
-# Pester 5, em contêiner Linux (tests/run.sh): todo acesso ao Windows é simulado.
+﻿# Pester 5, em contêiner Linux (tests/run.sh): todo acesso ao Windows é simulado.
 BeforeDiscovery {
     $root = (Resolve-Path "$PSScriptRoot/../..").Path
     $json = [IO.File]::ReadAllText("$root/tests/perfil-lifecycle.json") | ConvertFrom-Json
@@ -12,6 +12,7 @@ BeforeAll {
     # Comandos que só existem no Windows
     function Get-LocalUser { param($Name) } ; function New-LocalUser { param($Name, $Password) }
     function Add-LocalGroupMember { param($SID, $Member) } ; function Get-LocalGroupMember { param($SID) }
+    function Get-CimInstance { param($ClassName, $Filter) }
     . "$RepoRoot/components/windows/lib/common.ps1"; . "$RepoRoot/components/windows/lib/runner.ps1"
     # Na mesma ordem do setup.ps1
     foreach ($m in [regex]::Matches([IO.File]::ReadAllText("$RepoRoot/setup.ps1"), 'foreach \(\$name in ([^)]+)\).*windows\\(\w+)')) {
@@ -51,9 +52,10 @@ Describe 'Execução' {
     }
     BeforeEach {
         $script:Admin = $false; $script:UserEnv = @{}; $script:MachineEnv = @{}; $script:Tags = @(); $script:Apps = ''; $script:HasDistro = $false
-        $script:Writers = @('S-1-5-11'); $script:LinuxCode = 2; $script:Registry = @{}
+        $script:Writers = @('S-1-5-11'); $script:LinuxCode = 2; $script:Registry = @{}; $script:Vmp = $false
         Mock Write-Host { $script:Out += "$Object" }
         Mock Test-Admin { $script:Admin }
+        Mock Test-VirtualMachinePlatform { $script:Vmp }
         Mock Get-EnvVar { if ($Target -eq 'User') { $script:UserEnv[$Name] } else { $script:MachineEnv[$Name] } }
         Mock Get-EnvNames { @($script:UserEnv.Keys) }
         Mock Get-AppVersion { $script:Apps }
@@ -121,6 +123,14 @@ Describe 'Execução' {
     It 'erro num componente não esconde os outros e sai com 1' {
         Mock Get-EnvNames { throw 'boom' }; Start-Run 'primary' 'Verify' -Only 'ollama-env,vscode' | Should -Be 1
         ($script:Out -join "`n") | Should -Match 'ERRO em ollama-env(.|\n)*vscode'
+    }
+    It 'WSL instalado sem VirtualMachinePlatform fica ausente e ativa o recurso no Apply' {
+        $script:Admin = $true
+        Mock Invoke-Native { [pscustomobject]@{ Code = 0; Output = 'Versão do WSL: 2.6.0.0' } }
+        Start-Run 'primary' 'Verify' -Only 'wsl' | Should -Be 2
+        ($script:Out -join "`n") | Should -Match 'VirtualMachinePlatform'
+        Start-Run 'primary' 'Apply' -Only 'wsl' | Out-Null
+        ($script:Mutations -join "`n") | Should -Match 'dism\.exe /online /enable-feature /featurename:VirtualMachinePlatform'
     }
 }
 Describe '.wslconfig' {

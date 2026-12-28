@@ -15,6 +15,10 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 ### Alterado
 - A descrição do produto não promete mais modo nativo.
 
+### Corrigido
+- O componente `wsl` no Windows agora verifica e ativa o recurso `VirtualMachinePlatform` na etapa de administrador, evitando
+  falha por falta de elevação ao instalar a distribuição em contas secundárias.
+
 ## [0.1.0] - 2026-12-27
 
 Primeira versão, com a base que instala e confere o ambiente. Ainda não liga nem desliga. A parte Windows foi testada só com
