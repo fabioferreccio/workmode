@@ -1,11 +1,11 @@
 # Fase 3: bandeja no Windows
 
 **Objetivo:** ligar, pausar, desligar e ver o consumo pelo ícone ao lado do relógio, com as mesmas regras da CLI.
-**Situação:** plano; nada implementado. Desenho: [arquitetura da bandeja](../arquitetura/bandeja.md).
+**Situação:** em implementação, só com plataforma simulada. Desenho: [arquitetura da bandeja](../arquitetura/bandeja.md).
 
-**Depende de, antes da tarefa 1:** tarefas 4 a 8 da [Fase 2](fase-2-ciclo-na-cli.md) provadas em um
-Windows real e integradas na `main`. A tarefa 1 move esse código; fazê-la antes criaria conflito com as branches que esperam
-a prova.
+**Sequência**, pela [decisão 0014](../decisoes/0014-validacao-real-em-bloco.md): parte das tarefas 4 a 8 da
+[Fase 2](fase-2-ciclo-na-cli.md), que **ainda não foram provadas em um Windows real**. As provas das Fases 0, 2 e 3 serão feitas
+em bloco, e nenhuma versão final sai da `main` antes disso.
 
 ## Escopo
 
@@ -21,7 +21,10 @@ a prova.
 Também fora: atalho de teclado, tradução, telemetria e qualquer ação que a CLI não tenha.
 
 ## Tarefas
-Uma branch por tarefa, em ordem, com testes e documentação. Só começa com a anterior integrada.
+Em ordem, um commit ou mais por tarefa, com testes e documentação, na branch `feat/bandeja`. Nada é integrado na `main` durante a
+implementação.
+
+✔ concluída · ◐ implementada e testada com simulação, sem a prova real.
 
 | # | Tipo | Entrega | Pronto quando |
 |---|---|---|---|
@@ -77,15 +80,16 @@ mãos.
 | Risco | Resposta |
 |---|---|
 | A bandeja e a CLI divergirem nas proteções | Tarefa 1 antes de qualquer tela; teste que compara as duas portas |
-| A tarefa 1 quebrar a CLI recém-provada | Só mover código; testes sem mudar o esperado; repetir na VM o roteiro curto de `on` e `off` |
+| A tarefa 1 quebrar a CLI | Só mover código; testes sem mudar o esperado; a CLI é provada no bloco já com o código movido |
 | A consulta periódica impedir a distro de parar | Consulta leve por padrão, regra no `core/`, provas B1 e B2 |
 | Medir memória pelo PowerShell a cada minuto custar caro | Prova B9. Se passar da meta: aumentar o intervalo ou trocar a medição por uma biblioteca |
 | Desligar por clique ou Enter acidental | Diálogo sempre, com a lista; prova B10. Se o botão inicial for `Desligar` e não der para trocar, a confirmação muda de forma |
 | Lista longa não caber no diálogo do sistema | Agrupar por tipo e dizer quantos ficaram de fora, apontando para `workmode status`. Nunca cortar em silêncio |
 | Alvo GNU pouco testado pelo Tauri | Tarefa 4 termina com o executável aberto na VM. Se falhar, compilar com MSVC no Windows |
 | Muito mais dependências | Versões presas no `Cargo.lock`; só os plugins usados; Tauri só no alvo Windows |
-| Fase 2 mudar depois das provas reais | A Fase 3 só começa com ela integrada; este plano é revisto nesse momento |
+| Fase 2 mudar depois das provas reais e obrigar a refazer parte da bandeja | Risco aceito na decisão 0014; as regras ficam no `core/` e no `platform/`, então a correção vale para as duas portas |
 | Executável sem assinatura: aviso do SmartScreen | Aceito na [decisão 0005](../decisoes/0005-uso-interno.md); explicar no guia |
 
 ## Decisões já tomadas
+- Implementar agora e provar em bloco: [0014](../decisoes/0014-validacao-real-em-bloco.md).
 - Bandeja sem janela, painel nem histórico nesta fase: [0011](../decisoes/0011-bandeja-sem-janela.md).

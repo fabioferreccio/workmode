@@ -1,8 +1,8 @@
 # Arquitetura da bandeja
 
-> **Proposta para a [Fase 3](../planos/fase-3-bandeja.md); nada disto existe ainda.** Parte da
-> [decisão 0004](../decisoes/0004-tauri-e-rust.md) e da [0011](../decisoes/0011-bandeja-sem-janela.md).
-> Cita código das tarefas 4 a 8 da Fase 2, que está em branches não integradas.
+> Desenho da [Fase 3](../planos/fase-3-bandeja.md), em implementação e **sem prova em um Windows real**. Parte das decisões
+> [0004](../decisoes/0004-tauri-e-rust.md), [0011](../decisoes/0011-bandeja-sem-janela.md) e
+> [0014](../decisoes/0014-validacao-real-em-bloco.md).
 
 ## Ideia central
 A bandeja é **outra porta para o mesmo ciclo da CLI**. Ela mostra, pergunta e avisa. Quem decide o que fazer, em que ordem e o
