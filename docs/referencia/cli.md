@@ -1,6 +1,6 @@
 # CLI `workmode`
 
-> **Ainda não provada em um Windows real.** Os quatro comandos estão prontos, mas só foram testados com um WSL simulado. As
+> **Ainda não provada em um Windows real.** Os quatro comandos estão implementados, mas só foram testados com um WSL simulado. As
 > provas que faltam estão na [Fase 2](../planos/fase-2-ciclo-na-cli.md).
 
 Roda no Windows. Em outro sistema, só `--version` e `--help` funcionam.
@@ -20,7 +20,7 @@ workmode <status|on|pause|off> --profile <arquivo.json> [--dry-run] [--yes] [--j
 |---|---|
 | `--profile` | Perfil do setup. Obrigatório. Campos em [perfil e componentes](perfil-e-componentes.md) |
 | `--dry-run` | Só mostra o que seria feito (só `on`, `pause` e `off`). Vale mais que `--yes` |
-| `--yes` | Não pergunta (só `on`, `pause` e `off`). O que não foi salvo na distro se perde |
+| `--yes` | Confirma o `off` sem perguntar: o que não foi salvo na distro se perde. O `on` e o `pause` aceitam a opção, mas nunca perguntam |
 | `--json` | Responde em JSON, em uma linha, e nunca pergunta |
 
 Passo a passo e solução de problemas: [usar a CLI](../guias/usar-a-cli.md).
