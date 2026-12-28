@@ -15,6 +15,7 @@ situação da antiga.
 | [0008](0008-ubuntu-atual-como-dedicada.md) | `Ubuntu` atual como distro dedicada | Aceita |
 | [0009](0009-adiar-arquivamento-do-legado.md) | Adiar o arquivamento do legado | Aceita |
 | [0010](0010-fluxo-git-e-versionamento.md) | GitHub Flow, Conventional Commits e SemVer | Aceita |
+| [0011](0011-bandeja-sem-janela.md) | Primeira bandeja sem janela | Proposta |
 | [0012](0012-codigo-publico-com-licenca-mit.md) | Código público com licença MIT | Aceita |
 
 ## Modelo

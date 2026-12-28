@@ -1,0 +1,122 @@
+# Arquitetura da bandeja
+
+> **Proposta para a [Fase 3](../planos/fase-3-bandeja.md); nada disto existe ainda.** Parte da
+> [decisão 0004](../decisoes/0004-tauri-e-rust.md) e depende da [0011](../decisoes/0011-bandeja-sem-janela.md), ainda não aceita.
+> Cita código das tarefas 4 a 8 da Fase 2, que está em branches não integradas.
+
+## Ideia central
+A bandeja é **outra porta para o mesmo ciclo da CLI**. Ela mostra, pergunta e avisa. Quem decide o que fazer, em que ordem e o
+que recusar é o `core/`. Se a bandeja precisar de uma regra, a regra entra no `core/` e a CLI a ganha junto.
+
+```
+ cli/  argumentos, texto, JSON        app/  ícone, menu, diálogos, avisos (Tauri 2)
+   └──────────────┬────────────────────┘
+                  ├──► core/      perfil, estado, plano, ciclo e textos. Não toca no sistema
+                  └──► platform/  implementa Platform: wsl.exe, PowerShell, Ollama e trava
+```
+
+As setas só descem: `app/` e `cli/` não se conhecem, e `core/` não conhece ninguém.
+
+## Quem faz o quê
+
+| Parte | Faz | Não faz |
+|---|---|---|
+| `core/` | Validar perfil, montar plano, recusar, conferir se algo mudou, percorrer as ações, escrever os textos do inventário, do plano e das observações | Rodar programa, abrir janela, conhecer Tauri |
+| `platform/` (novo) | Consultar, medir e executar uma ação; impedir duas operações ao mesmo tempo | Decidir ordem ou pedir confirmação |
+| `cli/` | Argumentos, pergunta no terminal, JSON, código de saída | Regra |
+| `app/` (novo) | Ícone, menu, diálogo, aviso, lembrar o perfil, abrir com o Windows | Regra, `wsl.exe`, texto próprio sobre o que será encerrado |
+
+### O que muda de lugar antes da bandeja
+Hoje parte do que a bandeja precisa está dentro da `cli/`. Copiar criaria duas versões das proteções do `off`.
+
+| Hoje | Passa para | Motivo |
+|---|---|---|
+| `cli/src/windows.rs` e `system.rs` | `platform/` | As duas portas falam com o mesmo WSL |
+| `execute` em `cli/src/app.rs`: consultar, planejar, confirmar, consultar de novo, executar, medir | `core/`, como **ciclo** | É onde está a regra 8 do `off`: se algo mudou, não faz nada |
+| `show_inventory` e `show_plan` em `cli/src/app.rs` | `core/`, devolvendo texto | O aviso do `off` precisa ser igual nos dois |
+
+O ciclo fica em dois passos, porque o diálogo da bandeja pode ficar aberto por minutos:
+
+```
+preparar(comando)            → plano + retrato do ambiente, ou recusa, ou "nada a fazer"
+confirmar(preparado, avisar) → consulta de novo; se mudou, para; senão executa e chama avisar(etapa)
+```
+
+A CLI passa a usar esses dois passos, sem mudar a saída, o JSON nem os códigos.
+
+### Por que não chamar o `workmode.exe`
+Seria a menor mudança, mas perde proteção: sem terminal, a única forma de confirmar é `--yes`, que não confere se o ambiente
+mudou durante a pergunta. Também obrigaria a manter dois executáveis na mesma versão e a interpretar JSON para mostrar o
+andamento.
+
+## Menu
+
+```
+ Ligado · VM 2,2 GB · livres 9,8 GB       só leitura
+ Atenção: …                               só quando o core tem observação
+ ─────────
+ Ligar ambiente
+ Pausar
+ Desligar ambiente…
+ ─────────
+ Ver detalhes…                            inventário completo
+ Trocar perfil…
+ ☐ Abrir com o Windows
+ Sair (o ambiente continua como está)
+```
+
+- **As três ações ficam sempre disponíveis.** Se não houver o que fazer, quem responde "nada a fazer" é o `core/`. Esconder itens
+  exigiria repetir a regra na interface.
+- **Durante uma operação**, tudo fica desabilitado, inclusive o Sair, e a primeira linha mostra a etapa.
+- **O `off` sempre pergunta**, com o mesmo texto da CLI e os botões `Desligar` e `Cancelar`. Não existe "não perguntar mais".
+- **Fim ou falha** aparece em um diálogo, com o texto do `core/`.
+
+## Atualizar sem atrapalhar
+Consultar contêineres e sessões exige entrar na distro, e entrar reinicia a contagem de ociosidade. Uma bandeja consultando em
+laço manteria ligada, para sempre, uma distro que ia parar sozinha.
+
+| Consulta | O que lê | Quando |
+|---|---|---|
+| **Leve** | Distros ligadas e memória, só pelo Windows | A cada 60 s |
+| **Completa** | A leve, mais contêineres, sessões e modelos | Ao preparar uma ação, em "Ver detalhes…" ou no lugar da leve, se a última completa mostrou que o Workmode já mantém a distro ligada |
+
+Quem escolhe entre as duas é uma função do `core/`, com teste. Sem consulta completa recente, a bandeja mostra "Ligado", sem
+afirmar se está pausado. Não há consultas durante uma operação nem duas ao mesmo tempo.
+
+## Processo e threads
+- **Uma bandeja por conta**, com o plugin de instância única.
+- **Uma operação por vez, entre bandeja e CLI:** trava em arquivo na pasta de dados da conta, com `File::try_lock`. O sistema a
+  solta se o programa cair, então não sobra trava velha.
+- **Nada demorado na thread do menu.** O ciclo roda em outra thread e só devolve o andamento.
+- **Sem janela preta piscando:** em um programa sem console, cada `wsl.exe` ou `powershell.exe` abriria uma. O `platform/` passa
+  a usar `CREATE_NO_WINDOW`.
+- **Sair não desliga nada.** A sessão que mantém a distro ligada é um processo à parte, aberto pelo `on`.
+- **Aberta de dentro do Ubuntu**, a bandeja também é reconhecida e o `off` se recusa, como na CLI.
+
+## Dados e permissões
+- Roda como usuário comum, sem porta de rede, sem serviço e sem telemetria.
+- Guarda só o caminho do perfil, na pasta de configuração da conta. O perfil é relido a cada operação.
+- Sem log. Se um dia houver, vale a regra atual: sem nome, e-mail, caminho ou argumento.
+- Sem janela não há página web, nem comandos expostos a JavaScript. As permissões do Tauri para janelas ficam vazias.
+
+## Compilar e testar fora do Windows
+Conferido em 27/12/2026 com um projeto descartável, com Tauri 2.13.1 e os plugins de diálogo, instância única e abrir com o
+sistema, na mesma imagem de `tests/rust`. O executável **não foi rodado**.
+
+| Pergunta | Resultado |
+|---|---|
+| Compila para Windows a partir do contêiner atual? | Sim, para `x86_64-pc-windows-gnu`: 1 min 14 s em release, 12,7 MB |
+| O executável basta? | Não: nesse alvo ele sai com um `WebView2Loader.dll` (161 KB), que deve ir na mesma pasta |
+| Compila para Linux no contêiner atual? | Não: pede as bibliotecas do GTK |
+| `unsafe_code = "forbid"` continua valendo? | Sim |
+| Versão mínima do Rust | O Tauri 2.13.1 pede 1.92; o projeto declara 1.88. O contêiner usa 1.99.1 |
+| Dependências | 422 pacotes no `Cargo.lock` do teste; o do projeto tem cerca de 20 |
+
+Consequências:
+- O Tauri entra só como dependência do alvo Windows. O que decide o menu fica em módulo sem Tauri, testado no Linux.
+- `app/` é compilado e passa pelo `clippy` no alvo Windows, dentro do `tests/run.sh`.
+- A documentação do Tauri recomenda o alvo MSVC. O alvo GNU serve para a Fase 3; o instalador da Fase 4 deve rever isso.
+
+Fontes: [bandeja](https://v2.tauri.app/learn/system-tray/), [instância única](https://v2.tauri.app/plugin/single-instance/),
+[abrir com o sistema](https://v2.tauri.app/plugin/autostart/), [diálogos](https://v2.tauri.app/plugin/dialog/),
+[pré-requisitos](https://v2.tauri.app/start/prerequisites/) e [versões do Tauri](https://crates.io/crates/tauri).
