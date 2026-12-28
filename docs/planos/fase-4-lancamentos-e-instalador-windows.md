@@ -135,8 +135,8 @@ O Windows do GitHub não substitui a VM: ele não prova WSL, reinício, SmartScr
 
 ## Decisões
 - **Aceita:** GitHub Releases em rascunho, com atestado e sem assinatura paga ([0013](../decisoes/0013-lancar-pelo-github-releases.md)).
-- **Pendente:** criar ou não um Release para a `v0.1.0`, cuja tag já é pública. **Recomendado** não criar: ela só tem o setup e
-  nunca foi testada em Windows real. A primeira versão com Release seria a da CLI provada.
+- **Aceita:** a `v0.1.0`, cuja tag já é pública, tem Release só com as notas e o código-fonte. Ela só tem o setup, testado com
+  simulações, e não traz executável nem instalador. A primeira versão com arquivos será a da CLI provada.
 
 Fontes: [instalador do Windows](https://v2.tauri.app/distribute/windows-installer/) no Tauri;
 [Releases](https://docs.github.com/repositories/releasing-projects-on-github/about-releases),
