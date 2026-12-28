@@ -56,7 +56,7 @@ Uma branch por tarefa, em ordem, com testes e documentação.
 | 1 ◐ | `ci` | Conferência em todo PR: `tests/run.sh`, testes Rust em um Windows do GitHub e **conferência de privacidade** | Um PR de teste com cada problema plantado é barrado; as conferências passam a ser obrigatórias na `main` |
 | 2 ◐ | `ci` | Rotina que gera o `.zip` e o `SHA256SUMS`, em modo ensaio. O atestado só nasce da tag, porque pede permissão de escrita | O `.zip` do ensaio abre em outro Windows e `workmode --version` mostra o `VERSION`; nenhum caminho pessoal dentro do executável; a conferência de privacidade, inclusive a de metadados, passa sobre todo o histórico da branch ensaiada |
 | 3 ◐ | `ci` | Tag cria o Release em rascunho, com as notas do CHANGELOG; Releases imutáveis ligados | Tag com número diferente do `VERSION` não gera nada; repetir a rotina não duplica nem troca arquivo publicado; a conferência de privacidade roda de novo sobre a tag, já com os commits que o GitHub criou no merge, e um metadado fora do `noreply` impede o rascunho |
-| 4 | `docs` | Guia de lançamento e guia de "baixar e conferir"; primeira versão lançada | Alguém que não escreveu o guia lança e outra pessoa confere o arquivo só com os guias |
+| 4 ◐ | `docs` | Guia de lançamento e guia de "baixar e conferir"; primeira versão lançada | Alguém que não escreveu o guia lança e outra pessoa confere o arquivo só com os guias |
 
 ### B. Instalador do Windows
 

@@ -45,6 +45,7 @@ O `-DryRun` só mostra o que mudaria. Para aplicar, siga o [guia de instalação
 | Quero | Leia |
 |---|---|
 | Instalar | [Guia de instalação](docs/guias/instalar.md) e [passos manuais](docs/guias/passos-manuais.md) |
+| Baixar uma versão e conferir | [Baixar e conferir](docs/guias/baixar-e-conferir.md) |
 | Editar o perfil ou escolher componentes | [Perfil e componentes](docs/referencia/perfil-e-componentes.md) |
 | Fazer as provas em VM (Fase 0) | [Guia da VM](docs/guias/fase-0-vm.md) |
 | Conhecer a CLI | [Referência da CLI](docs/referencia/cli.md) |

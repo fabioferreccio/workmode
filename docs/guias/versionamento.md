@@ -49,18 +49,31 @@ status checks to pass**, e marque as quatro.
 3. Crie a branch `chore/lancar-X.Y.Z`.
 4. No `CHANGELOG.md`, mova o conteúdo de `[Unreleased]` para `## [X.Y.Z] - AAAA-MM-DD` e deixe `[Unreleased]` vazio no topo.
 5. Atualize o `VERSION` com o mesmo número.
-6. Rode `tests/run.sh`, faça o commit `chore: lançar versão X.Y.Z` e integre.
-7. Na `main`, crie a tag e confira:
+6. Rode `tests/run.sh`, faça o commit `chore: lançar versão X.Y.Z` e envie a branch. **O envio já é o ensaio:** o workflow
+   **Lançamento** gera todos os arquivos sem publicar. Baixe o `lancamento` da página da execução e teste. Só integre se passar.
+7. Na `main` atualizada, crie a tag e confira:
    ```bash
    git tag -a "v$(cat VERSION)" -m "Workmode $(cat VERSION)"
    git describe --exact-match
    ```
 
-O que virá depois da tag, com arquivos para baixar, está no plano da
-[Fase 4](../planos/fase-4-lancamentos-e-instalador-windows.md).
+8. Envie só a tag, com `git push origin "v$(cat VERSION)"`. O workflow refaz tudo, atesta a origem e cria o Release **em
+   rascunho**.
+9. Outra pessoa, de preferência, baixa os arquivos do rascunho, segue o guia [baixar e conferir](baixar-e-conferir.md), usa o
+   programa e clica em **Publish release**.
 
-Enviar a tag para um repositório remoto é outro passo e precisa de autorização. Tag criada não se move: se a versão saiu
-errada, lance outra.
+Enviar branch ou tag e publicar são passos com autorização própria. Tag criada não se move: se a versão saiu errada, lance outra.
+
+| Se | Faça |
+|---|---|
+| O ensaio falhar | Corrija na branch e envie de novo; nada foi publicado |
+| A tag falhar por instabilidade do GitHub | Repita a execução: o rascunho é refeito, sem duplicar |
+| A tag falhar por erro no projeto | Corrija e lance o próximo PATCH |
+| O erro aparecer depois de publicar | Lance o próximo PATCH. O publicado não muda |
+
+### Travar o que foi publicado
+Uma vez, por quem administra o repositório, antes do primeiro Release com arquivos: **Settings → General → Releases → Enable release
+immutability**.
 
 ## Exemplos
 
