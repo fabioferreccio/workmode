@@ -1,10 +1,11 @@
 //! A ligação com o Tauri: ícone, menu e diálogos. Nenhuma decisão aqui; elas estão em `desk`.
 
+use auto_launch::{AutoLaunch, WindowsEnableMode};
 use std::path::PathBuf;
 use std::sync::mpsc::{Sender, channel};
 use std::thread;
 use std::time::Duration;
-use tauri::menu::{IsMenuItem, Menu as TrayMenu, MenuItem, PredefinedMenuItem};
+use tauri::menu::{CheckMenuItem, IsMenuItem, Menu as TrayMenu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::{AppHandle, Manager, RunEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult};
@@ -56,6 +57,7 @@ fn forward(id: &str, clicks: &Sender<Click>) {
         "off" => Click::Run(Command::Off),
         "details" => Click::Details,
         "profile" => Click::ChooseProfile,
+        "startup" => Click::ToggleOpenWithWindows,
         "quit" => Click::Quit,
         _ => return,
     };
@@ -64,6 +66,12 @@ fn forward(id: &str, clicks: &Sender<Click>) {
 
 fn say(app: &AppHandle, text: &str) {
     app.dialog().message(text).title(TITLE).kind(MessageDialogKind::Info).show(|_| {});
+}
+
+/// A entrada em `HKCU\...\Run` aponta para o executável que está aberto agora.
+fn startup_entry() -> Result<AutoLaunch, String> {
+    let program = std::env::current_exe().map_err(|e| e.to_string())?;
+    Ok(AutoLaunch::new(TITLE, &program.to_string_lossy(), WindowsEnableMode::CurrentUser, &[] as &[&str]))
 }
 
 impl Tray {
@@ -84,10 +92,20 @@ impl Tray {
         items.push(Box::new(line()?));
         items.push(Box::new(item("details", "Ver detalhes…", ready)?));
         items.push(Box::new(item("profile", "Trocar perfil…", free)?));
+        let startup = "Abrir com o Windows";
+        items.push(Box::new(CheckMenuItem::with_id(
+            app,
+            "startup",
+            startup,
+            free,
+            menu.opens_with_windows,
+            None::<&str>,
+        )?));
         items.push(Box::new(item("quit", "Sair (o ambiente continua como está)", free)?));
         let items: Vec<&dyn IsMenuItem<_>> = items.iter().map(AsRef::as_ref).collect();
         self.icon.set_menu(Some(TrayMenu::with_items(app, &items)?))?;
-        self.icon.set_tooltip(Some(format!("{TITLE}: {}", menu.headline)))
+        // O Windows aceita até 127 caracteres
+        self.icon.set_tooltip(Some(format!("{TITLE}: {}", menu.headline).chars().take(120).collect::<String>()))
     }
 }
 
@@ -111,6 +129,15 @@ impl Screen for Tray {
     fn pick_profile(&self) -> Option<PathBuf> {
         let dialog = self.app.dialog().file().set_title("Escolha o perfil do Workmode").add_filter("Perfil", &["json"]);
         dialog.blocking_pick_file()?.into_path().ok()
+    }
+
+    fn opens_with_windows(&self) -> bool {
+        startup_entry().is_ok_and(|entry| entry.is_enabled().unwrap_or(false))
+    }
+
+    fn open_with_windows(&self, on: bool) -> Result<(), String> {
+        let entry = startup_entry()?;
+        if on { entry.enable() } else { entry.disable() }.map_err(|e| e.to_string())
     }
 
     fn quit(&self) {

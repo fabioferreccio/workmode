@@ -23,6 +23,8 @@ struct Seen {
     /// A pessoa clica em "Desligar". Enter, Esc e fechar chegam como "não".
     accepts: bool,
     quit: bool,
+    opens_with_windows: bool,
+    registry_fails: bool,
 }
 
 #[derive(Clone, Default)]
@@ -49,6 +51,17 @@ impl Screen for FakeScreen {
         let mut seen = self.0.borrow_mut();
         seen.asked_file += 1;
         seen.picks.pop_front()
+    }
+    fn opens_with_windows(&self) -> bool {
+        self.0.borrow().opens_with_windows
+    }
+    fn open_with_windows(&self, on: bool) -> Result<(), String> {
+        let mut seen = self.0.borrow_mut();
+        if seen.registry_fails {
+            return Err("acesso negado".into());
+        }
+        seen.opens_with_windows = on;
+        Ok(())
     }
     fn quit(&self) {
         self.0.borrow_mut().quit = true;
@@ -186,7 +199,13 @@ fn mostra_estado_e_memoria_sem_entrar_na_distro() {
     on.desk.start();
     assert_eq!(
         on.menu(),
-        Menu { headline: "Ligado · VM 2,2 GB · livres 9,8 GB".into(), notes: vec![], ready: true, busy: false }
+        Menu {
+            headline: "Ligado · VM 2,2 GB · livres 9,8 GB".into(),
+            notes: vec![],
+            ready: true,
+            busy: false,
+            opens_with_windows: false
+        }
     );
     assert_eq!((on.world.lock().unwrap().entered, on.seen.borrow().asked_file), (0, 0));
     let mut off = with_profile(Distro::Stopped);
@@ -224,7 +243,16 @@ fn primeiro_uso_pede_o_perfil_e_lembra_a_escolha() {
 fn cancelar_no_primeiro_uso_deixa_a_bandeja_esperando_um_perfil() {
     let mut tray = setup(Distro::Running);
     tray.desk.start();
-    assert_eq!(tray.menu(), Menu { headline: "Escolha um perfil".into(), notes: vec![], ready: false, busy: false });
+    assert_eq!(
+        tray.menu(),
+        Menu {
+            headline: "Escolha um perfil".into(),
+            notes: vec![],
+            ready: false,
+            busy: false,
+            opens_with_windows: false
+        }
+    );
     tray.desk.refresh();
     assert_eq!((tray.seen.borrow().asked_file, tray.world.lock().unwrap().entered), (1, 0));
 }
@@ -381,4 +409,59 @@ fn a_bandeja_e_a_cli_fazem_exatamente_o_mesmo() {
             }
         }
     }
+}
+
+#[test]
+fn abrir_com_o_windows_vem_desligado_e_vai_e_volta() {
+    let mut tray = with_profile(Distro::Running);
+    tray.desk.start();
+    assert!(!tray.menu().opens_with_windows);
+    tray.desk.click(Click::ToggleOpenWithWindows);
+    assert!(tray.menu().opens_with_windows);
+    tray.desk.click(Click::ToggleOpenWithWindows);
+    assert!(!tray.menu().opens_with_windows);
+
+    // Falha: explica e redesenha, para a marca não mentir
+    tray.seen.borrow_mut().registry_fails = true;
+    let before = tray.seen.borrow().menus.len();
+    tray.desk.click(Click::ToggleOpenWithWindows);
+    assert!(tray.told().contains("acesso negado") && !tray.menu().opens_with_windows);
+    assert_eq!(tray.seen.borrow().menus.len(), before + 1);
+}
+#[test]
+fn perfil_apagado_com_a_bandeja_aberta_para_as_acoes_e_volta_sozinho() {
+    let mut tray = setup(Distro::Running);
+    let profile = tray.folder.join("perfil.json");
+    std::fs::copy(PROFILE, &profile).unwrap();
+    settings::save(&tray.settings(), &profile).unwrap();
+    tray.desk.start();
+    assert!(tray.menu().ready);
+    std::fs::remove_file(&profile).unwrap();
+    // O menu ainda está ativo até a próxima atualização: o clique explica e não altera nada
+    tray.desk.click(Click::Run(Command::Off));
+    assert!(tray.told().contains("não foi possível ler o perfil") && tray.done().is_empty());
+    assert!(!tray.menu().ready && tray.seen.borrow().asked_file == 0);
+    std::fs::copy(PROFILE, &profile).unwrap();
+    tray.desk.refresh();
+    assert!(tray.menu().ready);
+}
+#[test]
+fn depois_de_uma_pausa_longa_atualiza_uma_vez_e_segue() {
+    // Suspender e voltar aparece aqui como um intervalo que passou sem cliques, com o WSL demorando a responder
+    let mut tray = with_profile(Distro::Running);
+    let (send, clicks) = mpsc::channel();
+    let world = tray.world.clone();
+    let computer = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(100));
+        world.lock().unwrap().fails = true;
+        std::thread::sleep(Duration::from_millis(200));
+        world.lock().unwrap().fails = false;
+        std::thread::sleep(Duration::from_millis(200));
+        drop(send);
+    });
+    tray.desk.run(&clicks, Duration::from_millis(20));
+    computer.join().unwrap();
+    let headlines: Vec<_> = tray.seen.borrow().menus.iter().map(|menu| menu.headline.clone()).collect();
+    assert_eq!(headlines.len(), 3, "{headlines:?}");
+    assert!(headlines[1] == "Não foi possível consultar" && headlines[0] == headlines[2] && tray.told().is_empty());
 }

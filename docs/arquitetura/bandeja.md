@@ -94,6 +94,15 @@ afirmar se está pausado. Não há consultas durante uma operação nem duas ao 
 - **Sair não desliga nada.** A sessão que mantém a distro ligada é um processo à parte, aberto pelo `on`.
 - **Aberta de dentro do Ubuntu**, a bandeja também é reconhecida e o `off` se recusa, como na CLI.
 
+## Quando algo muda por fora
+
+| Situação | O que acontece |
+|---|---|
+| O computador suspende e volta | A próxima atualização, em até 60 s, corrige o menu. Se o WSL ainda não respondeu, a falha aparece no menu e some sozinha |
+| O Explorer reinicia | A biblioteca do ícone o registra de novo, com o mesmo menu |
+| O perfil é apagado ou fica inválido | As ações param e o motivo aparece no menu. Se o arquivo voltar, a bandeja volta sozinha |
+| "Abrir com o Windows" | Grava só em `HKCU\...\Run`. Usa a biblioteca `auto-launch` direto: o plugin do Tauri, se aberto como administrador, gravaria para todas as contas |
+
 ## Dados e permissões
 - Roda como usuário comum, sem porta de rede, sem serviço e sem telemetria.
 - **Primeiro uso:** sem perfil salvo, a bandeja abre o seletor de arquivo. Se a pessoa cancelar, o ícone fica, a primeira linha diz

@@ -20,6 +20,7 @@ pub struct Menu {
     pub ready: bool,
     /// Há uma operação em andamento: nada pode ser clicado, nem "Sair".
     pub busy: bool,
+    pub opens_with_windows: bool,
 }
 
 /// O que o sistema precisa oferecer à bandeja.
@@ -30,6 +31,9 @@ pub trait Screen {
     /// Mostra o que será encerrado e espera a decisão. Só o botão "Desligar" é `true`; Enter, Esc e fechar são "não".
     fn confirm_off(&self, text: &str) -> bool;
     fn pick_profile(&self) -> Option<PathBuf>;
+    fn opens_with_windows(&self) -> bool;
+    /// Vale só para a conta atual.
+    fn open_with_windows(&self, on: bool) -> Result<(), String>;
     fn quit(&self);
 }
 
@@ -38,6 +42,7 @@ pub enum Click {
     Run(Command),
     Details,
     ChooseProfile,
+    ToggleOpenWithWindows,
     Quit,
 }
 
@@ -94,6 +99,14 @@ impl<S: Screen> Desk<S> {
                 self.choose_profile();
                 self.refresh();
             }
+            Click::ToggleOpenWithWindows => {
+                if let Err(error) = self.screen.open_with_windows(!self.screen.opens_with_windows()) {
+                    self.screen.tell(&format!("Não foi possível mudar o \"Abrir com o Windows\": {error}"));
+                }
+                // O Windows já inverteu a marca ao clicar: redesenha para ela mostrar o que ficou valendo
+                self.shown = None;
+                self.refresh();
+            }
             Click::Quit => self.screen.quit(),
         }
     }
@@ -108,6 +121,7 @@ impl<S: Screen> Desk<S> {
     }
 
     fn refresh_with(&mut self, look: Look) {
+        let opens_with_windows = self.screen.opens_with_windows();
         let menu = match self.profile() {
             Err(problem) => {
                 self.watch = Watch::default();
@@ -116,6 +130,7 @@ impl<S: Screen> Desk<S> {
                     notes: problem.into_iter().collect(),
                     ready: false,
                     busy: false,
+                    opens_with_windows,
                 }
             }
             Ok(profile) => {
@@ -125,12 +140,14 @@ impl<S: Screen> Desk<S> {
                         notes: view.notes,
                         ready: true,
                         busy: false,
+                        opens_with_windows,
                     },
                     Err(error) => Menu {
                         headline: "Não foi possível consultar".into(),
                         notes: vec![first_line(&error)],
                         ready: true,
                         busy: false,
+                        opens_with_windows,
                     },
                 }
             }
@@ -182,7 +199,8 @@ impl<S: Screen> Desk<S> {
 
     fn show_busy(&mut self, command: Command, step: &str) {
         let headline = format!("{}: {step}", doing(command));
-        self.show(Menu { headline, notes: vec![], ready: true, busy: true });
+        let opens_with_windows = self.shown.as_ref().is_some_and(|menu| menu.opens_with_windows);
+        self.show(Menu { headline, notes: vec![], ready: true, busy: true, opens_with_windows });
     }
 
     fn details(&mut self) {
