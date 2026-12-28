@@ -107,9 +107,7 @@ pub fn run(args: &[String], open: Open, confirm: Confirm, out: &mut dyn Write, e
 }
 
 fn execute(options: &Options, open: Open, confirm: Confirm, out: &mut dyn Write) -> Result<Report, String> {
-    let text = std::fs::read_to_string(&options.profile)
-        .map_err(|e| format!("não foi possível ler o perfil {}: {e}", options.profile))?;
-    let profile = Profile::parse(&text).map_err(|errors| format!("perfil inválido:\n{}", errors.join("\n")))?;
+    let profile = workmode_platform::load_profile(options.profile.as_ref())?;
     let mut platform = open(&profile)?;
     let mut say = |lines: Vec<String>| lines.iter().for_each(|line| _ = writeln!(out, "{line}"));
 

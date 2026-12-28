@@ -19,6 +19,7 @@ Projeto **Workmode**: prepara e, a partir da Fase 2, liga e desliga um ambiente 
 | `core/` | Regras em Rust: perfil, estado, planos, ciclo de uma ação e textos. Não toca no sistema |
 | `platform/` | Acesso ao sistema, usado pela CLI e pela bandeja. `windows.rs` traz as regras do Windows; `system.rs`, o contato direto |
 | `cli/` | Comando `workmode`: argumentos, pergunta no terminal e JSON |
+| `app/` | Bandeja do Windows. `desk.rs` decide o que mostrar e é testado no Linux; `shell.rs` liga isso ao Tauri |
 | `schema/profile.schema.json` | Formato do perfil, lido por Bash, PowerShell e Rust |
 | `config/*.example.json` | Perfis de exemplo; os reais ficam fora do Git |
 | `tests/` | Testes rápidos e E2E |
