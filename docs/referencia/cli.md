@@ -55,7 +55,7 @@ cada serviço ficar saudável: só o `docker compose up -d` terminar.
 | Código | Quando |
 |---|---|
 | `0` | Feito, ou nada a fazer |
-| `1` | Erro ou recusa |
+| `1` | Erro ou recusa, inclusive quando outra operação do Workmode está em andamento |
 | `2` | Simulação com algo a fazer, falta de confirmação, cancelamento ou ambiente que mudou durante a pergunta |
 
 ## Proteções do `off`

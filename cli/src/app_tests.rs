@@ -4,7 +4,7 @@ use super::*;
 use serde_json::Value;
 use std::cell::RefCell;
 use std::rc::Rc;
-use workmode_core::{Action, Container, Distro, Session, SessionKind};
+use workmode_core::{Action, Container, Distro, Lock, Session, SessionKind};
 
 const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../config/primary.example.json");
 
@@ -16,6 +16,8 @@ struct World {
     fails_on: &'static str,
     query_fails: bool,
     measure_fails: bool,
+    /// Outro programa está no meio de uma operação.
+    locked: bool,
     /// Memória que a VM ainda ocupa depois do `off`.
     vm_left_mb: u64,
 }
@@ -37,6 +39,9 @@ impl Platform for Fake {
     fn measure_after_off(&self) -> Result<Usage, String> {
         let vm_resident_mb = self.0.borrow().vm_left_mb;
         Ok(Usage { vm_resident_mb, ..self.measure()? })
+    }
+    fn lock(&self) -> Result<Lock, String> {
+        if self.0.borrow().locked { Err("outra operação em andamento".into()) } else { Ok(Box::new(())) }
     }
     fn execute(&mut self, action: &Action) -> Result<(), String> {
         let mut world = self.0.borrow_mut();
@@ -78,6 +83,7 @@ fn world(distro: Distro) -> Rc<RefCell<World>> {
         fails_on: "",
         query_fails: false,
         measure_fails: false,
+        locked: false,
         vm_left_mb: 0,
     }))
 }
@@ -223,6 +229,18 @@ fn conteiner_que_nao_para_interrompe_antes_de_encerrar_a_distro() {
     assert!(report["error"].as_str().unwrap().contains("tempo esgotado"));
     assert!(world.borrow().done.is_empty());
     assert_eq!(world.borrow().snapshot.distro, Distro::Running);
+}
+#[test]
+fn com_outra_operacao_em_andamento_so_o_status_e_a_simulacao_funcionam() {
+    let world = busy();
+    world.borrow_mut().locked = true;
+    for args in ["on", "pause", "off --yes"] {
+        let (code, report) = json(&world, args);
+        assert_eq!((code, &report["result"]), (1, &"failed".into()), "{args}");
+        assert!(report["error"].as_str().unwrap().contains("outra operação"), "{args}");
+    }
+    assert_eq!((cli(&world, "status", &mut no_terminal).0, cli(&world, "off --dry-run", &mut no_terminal).0), (0, 2));
+    assert!(world.borrow().done.is_empty());
 }
 #[test]
 fn inventario_que_falha_impede_o_off() {

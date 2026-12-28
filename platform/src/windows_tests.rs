@@ -129,6 +129,9 @@ impl System for Fake {
         }
         Ok(machine.ollama.clone())
     }
+    fn lock(&self) -> Result<Lock, String> {
+        Ok(Box::new(()))
+    }
     fn now(&self) -> Duration {
         self.0.borrow().clock
     }

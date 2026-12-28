@@ -12,6 +12,9 @@ pub use plan::{Action, Command, Plan, Refusal, plan};
 pub use profile::Profile;
 pub use state::{Container, Distro, Session, SessionKind, Snapshot, State, Usage};
 
+/// Vale enquanto existir. O sistema a solta mesmo se o programa cair.
+pub type Lock = Box<dyn std::any::Any>;
+
 /// O que cada sistema precisa oferecer.
 pub trait Platform {
     /// Lê o estado. Nunca liga o ambiente nem altera nada. Se algo não puder ser lido, é erro:
@@ -21,6 +24,8 @@ pub trait Platform {
     fn measure(&self) -> Result<Usage, String>;
     /// Mede depois do `off`, dando tempo para a memória voltar: a VM só para depois de um tempo ociosa.
     fn measure_after_off(&self) -> Result<Usage, String>;
+    /// Reserva o ambiente para uma operação. É erro se outro programa, ou outra janela, já estiver em uma.
+    fn lock(&self) -> Result<Lock, String>;
     /// Executa uma ação do plano. É o único ponto que altera o sistema.
     fn execute(&mut self, action: &Action) -> Result<(), String>;
 }

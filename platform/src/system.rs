@@ -1,11 +1,14 @@
 //! O contato com o sistema: rodar programa e falar com o Ollama. Sem regra nenhuma, para os testes trocarem por um falso.
 
+use std::fs::{self, File, TryLockError};
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
+use workmode_core::Lock;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Output {
@@ -19,6 +22,8 @@ pub trait System {
     fn run(&self, program: &str, args: &[&str], limit: Duration) -> Result<Output, String>;
     /// Pede algo ao Ollama desta conta. `None` quando ele está fechado.
     fn ollama(&self, port: u16, method: &str, path: &str, body: &str) -> Result<Option<String>, String>;
+    /// Reserva o ambiente para uma operação, entre todos os programas desta conta.
+    fn lock(&self) -> Result<Lock, String>;
     /// Relógio que só anda para a frente.
     fn now(&self) -> Duration;
     fn sleep(&self, time: Duration);
@@ -26,17 +31,27 @@ pub trait System {
 
 pub struct Real {
     start: Instant,
+    folder: PathBuf,
 }
 
 impl Real {
     pub fn new() -> Self {
-        Self { start: Instant::now() }
+        // Por conta do Windows: cada uma tem a própria VM do WSL
+        let base = std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, PathBuf::from);
+        Self { start: Instant::now(), folder: base.join("workmode") }
     }
 }
 
 impl System for Real {
     fn run(&self, program: &str, args: &[&str], limit: Duration) -> Result<Output, String> {
-        let mut child = Command::new(program)
+        let mut command = Command::new(program);
+        #[cfg(windows)]
+        {
+            // Sem isto, cada programa chamado pela bandeja abriria uma janela preta
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            std::os::windows::process::CommandExt::creation_flags(&mut command, CREATE_NO_WINDOW);
+        }
+        let mut child = command
             .args(args)
             .env("WSL_UTF8", "1")
             .stdin(Stdio::null())
@@ -88,6 +103,20 @@ impl System for Real {
         match head.split_whitespace().nth(1) {
             Some("200") => Ok(Some(content.to_string())),
             code => Err(format!("o Ollama recusou o pedido (código {})", code.unwrap_or("ausente"))),
+        }
+    }
+
+    fn lock(&self) -> Result<Lock, String> {
+        let failed = |e: std::io::Error| format!("não foi possível reservar o ambiente: {e}; nada foi alterado");
+        fs::create_dir_all(&self.folder).map_err(failed)?;
+        let path = self.folder.join("operacao.lock");
+        let file = File::options().create(true).truncate(false).write(true).open(path).map_err(failed)?;
+        match file.try_lock() {
+            Ok(()) => Ok(Box::new(file)),
+            Err(TryLockError::WouldBlock) => {
+                Err("outra operação do Workmode está em andamento; espere ela terminar. Nada foi alterado".into())
+            }
+            Err(TryLockError::Error(e)) => Err(failed(e)),
         }
     }
 
@@ -163,5 +192,32 @@ mod tests {
 
         // Porta fixa: uma recém-liberada pode seguir aberta, herdada por um programa que outro teste está abrindo
         assert_eq!(Real::new().ollama(1, "GET", "/", "").unwrap(), None);
+    }
+    #[test]
+    fn so_uma_operacao_por_vez_e_quem_morre_solta_a_trava() {
+        // Outro teste pode herdar o arquivo por um instante ao abrir um programa: por isso, espera
+        let eventually = |ready: &dyn Fn() -> bool| {
+            (0..100).any(|_| {
+                ready() || {
+                    thread::sleep(Duration::from_millis(50));
+                    false
+                }
+            })
+        };
+        let folder = std::env::temp_dir().join(format!("workmode-trava-{}", std::process::id()));
+        let real = || Real { folder: folder.clone(), ..Real::new() };
+        let held = real().lock().unwrap();
+        assert!(real().lock().unwrap_err().contains("outra operação"));
+        drop(held);
+        assert!(eventually(&|| real().lock().is_ok()));
+
+        // Outro programa com a trava; o "-o" evita que o "sleep" a herde
+        let file = folder.join("operacao.lock");
+        let mut other = Command::new("flock").arg("-o").arg(&file).args(["sleep", "10"]).spawn().unwrap();
+        assert!(eventually(&|| real().lock().is_err()));
+        other.kill().unwrap();
+        other.wait().unwrap();
+        assert!(eventually(&|| real().lock().is_ok()));
+        fs::remove_dir_all(&folder).unwrap();
     }
 }
