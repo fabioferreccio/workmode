@@ -28,7 +28,7 @@ implementação.
 
 | # | Tipo | Entrega | Pronto quando |
 |---|---|---|---|
-| 1 | `refactor` | Mover o acesso ao Windows para `platform/` e o ciclo e os textos para `core/`. A CLI passa a usá-los | Os testes da CLI passam sem mudar o que esperam; `cli/` não tem mais `wsl.exe`, nem a ordem das etapas; saída, JSON e códigos iguais |
+| 1 ✔ | `refactor` | Mover o acesso ao Windows para `platform/` e o ciclo e os textos para `core/`. A CLI passa a usá-los | Os testes da CLI passam sem mudar o que esperam; `cli/` não tem mais `wsl.exe`, nem a ordem das etapas; saída, JSON e códigos iguais |
 | 2 | `feat` | Uma operação por vez entre programas e nenhum console piscando | Com a trava presa, `on`, `pause` e `off` saem com `1` sem alterar nada e `status` funciona; matar o dono solta a trava; todo programa é aberto com `CREATE_NO_WINDOW` |
 | 3 | `refactor` | Consulta leve e a regra que escolhe entre leve e completa | Teste com WSL falso: em 24 h simuladas, com a distro ligada só por um terminal, nenhuma consulta automática entra nela |
 | 4 | `feat` | `app/` com ícone, estado, memória, "Ver detalhes…", escolha de perfil, instância única e Sair. Não altera o ambiente | `tests/run.sh` compila e confere `app/` para Windows; abrir duas vezes deixa um ícone só; perfil ausente ou inválido é explicado e pode ser trocado |

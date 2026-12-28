@@ -26,10 +26,10 @@ As setas só descem: `app/` e `cli/` não se conhecem, e `core/` não conhece ni
 | `cli/` | Argumentos, pergunta no terminal, JSON, código de saída | Regra |
 | `app/` (novo) | Ícone, menu, diálogo, aviso, lembrar o perfil, abrir com o Windows | Regra, `wsl.exe`, texto próprio sobre o que será encerrado |
 
-### O que muda de lugar antes da bandeja
-Hoje parte do que a bandeja precisa está dentro da `cli/`. Copiar criaria duas versões das proteções do `off`.
+### O que saiu da CLI antes da bandeja
+Parte do que a bandeja precisa estava dentro da `cli/`. Copiar criaria duas versões das proteções do `off`.
 
-| Hoje | Passa para | Motivo |
+| Onde estava | Onde está | Motivo |
 |---|---|---|
 | `cli/src/windows.rs` e `system.rs` | `platform/` | As duas portas falam com o mesmo WSL |
 | `execute` em `cli/src/app.rs`: consultar, planejar, confirmar, consultar de novo, executar, medir | `core/`, como **ciclo** | É onde está a regra 8 do `off`: se algo mudou, não faz nada |

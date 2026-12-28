@@ -36,10 +36,10 @@ Saída: `0` certo, `1` erro, `2` há pendência ou falta confirmação, como no 
 ## Desenho
 
 ```
-cli/   argumentos, texto e JSON
-core/  estado e planos (puro, sem tocar no sistema)
+cli/       argumentos, pergunta e JSON
+core/      estado, planos, ciclo e textos (puro, sem tocar no sistema)
        trait Platform: consultar, medir e executar uma ação do plano
-       └─ cli/src/windows.rs: chama wsl.exe, a API do Ollama e contadores do Windows
+       └─ platform/src/windows.rs: chama wsl.exe, a API do Ollama e contadores do Windows
 ```
 
 `on`, `pause` e `off` primeiro montam um **plano**, uma lista de ações. `--dry-run` mostra o plano; a execução percorre a
