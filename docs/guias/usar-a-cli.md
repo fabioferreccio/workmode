@@ -54,6 +54,7 @@ só faz o que falta.
 | `não parou em 30 s e continua rodando` | O contêiner ignorou o pedido. Veja `docker logs <nome>`. Aumente o `stopTimeoutSeconds` ou, se não houver dado a perder, `docker kill <nome>` |
 | `há contêiner rodando de novo` | Algo subiu no meio do `off`. Rode o `off` outra vez |
 | `O ambiente mudou desde a lista` | Algo abriu ou fechou enquanto você decidia. Rode de novo e confira a lista |
+| `outra operação do Workmode está em andamento` | Espere ela terminar e repita. O `status` funciona enquanto isso |
 | `o Docker não ficou pronto` | No Ubuntu, veja `systemctl status docker` |
 | `nada mantém a distro ligada` | Ela foi aberta por um terminal, ou o `on` parou no começo. Rode o `on` |
 | `a VM do WSL ainda ocupa` | Espere 1 minuto e veja o `status`. Se continuar, confira se há outra distro ligada |

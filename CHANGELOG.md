@@ -14,6 +14,7 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 - `workmode off` faz o mesmo, lista o que será fechado, pede confirmação, encerra só a distro do perfil e mostra quanto de
   memória voltou.
 - `workmode status` explica um ambiente que ficou pela metade e diz o que fazer.
+- Uma operação por vez: `on`, `pause` e `off` se recusam a começar enquanto outra estiver em andamento.
 - Guia para gerar e usar a CLI, com solução de problemas.
 - Campo opcional `lifecycle` no perfil: serviços que a CLI vai subir e prazo para parar contêineres. Perfis antigos continuam
   válidos.

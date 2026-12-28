@@ -4,7 +4,7 @@ use crate::system::{Output, System};
 use serde_json::Value;
 use std::time::Duration;
 use workmode_core::inventory::{self, Processes};
-use workmode_core::{Action, Container, Distro, Platform, Profile, Snapshot, Usage};
+use workmode_core::{Action, Container, Distro, Lock, Platform, Profile, Snapshot, Usage};
 
 /// Para consultas. Só passa disso o que travou.
 const QUERY_LIMIT: Duration = Duration::from_secs(30);
@@ -215,6 +215,10 @@ impl<S: System> Platform for Windows<S> {
             self.wait("a VM continua ligada", VM_STOP_LIMIT, || Ok(self.measure()?.vm_resident_mb == 0)).ok();
         }
         self.measure()
+    }
+
+    fn lock(&self) -> Result<Lock, String> {
+        self.system.lock()
     }
 
     fn execute(&mut self, action: &Action) -> Result<(), String> {

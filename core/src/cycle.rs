@@ -75,6 +75,8 @@ impl Prepared {
         consent: Consent,
         progress: &mut dyn FnMut(Step),
     ) -> Result<Finish, String> {
+        // A trava vem antes da conferência: o que ela garante precisa valer até o fim
+        let _lock = platform.lock()?;
         if consent == Consent::Seen && platform.query()? != self.now {
             return Ok(Finish::Changed);
         }
