@@ -5,7 +5,7 @@
 
 | Parte | Depende de |
 |---|---|
-| **A. Lançamentos** (tarefas 1 a 4) | [Decisão 0013](../decisoes/0013-lancar-pelo-github-releases.md) aceita. Para lançar a CLI: tarefas 4 a 8 da [Fase 2](fase-2-ciclo-na-cli.md) provadas no Windows real e integradas |
+| **A. Lançamentos** (tarefas 1 a 4) | [Decisão 0013](../decisoes/0013-lancar-pelo-github-releases.md), já aceita. Para lançar a CLI: tarefas 4 a 8 da [Fase 2](fase-2-ciclo-na-cli.md) provadas no Windows real e integradas |
 | **B. Instalador** (tarefas 5 a 8) | Parte A e Fase 3, a bandeja, concluída |
 
 A parte A não espera a bandeja: dá para lançar só a CLI, em um `.zip`.
@@ -133,11 +133,10 @@ O Windows do GitHub não substitui a VM: ele não prova WSL, reinício, SmartScr
 | Setup falhar em um Windows comum, como na Fase 0 | Tarefa 7 só começa com a [Fase 0](fase-0-checklist.md) aprovada |
 | Regra da `main` travar o lançamento por falha do GitHub | Quem administra pode integrar com justificativa no PR; a tag continua exigindo o ensaio |
 
-## Decisões pendentes
-1. **[0013](../decisoes/0013-lancar-pelo-github-releases.md):** GitHub Releases em rascunho, com atestado e sem assinatura paga.
-   **Recomendada.**
-2. **Release da `v0.1.0`:** a tag já é pública, sem Release. **Recomendado** não criar: ela só tem o setup e nunca foi testada em
-   Windows real. A primeira versão com Release seria a da CLI provada.
+## Decisões
+- **Aceita:** GitHub Releases em rascunho, com atestado e sem assinatura paga ([0013](../decisoes/0013-lancar-pelo-github-releases.md)).
+- **Pendente:** criar ou não um Release para a `v0.1.0`, cuja tag já é pública. **Recomendado** não criar: ela só tem o setup e
+  nunca foi testada em Windows real. A primeira versão com Release seria a da CLI provada.
 
 Fontes: [instalador do Windows](https://v2.tauri.app/distribute/windows-installer/) no Tauri;
 [Releases](https://docs.github.com/repositories/releasing-projects-on-github/about-releases),
