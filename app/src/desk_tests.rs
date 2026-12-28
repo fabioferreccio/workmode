@@ -18,11 +18,18 @@ struct Seen {
     /// O que a pessoa escolhe em cada diálogo de arquivo. Vazio é cancelar.
     picks: VecDeque<PathBuf>,
     asked_file: usize,
+    /// Textos do pedido de confirmação do "off".
+    asked_off: Vec<String>,
+    /// A pessoa clica em "Desligar". Enter, Esc e fechar chegam como "não".
+    accepts: bool,
     quit: bool,
 }
 
 #[derive(Clone, Default)]
-struct FakeScreen(Rc<RefCell<Seen>>);
+struct FakeScreen(Rc<RefCell<Seen>>, Rc<RefCell<Option<During>>>);
+
+/// O que acontece no ambiente enquanto o diálogo está aberto.
+type During = Box<dyn FnMut()>;
 
 impl Screen for FakeScreen {
     fn show(&self, menu: &Menu) {
@@ -30,6 +37,13 @@ impl Screen for FakeScreen {
     }
     fn tell(&self, text: &str) {
         self.0.borrow_mut().told.push(text.into());
+    }
+    fn confirm_off(&self, text: &str) -> bool {
+        self.0.borrow_mut().asked_off.push(text.into());
+        if let Some(during) = self.1.borrow_mut().as_mut() {
+            during();
+        }
+        self.0.borrow().accepts
     }
     fn pick_profile(&self) -> Option<PathBuf> {
         let mut seen = self.0.borrow_mut();
@@ -45,6 +59,9 @@ struct World {
     snapshot: Snapshot,
     usage: Usage,
     fails: bool,
+    locked: bool,
+    done: Vec<Action>,
+    fails_at: Option<usize>,
     /// Consultas que entraram na distro.
     entered: usize,
 }
@@ -72,10 +89,29 @@ impl Platform for Fake {
         self.measure()
     }
     fn lock(&self) -> Result<Lock, String> {
-        Ok(Box::new(()))
+        if self.0.lock().unwrap().locked { Err("outra operação em andamento".into()) } else { Ok(Box::new(())) }
     }
     fn execute(&mut self, action: &Action) -> Result<(), String> {
-        panic!("não deveria alterar nada: {action}")
+        let mut world = self.0.lock().unwrap();
+        if world.fails_at == Some(world.done.len()) {
+            return Err("sem resposta".into());
+        }
+        world.done.push(action.clone());
+        match action {
+            Action::StopContainer { name, .. } => world.snapshot.containers.retain(|c| &c.name != name),
+            Action::TerminateDistro { .. } => {
+                world.snapshot = Snapshot {
+                    distro: Distro::Stopped,
+                    held: false,
+                    containers: vec![],
+                    sessions: vec![],
+                    ..world.snapshot.clone()
+                };
+                world.usage = Usage { available_mb: 12000, vm_resident_mb: 0, vm_private_mb: 0 };
+            }
+            _ => world.snapshot = Snapshot { distro: Distro::Running, held: true, ..world.snapshot.clone() },
+        }
+        Ok(())
     }
 }
 
@@ -84,6 +120,7 @@ struct Setup {
     desk: Desk<FakeScreen>,
     seen: Rc<RefCell<Seen>>,
     world: Arc<Mutex<World>>,
+    during: Rc<RefCell<Option<During>>>,
     folder: PathBuf,
 }
 impl Drop for Setup {
@@ -94,6 +131,12 @@ impl Drop for Setup {
 impl Setup {
     fn settings(&self) -> PathBuf {
         self.folder.join("nova/bandeja.json")
+    }
+    fn done(&self) -> Vec<Action> {
+        self.world.lock().unwrap().done.clone()
+    }
+    fn told(&self) -> String {
+        self.seen.borrow().told.last().cloned().unwrap_or_default()
     }
     fn menu(&self) -> Menu {
         self.seen.borrow().menus.last().unwrap().clone()
@@ -115,13 +158,21 @@ fn setup(distro: Distro) -> Setup {
         models: vec![],
     };
     let usage = Usage { available_mb: 10035, vm_resident_mb: 2253, vm_private_mb: 3000 };
-    let world = Arc::new(Mutex::new(World { snapshot, usage, fails: false, entered: 0 }));
+    let world = Arc::new(Mutex::new(World {
+        snapshot,
+        usage,
+        fails: false,
+        locked: false,
+        done: vec![],
+        fails_at: None,
+        entered: 0,
+    }));
     let screen = FakeScreen::default();
-    let seen = screen.0.clone();
+    let (seen, during) = (screen.0.clone(), screen.1.clone());
     let fake = Fake(world.clone());
     let open: Open = Box::new(move |_| Ok(Box::new(fake.clone())));
     let desk = Desk::new(screen, open, folder.join("nova/bandeja.json"));
-    Setup { desk, seen, world, folder }
+    Setup { desk, seen, world, during, folder }
 }
 fn with_profile(distro: Distro) -> Setup {
     let setup = setup(distro);
@@ -133,7 +184,10 @@ fn with_profile(distro: Distro) -> Setup {
 fn mostra_estado_e_memoria_sem_entrar_na_distro() {
     let mut on = with_profile(Distro::Running);
     on.desk.start();
-    assert_eq!(on.menu(), Menu { headline: "Ligado · VM 2,2 GB · livres 9,8 GB".into(), notes: vec![], ready: true });
+    assert_eq!(
+        on.menu(),
+        Menu { headline: "Ligado · VM 2,2 GB · livres 9,8 GB".into(), notes: vec![], ready: true, busy: false }
+    );
     assert_eq!((on.world.lock().unwrap().entered, on.seen.borrow().asked_file), (0, 0));
     let mut off = with_profile(Distro::Stopped);
     off.desk.start();
@@ -170,7 +224,7 @@ fn primeiro_uso_pede_o_perfil_e_lembra_a_escolha() {
 fn cancelar_no_primeiro_uso_deixa_a_bandeja_esperando_um_perfil() {
     let mut tray = setup(Distro::Running);
     tray.desk.start();
-    assert_eq!(tray.menu(), Menu { headline: "Escolha um perfil".into(), notes: vec![], ready: false });
+    assert_eq!(tray.menu(), Menu { headline: "Escolha um perfil".into(), notes: vec![], ready: false, busy: false });
     tray.desk.refresh();
     assert_eq!((tray.seen.borrow().asked_file, tray.world.lock().unwrap().entered), (1, 0));
 }
@@ -223,4 +277,108 @@ fn sair_so_fecha_a_bandeja() {
     let mut tray = with_profile(Distro::Running);
     tray.desk.click(Click::Quit);
     assert!(tray.seen.borrow().quit);
+}
+
+#[test]
+fn desligar_sempre_pergunta_com_o_que_sera_encerrado() {
+    let mut tray = with_profile(Distro::Running);
+    tray.seen.borrow_mut().accepts = true;
+    tray.desk.click(Click::Run(Command::Off));
+    let asked = tray.seen.borrow().asked_off[0].clone();
+    for part in ["Contêineres: db", "Sessões: nvim", "parar o contêiner db", "encerrar a distro Ubuntu", "uso pessoal"]
+    {
+        assert!(asked.contains(part), "{part}: {asked}");
+    }
+    assert!(matches!(tray.done().last(), Some(Action::TerminateDistro { .. })));
+    assert!(tray.told().contains("Ambiente desligado.") && tray.told().contains("+1965 MB"), "{}", tray.told());
+    assert!(tray.menu().headline.starts_with("Desligado") && !tray.menu().busy);
+}
+#[test]
+fn cancelar_ou_fechar_o_dialogo_nao_altera_nada() {
+    let mut tray = with_profile(Distro::Running);
+    tray.desk.click(Click::Run(Command::Off));
+    assert_eq!((tray.seen.borrow().asked_off.len(), tray.done().len(), tray.seen.borrow().told.len()), (1, 0, 0));
+    assert!(tray.menu().headline.starts_with("Ligado") && !tray.menu().busy);
+}
+#[test]
+fn se_algo_mudou_com_o_dialogo_aberto_nada_e_feito() {
+    let mut tray = with_profile(Distro::Running);
+    tray.seen.borrow_mut().accepts = true;
+    let world = tray.world.clone();
+    *tray.during.borrow_mut() = Some(Box::new(move || {
+        world.lock().unwrap().snapshot.sessions.push(Session { kind: SessionKind::Agent, name: "claude".into() });
+    }));
+    tray.desk.click(Click::Run(Command::Off));
+    assert!(tray.done().is_empty() && tray.told().contains("O ambiente mudou"), "{}", tray.told());
+}
+#[test]
+fn ligar_e_pausar_nao_perguntam_e_avisam_o_que_ficou_de_fora() {
+    let mut tray = with_profile(Distro::Stopped);
+    tray.world.lock().unwrap().snapshot.containers.clear();
+    tray.desk.click(Click::Run(Command::On));
+    assert!(tray.told().starts_with("Ambiente ligado."), "{}", tray.told());
+    tray.desk.click(Click::Run(Command::On));
+    assert_eq!(tray.told(), text::NOTHING);
+    tray.world.lock().unwrap().snapshot.containers.push(Container { name: "db".into(), compose_file: None });
+    tray.desk.click(Click::Run(Command::Pause));
+    assert!(tray.told().contains("Ambiente pausado.") && tray.told().contains("Atenção:"), "{}", tray.told());
+    assert!(tray.seen.borrow().asked_off.is_empty());
+}
+#[test]
+fn durante_a_operacao_o_menu_fica_ocupado_e_mostra_a_etapa() {
+    let mut tray = with_profile(Distro::Running);
+    tray.seen.borrow_mut().accepts = true;
+    tray.desk.start();
+    tray.desk.click(Click::Run(Command::Off));
+    let menus = tray.seen.borrow().menus.clone();
+    let (first, last) = (&menus[0], &menus[menus.len() - 1]);
+    assert!(!first.busy && !last.busy && menus[1..menus.len() - 1].iter().all(|menu| menu.busy));
+    assert!(menus.iter().any(|menu| menu.headline.contains("Desligando: parar o contêiner db")));
+}
+#[test]
+fn falha_no_meio_ou_outra_operacao_e_explicada() {
+    let mut tray = with_profile(Distro::Running);
+    tray.seen.borrow_mut().accepts = true;
+    tray.world.lock().unwrap().fails_at = Some(0);
+    tray.desk.click(Click::Run(Command::Off));
+    assert!(tray.told().contains("Não terminou: falha ao parar o contêiner db"), "{}", tray.told());
+    assert!(!tray.menu().busy);
+    tray.world.lock().unwrap().locked = true;
+    tray.desk.click(Click::Run(Command::Off));
+    assert!(tray.done().is_empty() && tray.told().contains("outra operação"));
+}
+/// A mesma situação, pelas duas portas: mesma lista antes de confirmar, mesma recusa e mesmas ações.
+#[test]
+fn a_bandeja_e_a_cli_fazem_exatamente_o_mesmo() {
+    let changes: [fn(&mut Snapshot); 5] = [
+        |_| (),
+        |now| now.inside_distro = true,
+        |now| now.distro = Distro::Missing,
+        |now| now.other_distros.push("Debian".into()),
+        |now| (now.held, now.models) = (true, vec!["llama3".into()]),
+    ];
+    for (case, change) in changes.iter().enumerate() {
+        for (name, command) in [("on", Command::On), ("pause", Command::Pause), ("off", Command::Off)] {
+            let (mut tray, terminal) = (with_profile(Distro::Running), with_profile(Distro::Running));
+            for setup in [&tray, &terminal] {
+                change(&mut setup.world.lock().unwrap().snapshot);
+                setup.seen.borrow_mut().accepts = true;
+            }
+            tray.desk.click(Click::Run(command));
+            let fake = Fake(terminal.world.clone());
+            let args = [name, "--profile", PROFILE].map(String::from);
+            let (mut out, mut err) = (Vec::new(), Vec::new());
+            let mut open = |_: &Profile| Ok(Box::new(fake.clone()) as Box<dyn Platform>);
+            workmode::app::run(&args, &mut open, &mut |_| Some(true), &mut out, &mut err);
+            let (out, err) = (String::from_utf8(out).unwrap(), String::from_utf8(err).unwrap());
+
+            assert_eq!(tray.done(), terminal.done(), "caso {case}, {name}");
+            if let Some(asked) = tray.seen.borrow().asked_off.first() {
+                assert!(out.starts_with(asked.as_str()), "caso {case}, {name}: {asked}\n---\n{out}");
+            }
+            if !err.is_empty() {
+                assert!(err.contains(&tray.told()), "caso {case}, {name}: {} | {err}", tray.told());
+            }
+        }
+    }
 }

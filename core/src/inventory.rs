@@ -190,7 +190,7 @@ fn remote_editor(args: &str) -> Option<&'static str> {
 fn calls_workmode(args: &str) -> bool {
     let Some(command) = args.strip_prefix("/init ") else { return false };
     let words: Vec<String> = command.split_whitespace().map(|word| base_name(word).to_ascii_lowercase()).collect();
-    words.iter().any(|word| word == "workmode.exe")
+    words.iter().any(|word| word == "workmode.exe" || word == "workmode-bandeja.exe")
         || words
             .windows(2)
             .any(|pair| pair[0] == "workmode" && ["status", "on", "pause", "off"].contains(&pair[1].as_str()))
@@ -293,6 +293,7 @@ mod tests {
     fn reconhece_o_workmode_chamado_de_dentro_da_distro() {
         for line in [
             "5 4 pts/0 /init /mnt/c/Users/Ana Paula/bin/workmode.exe /mnt/c/Users/Ana Paula/bin/workmode.exe off",
+            "5 4 pts/0 /init /mnt/c/bin/workmode-bandeja.exe /mnt/c/bin/workmode-bandeja.exe",
             "5 4 pts/0 /init /mnt/c/Windows/cmd.exe cmd.exe /c C:\\bin\\Workmode.exe off",
             "5 4 pts/0 /init /mnt/c/Windows/cmd.exe cmd.exe /c workmode off",
         ] {

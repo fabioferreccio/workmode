@@ -69,6 +69,7 @@ andamento.
   exigiria repetir a regra na interface.
 - **Durante uma operação**, tudo fica desabilitado, inclusive o Sair, e a primeira linha mostra a etapa.
 - **O `off` sempre pergunta**, com o mesmo texto da CLI e os botões `Desligar` e `Cancelar`. Não existe "não perguntar mais".
+- **O botão inicial é `Cancelar`**: Enter, Esc e fechar o diálogo não desligam nada.
 - **Fim ou falha** aparece em um diálogo, com o texto do `core/`.
 
 ## Atualizar sem atrapalhar
