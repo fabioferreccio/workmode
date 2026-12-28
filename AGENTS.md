@@ -22,7 +22,8 @@ Projeto **Workmode**: prepara e, a partir da Fase 2, liga e desliga um ambiente 
 | `config/*.example.json` | Perfis de exemplo; os reais ficam fora do Git |
 | `tests/` | Testes rápidos e E2E |
 | `tests/fase-0/` | VM temporária e provas da Fase 0. Só o usuário executa; os testes rápidos simulam |
-| `.github/workflows/` | Conferências do PR. Ações e imagens presas ao commit ou ao digest |
+| `packaging/` | Etapas do lançamento que rodam fora do GitHub: notas, licenças, zip, somas e rascunho |
+| `.github/workflows/` | Conferências do PR e lançamento. Ações e imagens presas ao commit ou ao digest |
 | `VERSION`, `CHANGELOG.md` | Versão atual e histórico de mudanças |
 
 ## Comandos
