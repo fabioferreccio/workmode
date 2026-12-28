@@ -12,9 +12,15 @@ workmode-platform = { path = "../platform" }
 
 # O Tauri fica fora do Linux: lá ele pediria o GTK só para rodar os testes.
 [target.'cfg(windows)'.dependencies]
+# Direto, sem o plugin do Tauri: como administrador, ele gravaria a entrada para todas as contas
+auto-launch = "0.6.1"
 tauri = { version = "2.13", default-features = false, features = ["common-controls-v6", "image-png", "tray-icon", "wry"] }
 tauri-plugin-dialog = "2.9"
 tauri-plugin-single-instance = "2.5"
+
+# Só para o teste que compara as duas portas
+[dev-dependencies]
+workmode = { path = "../cli" }
 
 [build-dependencies]
 tauri-build = { version = "2.8", default-features = false }

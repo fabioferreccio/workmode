@@ -7,10 +7,12 @@ use std::time::Duration;
 use tauri::menu::{IsMenuItem, Menu as TrayMenu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::{AppHandle, Manager, RunEvent};
-use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult};
 use workmode_bandeja::desk::{Click, Desk, Menu, Screen};
+use workmode_core::Command;
 
 const TITLE: &str = "Workmode";
+const CONFIRM_OFF: &str = "Desligar";
 const REFRESH: Duration = Duration::from_secs(60);
 
 struct Tray {
@@ -49,6 +51,9 @@ pub fn run() {
 
 fn forward(id: &str, clicks: &Sender<Click>) {
     let click = match id {
+        "on" => Click::Run(Command::On),
+        "pause" => Click::Run(Command::Pause),
+        "off" => Click::Run(Command::Off),
         "details" => Click::Details,
         "profile" => Click::ChooseProfile,
         "quit" => Click::Quit,
@@ -70,10 +75,16 @@ impl Tray {
         for note in &menu.notes {
             items.push(Box::new(item("note", &format!("Atenção: {note}"), false)?));
         }
+        let free = !menu.busy;
+        let ready = menu.ready && free;
         items.push(Box::new(line()?));
-        items.push(Box::new(item("details", "Ver detalhes…", menu.ready)?));
-        items.push(Box::new(item("profile", "Trocar perfil…", true)?));
-        items.push(Box::new(item("quit", "Sair (o ambiente continua como está)", true)?));
+        items.push(Box::new(item("on", "Ligar ambiente", ready)?));
+        items.push(Box::new(item("pause", "Pausar", ready)?));
+        items.push(Box::new(item("off", "Desligar ambiente…", ready)?));
+        items.push(Box::new(line()?));
+        items.push(Box::new(item("details", "Ver detalhes…", ready)?));
+        items.push(Box::new(item("profile", "Trocar perfil…", free)?));
+        items.push(Box::new(item("quit", "Sair (o ambiente continua como está)", free)?));
         let items: Vec<&dyn IsMenuItem<_>> = items.iter().map(AsRef::as_ref).collect();
         self.icon.set_menu(Some(TrayMenu::with_items(app, &items)?))?;
         self.icon.set_tooltip(Some(format!("{TITLE}: {}", menu.headline)))
@@ -88,6 +99,13 @@ impl Screen for Tray {
 
     fn tell(&self, text: &str) {
         say(&self.app, text);
+    }
+
+    fn confirm_off(&self, text: &str) -> bool {
+        // O primeiro botão é o do Enter: por isso "Cancelar" vem antes, e só o nome exato do outro confirma
+        let buttons = MessageDialogButtons::OkCancelCustom("Cancelar".into(), CONFIRM_OFF.into());
+        let dialog = self.app.dialog().message(text).title("Desligar o ambiente?").kind(MessageDialogKind::Warning);
+        dialog.buttons(buttons).blocking_show_with_result() == MessageDialogResult::Custom(CONFIRM_OFF.into())
     }
 
     fn pick_profile(&self) -> Option<PathBuf> {

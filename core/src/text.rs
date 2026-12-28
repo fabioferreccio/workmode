@@ -69,9 +69,15 @@ pub fn plan(prepared: &Prepared, limit: Limit) -> Vec<String> {
             lines.push(format!("  - {action}"));
         }
     }
-    // Os avisos gerais vêm no fim da lista do plano; os de cada contêiner, no começo
+    lines.extend(warnings(prepared, limit));
+    lines
+}
+
+/// Os avisos gerais vêm no fim da lista do plano; os de cada contêiner, no começo. Se não couber, somem os primeiros.
+pub fn warnings(prepared: &Prepared, limit: Limit) -> Vec<String> {
     let warnings = &prepared.plan.warnings;
     let hidden = warnings.len().saturating_sub(limit.0);
+    let mut lines = Vec::new();
     if hidden > 0 {
         lines.push(format!("Atenção: mais {hidden} avisos sobre contêineres{SEE_ALL}."));
     }

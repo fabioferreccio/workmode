@@ -1,12 +1,10 @@
-mod app;
-mod args;
-
 use std::io::{self, IsTerminal, Write};
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned()).collect();
-    let code = app::run(&args, &mut workmode_platform::open, &mut confirm, &mut io::stdout(), &mut io::stderr());
+    let code =
+        workmode::app::run(&args, &mut workmode_platform::open, &mut confirm, &mut io::stdout(), &mut io::stderr());
     ExitCode::from(code)
 }
 
