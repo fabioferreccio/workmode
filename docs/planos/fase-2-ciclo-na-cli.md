@@ -2,7 +2,8 @@
 
 **Objetivo:** comando `workmode` no Windows que liga, pausa, desliga e mostra o estado do ambiente.
 **Depende de:** [Fase 0](fase-0-checklist.md) aprovada para as tarefas 4 a 8. As tarefas 1 a 3 podem começar antes.
-**Situação:** tarefas 1 a 3 concluídas em 27/12/2026, com ambiente simulado. Nada ainda conversa com o WSL real.
+**Situação:** tarefas 1 a 3 concluídas em 27/12/2026. A 4 está implementada e testada com simulação; a prova real espera a
+[Fase 0](fase-0-resultados.md), encerrada só em parte.
 
 ## Comandos
 
@@ -60,11 +61,13 @@ A distro continua em `wsl.distro`, que já existe no perfil. Os acréscimos são
 | 1 ✔ | `core/` e `cli/` em Rust, com formatação, lint e testes em contêiner no `tests/run.sh` | A CLI compila para Windows, os testes passam e `workmode --version` mostra o número do arquivo `VERSION` |
 | 2 ✔ | Estado, planos e regras do `off` com plataforma falsa | Todas as regras acima têm teste, inclusive as recusas |
 | 3 ✔ | `lifecycle` no esquema, nos validadores Bash, PowerShell e Rust e nos exemplos | Perfis antigos continuam válidos; os três recusam os mesmos casos |
-| 4 | Inventário do que está ativo na `Ubuntu`: contêineres, terminais, agentes e editores | O aviso do `off` lista tudo o que P8 mostrou que fecha; nenhum dado pessoal vai para o log |
+| 4 ◐ | Inventário do que está ativo na `Ubuntu`: contêineres, terminais, agentes e editores | O aviso do `off` lista tudo o que P8 mostrou que fecha; nenhum dado pessoal vai para o log |
 | 5 | `status` real no Windows | Com a VM parada, 20 consultas seguidas não a ligam |
 | 6 | `on` com sessão que mantém a distro ligada | Serviços de pé 30 min sem terminal aberto |
 | 7 | `pause` e `off` reais | Metas da decisão 0006; Postgres íntegro após 10 ciclos |
 | 8 | Falhas forçadas e guia do usuário | Queda no meio de cada etapa não perde dados e `status` explica o estado |
+
+✔ concluída · ◐ implementada e testada com simulação, sem a prova real da última coluna.
 
 Detalhes de uso: [referência da CLI](../referencia/cli.md).
 

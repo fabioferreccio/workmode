@@ -1,5 +1,6 @@
 //! Regras do Workmode. Nada aqui toca no sistema: quem consulta e altera é uma [`Platform`].
 
+pub mod inventory;
 pub mod plan;
 pub mod profile;
 pub mod state;
