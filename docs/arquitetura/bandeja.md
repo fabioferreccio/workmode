@@ -1,7 +1,7 @@
 # Arquitetura da bandeja
 
 > **Proposta para a [Fase 3](../planos/fase-3-bandeja.md); nada disto existe ainda.** Parte da
-> [decisão 0004](../decisoes/0004-tauri-e-rust.md) e depende da [0011](../decisoes/0011-bandeja-sem-janela.md), ainda não aceita.
+> [decisão 0004](../decisoes/0004-tauri-e-rust.md) e da [0011](../decisoes/0011-bandeja-sem-janela.md).
 > Cita código das tarefas 4 a 8 da Fase 2, que está em branches não integradas.
 
 ## Ideia central
