@@ -17,11 +17,12 @@ docker run --rm -v "$PWD:/repo:ro" -v "$PWD/target/saida:/saida" workmode-rust-t
   cp /tmp/target/x86_64-pc-windows-gnu/release/workmode.exe /saida/'
 ```
 
-Copie o `target/saida/workmode.exe` e o seu perfil para uma pasta do Windows. Não use a CLI de dentro do Ubuntu: o `off` se
-recusa, porque encerraria a si mesmo.
+Copie o `target/saida/workmode.exe` e o seu perfil para uma pasta do Windows. Abra o PowerShell **direto no
+Windows**: de dentro do Ubuntu, o `off` se recusa, porque encerraria a si mesmo, mas um PowerShell aberto a partir do Ubuntu
+pode escapar dessa conferência.
 
 ## 2. Dizer quais serviços subir
-No perfil, com o caminho completo dentro do Ubuntu:
+Opcional: sem serviços do Docker Compose para subir, pule este passo. No perfil, com o caminho completo dentro do Ubuntu:
 
 ```json
 "lifecycle": {

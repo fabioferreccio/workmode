@@ -90,6 +90,8 @@ Na VM, com o `workmode.exe` gerado pelo [guia](../guias/usar-a-cli.md), depois d
 | 7 | `off` chamado de dentro do Ubuntu é recusado |
 | 8 | Encerrar o `workmode.exe` pelo Gerenciador de Tarefas em cada etapa; `status` explica e repetir conclui |
 
+Fora da VM, em máquina física com NVIDIA e com autorização: VRAM em zero após o `off`.
+
 ## Riscos
 | Risco | Resposta |
 |---|---|
