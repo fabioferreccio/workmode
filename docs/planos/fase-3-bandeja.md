@@ -3,10 +3,9 @@
 **Objetivo:** ligar, pausar, desligar e ver o consumo pelo ícone ao lado do relógio, com as mesmas regras da CLI.
 **Situação:** plano; nada implementado. Desenho: [arquitetura da bandeja](../arquitetura/bandeja.md).
 
-**Depende de, antes da tarefa 1:**
-- Tarefas 4 a 8 da [Fase 2](fase-2-ciclo-na-cli.md) provadas em um Windows real e integradas na `main`. A tarefa 1 move esse
-  código; fazê-la antes criaria conflito com as branches que esperam a prova.
-- [Decisão 0011](../decisoes/0011-bandeja-sem-janela.md) aceita ou trocada.
+**Depende de, antes da tarefa 1:** tarefas 4 a 8 da [Fase 2](fase-2-ciclo-na-cli.md) provadas em um
+Windows real e integradas na `main`. A tarefa 1 move esse código; fazê-la antes criaria conflito com as branches que esperam
+a prova.
 
 ## Escopo
 
@@ -32,7 +31,7 @@ Uma branch por tarefa, em ordem, com testes e documentação. Só começa com a 
 | 4 | `feat` | `app/` com ícone, estado, memória, "Ver detalhes…", escolha de perfil, instância única e Sair. Não altera o ambiente | `tests/run.sh` compila e confere `app/` para Windows; abrir duas vezes deixa um ícone só; perfil ausente ou inválido é explicado e pode ser trocado |
 | 5 | `feat` | Ligar, pausar e desligar pelo menu | Todas as regras do `off` têm teste passando pela camada da bandeja; cancelar ou fechar o diálogo não altera nada; se algo mudou com o diálogo aberto, nada é feito |
 | 6 | `feat` | Abrir com o Windows e aguentar suspensão, Explorer reiniciado e perfil apagado | Cada situação tem comportamento definido e teste, simulado ou no roteiro da VM; desmarcar remove a entrada do registro |
-| 7 | `docs` | Guia do usuário, README e provas reais registradas | O guia explica como gerar e copiar o executável **com o `WebView2Loader.dll` na mesma pasta**, o primeiro uso e o aviso do SmartScreen; o README traz a situação da Fase 3 e ajusta "métricas em tempo real" ao que a [0011](../decisoes/0011-bandeja-sem-janela.md) definir; todas as provas abaixo com resultado e metas de consumo medidas |
+| 7 | `docs` | Guia do usuário, README e provas reais registradas | O guia explica como gerar e copiar o executável **com o `WebView2Loader.dll` na mesma pasta**, o primeiro uso e o aviso do SmartScreen; o README traz a situação da Fase 3 e ajusta "métricas em tempo real" ao que a [0011](../decisoes/0011-bandeja-sem-janela.md) definiu; todas as provas abaixo com resultado e metas de consumo medidas |
 
 A tarefa 2 é `feat` porque recusar uma segunda operação ao mesmo tempo é comportamento novo para quem usa a CLI.
 A tarefa 4 sobe o Rust mínimo do projeto de 1.88 para 1.92, exigido pelo Tauri.
@@ -88,6 +87,5 @@ mãos.
 | Fase 2 mudar depois das provas reais | A Fase 3 só começa com ela integrada; este plano é revisto nesse momento |
 | Executável sem assinatura: aviso do SmartScreen | Aceito na [decisão 0005](../decisoes/0005-uso-interno.md); explicar no guia |
 
-## Decisão pendente
-Aceitar a [0011](../decisoes/0011-bandeja-sem-janela.md): bandeja sem painel nesta fase. **Recomendada**, porque entrega antes o que
-importa e o painel pode vir depois sem refazer nada.
+## Decisões já tomadas
+- Bandeja sem janela, painel nem histórico nesta fase: [0011](../decisoes/0011-bandeja-sem-janela.md).

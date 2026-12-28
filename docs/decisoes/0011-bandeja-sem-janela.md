@@ -1,8 +1,8 @@
 # 0011: primeira bandeja sem janela
 
-- **Situação:** proposta
+- **Situação:** aceita
 - **Data:** 2026-12-27
-- **Quem decidiu:** pendente; cabe ao responsável pelo projeto
+- **Quem decidiu:** o responsável pelo projeto (DEM-010)
 
 ## Contexto
 O [estudo](../arquitetura/estudo-dem-006.md) previa, na Fase 3, menu, painel de 24 h e telemetria local em SQLite. O pedido atual
