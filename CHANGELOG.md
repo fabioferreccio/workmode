@@ -16,6 +16,7 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 - `workmode status` explica um ambiente que ficou pela metade e diz o que fazer.
 - Bandeja do Windows, ainda sem prova em um Windows real: mostra o estado, a memória e o que está aberto, e
   liga, pausa e desliga o ambiente. O desligar lista o que será fechado e sempre pergunta. Pode abrir com o Windows, só na sua conta; vem desmarcado.
+- Instalador do Windows, por conta e sem administrador, com a bandeja, a CLI e o setup. Ainda sem prova em um Windows real.
 - Uma operação por vez: `on`, `pause` e `off` se recusam a começar enquanto outra estiver em andamento.
 - Guias para gerar e usar a CLI e a bandeja, com solução de problemas.
 - Campo opcional `lifecycle` no perfil: serviços que a CLI vai subir e prazo para parar contêineres. Perfis antigos continuam

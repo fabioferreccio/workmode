@@ -57,7 +57,8 @@ def licenses(target):
         if not files:
             silent.append(name)
     line = "=" * 80
-    print("O Workmode usa os componentes abaixo. Cada texto vale para os componentes listados acima dele.")
+    print("O Workmode usa os componentes abaixo. Cada texto vale para os componentes listados acima dele.\n"
+          "O código-fonte de cada um, sem alterações, está em https://crates.io/crates/NOME/VERSÃO.")
     for text, names in texts.items():
         print(f"\n{line}\n" + "\n".join(dict.fromkeys(names)) + f"\n{line}\n{text}")
     if silent:
