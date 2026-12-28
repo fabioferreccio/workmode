@@ -1,11 +1,11 @@
 # Sem "version": o número do produto fica só no arquivo VERSION.
 [workspace]
 resolver = "3"
-members = ["core", "platform", "cli"]
+members = ["core", "platform", "cli", "app"]
 
 [workspace.package]
 edition = "2024"
-rust-version = "1.89"
+rust-version = "1.92"
 publish = false
 
 [workspace.dependencies]

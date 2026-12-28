@@ -1,0 +1,169 @@
+//! O comportamento da bandeja. Roda em uma thread só dela: enquanto uma consulta ou um diálogo está aberto, nada mais acontece.
+
+use crate::settings;
+use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::time::Duration;
+use workmode_core::text::{self, Limit};
+use workmode_core::{Look, Platform, Profile, Usage, Watch};
+
+/// Quantos itens de cada lista cabem em um diálogo do sistema.
+const LIMIT: Limit = Limit(15);
+
+/// O que o menu mostra. Itens fixos, como "Sair", não estão aqui.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Menu {
+    /// Primeira linha e dica do ícone.
+    pub headline: String,
+    pub notes: Vec<String>,
+    /// Há um perfil válido: sem ele, não há o que consultar.
+    pub ready: bool,
+}
+
+/// O que o sistema precisa oferecer à bandeja.
+pub trait Screen {
+    fn show(&self, menu: &Menu);
+    /// Mostra um texto, sem esperar a pessoa fechar.
+    fn tell(&self, text: &str);
+    fn pick_profile(&self) -> Option<PathBuf>;
+    fn quit(&self);
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Click {
+    Details,
+    ChooseProfile,
+    Quit,
+}
+
+pub type Open = Box<dyn Fn(&Profile) -> Result<Box<dyn Platform>, String> + Send>;
+
+pub struct Desk<S> {
+    screen: S,
+    open: Open,
+    settings: PathBuf,
+    watch: Watch,
+    shown: Option<Menu>,
+}
+
+impl<S: Screen> Desk<S> {
+    pub fn new(screen: S, open: Open, settings: PathBuf) -> Self {
+        Self { screen, open, settings, watch: Watch::default(), shown: None }
+    }
+
+    /// Atende os cliques e, sem nenhum, atualiza a cada intervalo. Termina quando não houver mais quem clique.
+    pub fn run(&mut self, clicks: &Receiver<Click>, every: Duration) {
+        self.start();
+        loop {
+            match clicks.recv_timeout(every) {
+                Ok(click) => {
+                    self.click(click);
+                    // Cliques feitos enquanto este era atendido não valem: a pessoa ainda não tinha visto o resultado
+                    while clicks.try_recv().is_ok() {}
+                }
+                Err(RecvTimeoutError::Timeout) => self.refresh(),
+                Err(RecvTimeoutError::Disconnected) => return,
+            }
+        }
+    }
+
+    pub fn start(&mut self) {
+        if settings::load(&self.settings).is_none() {
+            self.choose_profile();
+        }
+        self.refresh();
+    }
+
+    pub fn click(&mut self, click: Click) {
+        match click {
+            Click::Details => self.details(),
+            Click::ChooseProfile => {
+                self.choose_profile();
+                self.refresh();
+            }
+            Click::Quit => self.screen.quit(),
+        }
+    }
+
+    pub fn refresh(&mut self) {
+        let menu = match self.profile() {
+            Err(problem) => {
+                self.watch = Watch::default();
+                Menu { headline: "Escolha um perfil".into(), notes: problem.into_iter().collect(), ready: false }
+            }
+            Ok(profile) => {
+                let look = self.watch.next();
+                match self.platform(&profile).and_then(|platform| self.watch.look(look, platform.as_ref(), &profile)) {
+                    Ok(view) => Menu {
+                        headline: headline(text::state(view.state), &view.usage),
+                        notes: view.notes,
+                        ready: true,
+                    },
+                    Err(error) => Menu {
+                        headline: "Não foi possível consultar".into(),
+                        notes: vec![first_line(&error)],
+                        ready: true,
+                    },
+                }
+            }
+        };
+        self.show(menu);
+    }
+
+    /// Só redesenha quando muda: trocar o menu com ele aberto o fecharia na cara da pessoa.
+    fn show(&mut self, menu: Menu) {
+        if self.shown.as_ref() != Some(&menu) {
+            self.screen.show(&menu);
+            self.shown = Some(menu);
+        }
+    }
+
+    fn details(&mut self) {
+        let text = self.profile().map_err(|problem| problem.unwrap_or_else(|| "Escolha um perfil.".into())).and_then(
+            |profile| {
+                let platform = self.platform(&profile)?;
+                let view = self.watch.look(Look::Full, platform.as_ref(), &profile)?;
+                let now = view.snapshot.ok_or("a consulta voltou sem o inventário")?;
+                Ok(text::status(&now, &profile, &view.usage, LIMIT).join("\n"))
+            },
+        );
+        self.screen.tell(&text.unwrap_or_else(|error| error));
+        self.refresh();
+    }
+
+    /// Só troca por um perfil que funciona. Cancelar mantém o atual.
+    fn choose_profile(&mut self) {
+        let Some(path) = self.screen.pick_profile() else { return };
+        if let Err(error) = workmode_platform::load_profile(&path).and_then(|_| settings::save(&self.settings, &path)) {
+            self.screen.tell(&error);
+            return;
+        }
+        self.watch = Watch::default();
+    }
+
+    /// Relido a cada uso, para valer o que está no arquivo agora. `Err(None)` é nunca ter escolhido.
+    fn profile(&self) -> Result<Profile, Option<String>> {
+        let path = settings::load(&self.settings).ok_or(None)?;
+        workmode_platform::load_profile(&path).map_err(|error| Some(first_line(&error)))
+    }
+
+    fn platform(&self, profile: &Profile) -> Result<Box<dyn Platform>, String> {
+        (self.open)(profile)
+    }
+}
+
+fn headline(state: &str, usage: &Usage) -> String {
+    format!("{state} · VM {} GB · livres {} GB", gigabytes(usage.vm_resident_mb), gigabytes(usage.available_mb))
+}
+
+fn gigabytes(megabytes: u64) -> String {
+    format!("{:.1}", megabytes as f64 / 1024.0).replace('.', ",")
+}
+
+fn first_line(text: &str) -> String {
+    text.lines().next().unwrap_or_default().trim_end_matches(':').to_string()
+}
+
+#[cfg(test)]
+#[path = "desk_tests.rs"]
+mod tests;

@@ -11,11 +11,11 @@ ubuntu 'bats jq git python3' 'python3 -B tests/docs.py && python3 -B tests/versa
 docker run --rm -v "$PWD:/repo:ro" mcr.microsoft.com/powershell:latest pwsh -NoProfile -Command '
   $ProgressPreference = "SilentlyContinue"; Install-Module Pester -RequiredVersion 5.7.1 -Force -SkipPublisherCheck -Scope CurrentUser
   Invoke-Pester /repo/tests/powershell -CI -Output Detailed' > "$OUT/3" 2>&1 & pester=$!
-{ docker build -q -t workmode-rust-test tests/rust > /dev/null && docker run --rm -v "$PWD:/repo:ro" workmode-rust-test sh -ec '
+{ docker build -q -t workmode-rust-test -f tests/rust/Dockerfile . > /dev/null && docker run --rm -v "$PWD:/repo:ro" workmode-rust-test sh -ec '
   mkdir /tmp/repo; cd /repo; tar -c --exclude=./target --exclude=./.git . | tar -x -C /tmp/repo; cd /tmp/repo
   cargo fmt --check; cargo clippy -q --locked --all-targets -- -D warnings; cargo clippy -q --locked --target x86_64-pc-windows-gnu -- -D warnings; cargo test -q --locked
   cargo build -q --locked --release --target x86_64-pc-windows-gnu -p workmode
-  ls target/x86_64-pc-windows-gnu/release/workmode.exe > /dev/null; echo "rust: OK (testes e executável do Windows)"'; } > "$OUT/4" 2>&1 & rust=$!
+  ls "$CARGO_TARGET_DIR/x86_64-pc-windows-gnu/release/workmode.exe" > /dev/null; echo "rust: OK (testes e executável do Windows)"'; } > "$OUT/4" 2>&1 & rust=$!
 docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color=false > "$OUT/5" 2>&1 \
   && echo "actionlint: OK" >> "$OUT/5" & actions=$!
 code=0

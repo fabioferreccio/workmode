@@ -112,12 +112,14 @@ sistema, na mesma imagem de `tests/rust`. O executável **não foi rodado**.
 | O executável basta? | Não: nesse alvo ele sai com um `WebView2Loader.dll` (161 KB), que deve ir na mesma pasta |
 | Compila para Linux no contêiner atual? | Não: pede as bibliotecas do GTK |
 | `unsafe_code = "forbid"` continua valendo? | Sim |
-| Versão mínima do Rust | O Tauri 2.13.1 pede 1.92; o projeto declara 1.88. O contêiner usa 1.99.1 |
+| Versão mínima do Rust | O Tauri 2.13.1 pede 1.92, e o projeto passou a declarar o mesmo. O contêiner usa 1.99.1 |
 | Dependências | 422 pacotes no `Cargo.lock` do teste; o do projeto tem cerca de 20 |
 
 Consequências:
 - O Tauri entra só como dependência do alvo Windows. O que decide o menu fica em módulo sem Tauri, testado no Linux.
 - `app/` é compilado e passa pelo `clippy` no alvo Windows, dentro do `tests/run.sh`.
+- As dependências ficam compiladas na imagem de teste. Ela só é refeita quando um `Cargo.toml` ou o `Cargo.lock` muda; nesse dia, a
+  suíte leva alguns minutos a mais.
 - A documentação do Tauri recomenda o alvo MSVC. O alvo GNU serve para a Fase 3; o instalador da Fase 4 deve rever isso.
 
 Fontes: [bandeja](https://v2.tauri.app/learn/system-tray/), [instância única](https://v2.tauri.app/plugin/single-instance/),

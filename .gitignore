@@ -3,3 +3,4 @@ config/*.json
 !config/*.example.json
 __pycache__/
 /target/
+app/gen/
