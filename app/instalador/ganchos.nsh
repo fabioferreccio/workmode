@@ -1,0 +1,46 @@
+; O que o instalador do Tauri não faz: esperar uma operação do Workmode e pôr a CLI no PATH da conta.
+; A lógica está em instalacao.ps1: o NSIS corta textos longos, e um PATH cortado estragaria os outros programas da pessoa.
+
+; Guardado aqui porque, dentro da macro, apontaria para a pasta de quem a usa
+!define WORKMODE_PASTA "${__FILEDIR__}"
+
+!macro WORKMODE_RODAR ACAO
+  InitPluginsDir
+  File "/oname=$PLUGINSDIR\instalacao.ps1" "${WORKMODE_PASTA}/instalacao.ps1"
+  nsExec::Exec 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\instalacao.ps1" ${ACAO} "$INSTDIR"'
+  Pop $0
+!macroend
+
+!macro WORKMODE_ESPERAR
+  esperar:
+  !insertmacro WORKMODE_RODAR Conferir
+  StrCmp $0 3 0 livre
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "O Workmode está ligando, pausando ou desligando o ambiente. Espere terminar e tente de novo." /SD IDCANCEL IDRETRY esperar
+    Abort
+  livre:
+!macroend
+
+!macro WORKMODE_AVISAR_PATH
+  SendMessage ${HWND_BROADCAST} ${WM_SETTINGCHANGE} 0 "STR:Environment" /TIMEOUT=5000
+!macroend
+
+!macro NSIS_HOOK_PREINSTALL
+  !insertmacro WORKMODE_ESPERAR
+!macroend
+
+!macro NSIS_HOOK_POSTINSTALL
+  !insertmacro WORKMODE_RODAR Incluir
+  !insertmacro WORKMODE_AVISAR_PATH
+!macroend
+
+!macro NSIS_HOOK_PREUNINSTALL
+  !insertmacro WORKMODE_ESPERAR
+!macroend
+
+!macro NSIS_HOOK_POSTUNINSTALL
+  !insertmacro WORKMODE_RODAR Tirar
+  !insertmacro WORKMODE_AVISAR_PATH
+  ; A trava fica em %LOCALAPPDATA%\workmode, que é também a pasta padrão do programa
+  Delete "$LOCALAPPDATA\workmode\operacao.lock"
+  RMDir "$LOCALAPPDATA\workmode"
+!macroend

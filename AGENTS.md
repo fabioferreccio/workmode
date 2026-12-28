@@ -19,12 +19,12 @@ Projeto **Workmode**: prepara e, a partir da Fase 2, liga e desliga um ambiente 
 | `core/` | Regras em Rust: perfil, estado, planos, ciclo de uma ação e textos. Não toca no sistema |
 | `platform/` | Acesso ao sistema, usado pela CLI e pela bandeja. `windows.rs` traz as regras do Windows; `system.rs`, o contato direto |
 | `cli/` | Comando `workmode`: argumentos, pergunta no terminal e JSON |
-| `app/` | Bandeja do Windows. `desk.rs` decide o que mostrar e é testado no Linux; `shell.rs` liga isso ao Tauri |
+| `app/` | Bandeja do Windows. `desk.rs` decide o que mostrar e é testado no Linux; `shell.rs` liga isso ao Tauri; `instalador/`, o que vai no instalador |
 | `schema/profile.schema.json` | Formato do perfil, lido por Bash, PowerShell e Rust |
 | `config/*.example.json` | Perfis de exemplo; os reais ficam fora do Git |
 | `tests/` | Testes rápidos e E2E |
 | `tests/fase-0/` | VM temporária e provas da Fase 0. Só o usuário executa; os testes rápidos simulam |
-| `packaging/` | Etapas do lançamento que rodam fora do GitHub: notas, licenças, zip, somas e rascunho |
+| `packaging/` | Etapas do lançamento que rodam fora do GitHub: notas, licenças, zip, instalador, somas e rascunho |
 | `.github/workflows/` | Conferências do PR e lançamento. Ações e imagens presas ao commit ou ao digest |
 | `VERSION`, `CHANGELOG.md` | Versão atual e histórico de mudanças |
 

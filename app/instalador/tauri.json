@@ -1,0 +1,28 @@
+{
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "Workmode",
+    "homepage": "https://github.com/fabioferreccio/workmode",
+    "resources": {
+      "../target/instalador/workmode.exe": "workmode.exe",
+      "../target/instalador/LICENCAS-DE-TERCEIROS.txt": "LICENCAS-DE-TERCEIROS.txt",
+      "../LICENSE": "LICENSE.txt",
+      "../setup.ps1": "setup/setup.ps1",
+      "../components/": "setup/components/",
+      "../schema/": "setup/schema/",
+      "../config/primary.example.json": "setup/config/primary.example.json",
+      "../config/secondary.example.json": "setup/config/secondary.example.json"
+    },
+    "windows": {
+      "allowDowngrades": false,
+      "webviewInstallMode": { "type": "skip" },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["PortugueseBR"],
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "instalador/ganchos.nsh"
+      }
+    }
+  }
+}

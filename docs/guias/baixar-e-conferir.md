@@ -9,6 +9,7 @@ e o `SHA256SUMS`. Use só essa página: não aceite o arquivo por mensagem ou po
 
 | Arquivo | Para |
 |---|---|
+| `workmode-X.Y.Z-windows-x64-setup.exe` | Windows 11: instala a bandeja e a CLI na sua conta, sem administrador |
 | `workmode-X.Y.Z-windows-x64.zip` | Windows 11: só a CLI, sem instalar |
 
 ## 2. Conferir se o arquivo está inteiro
@@ -36,4 +37,11 @@ defeitos.
 O Workmode não tem assinatura paga, então o Windows avisa que não reconhece o aplicativo. Se as duas conferências acima passaram,
 escolha **Mais informações → Executar assim mesmo**. Se alguma falhou, não abra.
 
-Depois, veja os comandos na [referência da CLI](../referencia/cli.md).
+Depois, veja [usar a bandeja](usar-a-bandeja.md) ou [usar a CLI](usar-a-cli.md). O instalador já deixa o comando `workmode`
+pronto em um terminal novo.
+
+## Atualizar e remover
+- **Atualizar:** rode o instalador novo por cima. O perfil continua no lugar e o ambiente ligado não é desligado.
+- **Remover:** **Configurações → Aplicativos → Workmode → Desinstalar**. Ficam a distro, os volumes, os modelos e o seu perfil. Se o
+  ambiente estiver ligado, ele continua ligado: desligue antes, se quiser a memória de volta.
+- Se aparecer que o Workmode está ligando, pausando ou desligando, espere terminar e escolha **Repetir**.

@@ -62,16 +62,21 @@ Uma branch por tarefa, em ordem, com testes e documentação.
 
 | # | Tipo | Entrega | Pronto quando |
 |---|---|---|---|
-| 5 | `build` | Instalador NSIS do Tauri, **para a conta atual, sem administrador**: bandeja, CLI, componentes do setup, menu Iniciar e avisos de licença | Conta comum instala em Windows 11 limpo; bandeja abre; `workmode` funciona em um terminal novo |
-| 6 | `feat` | Atualizar e desinstalar | Atualizar mantém perfil e preferências e não derruba o ambiente ligado; durante uma operação, o instalador espera ou desiste; versão mais antiga por cima é recusada; desinstalar não toca em distro, volumes, modelos nem perfil |
+| 5 ◐ | `build` | Instalador NSIS do Tauri, **para a conta atual, sem administrador**: bandeja, CLI, componentes do setup, menu Iniciar e avisos de licença | Conta comum instala em Windows 11 limpo; bandeja abre; `workmode` funciona em um terminal novo |
+| 6 ◐ | `feat` | Atualizar e desinstalar | Atualizar mantém perfil e preferências e não derruba o ambiente ligado; durante uma operação, o instalador espera ou desiste; versão mais antiga por cima é recusada; desinstalar não toca em distro, volumes, modelos nem perfil |
 | 7 | `feat` | "Preparar este computador…" na bandeja: mostra a simulação do setup, pede confirmação, aplica e retoma após o reinício | Windows limpo chega a "Ligado" sem digitar comando; cancelar em qualquer ponto não deixa retomada agendada |
 | 8 | `docs` | Guia de instalação novo, provas registradas e primeira versão com instalador | Todas as provas abaixo com resultado |
+
+A tarefa 7 não começou: depende da [Fase 0](fase-0-checklist.md) aprovada. Até lá, o instalador leva o setup, mas quem quiser usá-lo
+roda o `setup.ps1` pelo [guia](../guias/instalar.md).
 
 **Sai da Fase 4 quando** uma máquina limpa vai do download ao "Ligado" sem compilar nem digitar comandos, e uma atualização real
 entre duas versões publicadas funciona.
 
 ## Desenho do instalador
 - **Sem administrador para instalar.** Só o "Preparar este computador…" pede elevação, na hora e pelo `setup.ps1`, como hoje.
+- **CLI no `PATH` da conta:** quem altera é um script do PowerShell, porque o NSIS corta textos longos.
+- **Não derruba uma operação:** antes de copiar ou apagar, confere a trava que a CLI e a bandeja usam, e espera ou desiste.
 - **Compilado com MSVC no Actions**, o alvo recomendado pelo Tauri. Assim não precisa do `WebView2Loader.dll` à parte.
 - **Primeiro uso sem perfil:** "Preparar este computador…" oferece abrir um perfil existente ou copiar o exemplo de conta principal
   para a pasta da pessoa, com o usuário do Windows já preenchido, e abri-lo no editor. Só segue depois de o perfil ser validado.
@@ -79,7 +84,9 @@ entre duas versões publicadas funciona.
   retomar é rodar outra vez.
 - **O que fica ao desinstalar:** distro, volumes, modelos, `.wslconfig` e perfil. O guia mostra como remover cada um. Se o
   ambiente estiver ligado, o desinstalador avisa que ele continuará ligado.
-- **O que sai:** programa, atalhos, entrada no `PATH` da conta, "abrir com o Windows" e o caminho do perfil salvo.
+- **O que sai:** programa, atalhos, entrada no `PATH` da conta, e "abrir com o Windows". O caminho do perfil salvo só sai se a pessoa marcar a opção
+  de apagar os dados do aplicativo.
+- **Limite conhecido:** ao atualizar, a opção "desinstalar antes de instalar" desmarca o "abrir com o Windows".
 
 ## Segurança e privacidade
 
@@ -107,6 +114,9 @@ O atestado diz que o arquivo saiu deste repositório e deste commit. Não diz qu
 | Pacote | Conteúdo do `.zip` e do instalador, SHA-256, atestado, textos embutidos | Actions, no ensaio e na tag |
 | Instalar, atualizar e remover em silêncio | Arquivos, `PATH`, registro e o que deve ficar | Windows do GitHub, no ensaio |
 | Ciclo completo | Roteiro abaixo | VM Windows 11 |
+
+Fora do GitHub, em 28/12/2026, o instalador foi gerado, instalado e removido em um Windows emulado (Wine): os arquivos, o registro da
+conta e a CLI ficaram certos. `PATH`, espera e MSVC ainda não rodaram.
 
 O Windows do GitHub não substitui a VM: ele não prova WSL, reinício, SmartScreen nem uso real.
 
