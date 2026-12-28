@@ -25,6 +25,7 @@ struct Seen {
     quit: bool,
     opens_with_windows: bool,
     registry_fails: bool,
+    drawing_fails: bool,
 }
 
 #[derive(Clone, Default)]
@@ -34,8 +35,10 @@ struct FakeScreen(Rc<RefCell<Seen>>, Rc<RefCell<Option<During>>>);
 type During = Box<dyn FnMut()>;
 
 impl Screen for FakeScreen {
-    fn show(&self, menu: &Menu) {
-        self.0.borrow_mut().menus.push(menu.clone());
+    fn show(&self, menu: &Menu) -> bool {
+        let mut seen = self.0.borrow_mut();
+        seen.menus.push(menu.clone());
+        !seen.drawing_fails
     }
     fn tell(&self, text: &str) {
         self.0.borrow_mut().told.push(text.into());
@@ -464,4 +467,31 @@ fn depois_de_uma_pausa_longa_atualiza_uma_vez_e_segue() {
     let headlines: Vec<_> = tray.seen.borrow().menus.iter().map(|menu| menu.headline.clone()).collect();
     assert_eq!(headlines.len(), 3, "{headlines:?}");
     assert!(headlines[1] == "Não foi possível consultar" && headlines[0] == headlines[2] && tray.told().is_empty());
+}
+
+#[test]
+fn com_a_cli_no_meio_de_uma_operacao_nao_entra_na_distro() {
+    let mut tray = with_profile(Distro::Running);
+    tray.world.lock().unwrap().snapshot.held = true;
+    tray.desk.click(Click::Details);
+    let entered = tray.world.lock().unwrap().entered;
+    tray.world.lock().unwrap().locked = true;
+    tray.desk.refresh();
+    tray.desk.click(Click::Details);
+    assert!(tray.told().contains("outra operação"), "{}", tray.told());
+    assert_eq!(tray.world.lock().unwrap().entered, entered);
+    // Terminou: volta a mostrar o ambiente por completo
+    tray.world.lock().unwrap().locked = false;
+    tray.desk.refresh();
+    assert_eq!(tray.world.lock().unwrap().entered, entered + 1);
+}
+#[test]
+fn menu_que_nao_foi_desenhado_e_tentado_de_novo() {
+    let mut tray = with_profile(Distro::Running);
+    tray.seen.borrow_mut().drawing_fails = true;
+    tray.desk.start();
+    tray.seen.borrow_mut().drawing_fails = false;
+    tray.desk.refresh();
+    tray.desk.refresh();
+    assert_eq!(tray.seen.borrow().menus.len(), 2);
 }

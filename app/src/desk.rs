@@ -25,7 +25,8 @@ pub struct Menu {
 
 /// O que o sistema precisa oferecer à bandeja.
 pub trait Screen {
-    fn show(&self, menu: &Menu);
+    /// `false` se não conseguiu desenhar: a próxima atualização tenta de novo.
+    fn show(&self, menu: &Menu) -> bool;
     /// Mostra um texto, sem esperar a pessoa fechar.
     fn tell(&self, text: &str);
     /// Mostra o que será encerrado e espera a decisão. Só o botão "Desligar" é `true`; Enter, Esc e fechar são "não".
@@ -158,8 +159,7 @@ impl<S: Screen> Desk<S> {
     /// Só redesenha quando muda: trocar o menu com ele aberto o fecharia na cara da pessoa.
     fn show(&mut self, menu: Menu) {
         if self.shown.as_ref() != Some(&menu) {
-            self.screen.show(&menu);
-            self.shown = Some(menu);
+            self.shown = self.screen.show(&menu).then_some(menu);
         }
     }
 
@@ -207,6 +207,8 @@ impl<S: Screen> Desk<S> {
         let text = self.profile().map_err(|problem| problem.unwrap_or_else(|| "Escolha um perfil.".into())).and_then(
             |profile| {
                 let platform = self.platform(&profile)?;
+                // Só confere e solta: a consulta não pode fazer a CLI ser recusada
+                drop(platform.lock()?);
                 let view = self.watch.look(Look::Full, platform.as_ref(), &profile)?;
                 let now = view.snapshot.ok_or("a consulta voltou sem o inventário")?;
                 Ok(text::status(&now, &profile, &view.usage, LIMIT).join("\n"))

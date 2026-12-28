@@ -82,7 +82,8 @@ laço manteria ligada, para sempre, uma distro que ia parar sozinha.
 | **Completa** | A leve, mais contêineres, sessões e modelos | Ao preparar uma ação, em "Ver detalhes…" ou no lugar da leve, se a última completa mostrou que o Workmode já mantém a distro ligada |
 
 Quem escolhe entre as duas é uma função do `core/`, com teste. Sem consulta completa recente, a bandeja mostra "Ligado", sem
-afirmar se está pausado. Não há consultas durante uma operação nem duas ao mesmo tempo.
+afirmar se está pausado. Não há consultas durante uma operação da bandeja nem duas ao mesmo tempo. Se a operação for da CLI, a bandeja só faz a
+leve: entrar na distro enquanto ela é encerrada poderia ligá-la de novo.
 
 ## Processo e threads
 - **Uma bandeja por conta**, com o plugin de instância única.
