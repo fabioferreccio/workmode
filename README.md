@@ -23,7 +23,10 @@ Pode rodar quantas vezes quiser: só mexe no que falta.
 implementadas, mas só foram testadas com um ambiente simulado: a bandeja nunca foi aberta em um Windows real. As provas serão
 feitas [em bloco](docs/decisoes/0014-validacao-real-em-bloco.md), antes de qualquer versão final.
 
-**Ainda não existe:** instalador (Fase 4), Linux nativo e macOS. O quanto de memória volta ao desligar ainda precisa ser provado na [Fase 0](docs/planos/fase-0-checklist.md).
+**Em preparação (Fase 4):** o [instalador do Windows](docs/planos/fase-4-lancamentos-e-instalador-windows.md). Ele já é gerado, mas não foi
+provado em um Windows real nem publicado.
+
+**Ainda não existe:** Linux nativo e macOS. O quanto de memória volta ao desligar ainda precisa ser provado na [Fase 0](docs/planos/fase-0-checklist.md).
 
 ## Começar
 
