@@ -43,6 +43,9 @@ struct Report {
     snapshot: Option<Snapshot>,
     #[serde(skip_serializing_if = "Option::is_none")]
     usage: Option<Usage>,
+    /// O que explica um ambiente pela metade.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    notes: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     plan: Option<Plan>,
     /// Quantas ações do plano terminaram.
@@ -61,6 +64,7 @@ impl Report {
             state: None,
             snapshot: None,
             usage: None,
+            notes: vec![],
             plan: None,
             completed: None,
             gained_mb: None,
@@ -111,10 +115,15 @@ fn execute(options: &Options, open: Open, confirm: Confirm, out: &mut dyn Write)
     let Some(command) = options.command else {
         let usage = platform.measure()?;
         show_status(out, &now, &profile, &usage);
+        let notes = now.notes(&profile, &usage);
+        for note in &notes {
+            writeln!(out, "Atenção: {note}.").ok();
+        }
         let mut report = Report::new(Outcome::Done);
         report.state = Some(now.state(&profile));
         report.snapshot = Some(now);
         report.usage = Some(usage);
+        report.notes = notes;
         return Ok(report);
     };
 
@@ -160,7 +169,10 @@ fn execute(options: &Options, open: Open, confirm: Confirm, out: &mut dyn Write)
         writeln!(out, "-> {action}").ok();
         if let Err(reason) = platform.execute(action) {
             let mut report = Report::new(Outcome::Failed);
-            report.error = Some(format!("falha ao {action}: {reason}. As etapas seguintes não foram executadas"));
+            report.error = Some(format!(
+                "falha ao {action}: {reason}. As etapas seguintes não foram executadas; veja como ficou com o status. \
+                 Repetir o comando é seguro"
+            ));
             report.completed = Some(done);
             report.plan = Some(plan);
             return Ok(report);

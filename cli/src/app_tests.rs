@@ -151,6 +151,8 @@ fn status_mostra_estado_consumo_e_inventario_sem_alterar() {
     let (code, report) = json(&world, "status");
     assert_eq!((code, &report["state"], &report["usage"]["availableMb"]), (0, &"on".into(), &8000.into()));
     assert_eq!(report["snapshot"]["sessions"][0]["kind"], "agent");
+    assert!(out.contains("Atenção: nada mantém a distro Ubuntu ligada"));
+    assert_eq!(report["notes"].as_array().unwrap().len(), 1);
     assert!(world.borrow().done.is_empty());
 }
 #[test]
