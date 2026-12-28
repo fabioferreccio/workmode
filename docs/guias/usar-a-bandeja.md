@@ -1,0 +1,65 @@
+# Usar a bandeja
+
+Um ícone ao lado do relógio para ligar, pausar e desligar o ambiente já instalado pelo [setup](instalar.md). Faz o mesmo que a
+[CLI](usar-a-cli.md), com as mesmas proteções.
+
+> **Nunca foi aberta em um Windows real.** Está compilada e testada só com simulação. Até as
+> [provas da Fase 3](../planos/fase-3-bandeja.md#provas-na-vm) passarem, use em uma máquina de teste.
+
+## 1. Gerar os arquivos
+Ainda não há instalador. No Ubuntu, na pasta do projeto:
+
+```bash
+mkdir -p target/saida
+docker build -t workmode-rust-test -f tests/rust/Dockerfile .
+docker run --rm -v "$PWD:/repo:ro" -v "$PWD/target/saida:/saida" workmode-rust-test sh -ec '
+  mkdir /tmp/copia && cd /repo && cp -r Cargo.* VERSION schema config core platform cli app /tmp/copia && cd /tmp/copia
+  cargo build --locked --release --target x86_64-pc-windows-gnu -p workmode-bandeja
+  cd "$CARGO_TARGET_DIR/x86_64-pc-windows-gnu/release" && cp workmode-bandeja.exe WebView2Loader.dll /saida/'
+```
+
+Copie para uma pasta fixa do Windows, por exemplo `%LOCALAPPDATA%\Programs\Workmode`:
+
+- `workmode-bandeja.exe`
+- `WebView2Loader.dll`, **na mesma pasta**. Sem ele, a bandeja não abre.
+- o seu perfil, o mesmo do setup.
+
+## 2. Abrir pela primeira vez
+1. Abra o `workmode-bandeja.exe` pelo Explorador de Arquivos, não de dentro do Ubuntu.
+2. O Windows pode avisar que o aplicativo não é reconhecido, porque ele não tem assinatura. Se foi você quem gerou o arquivo,
+   escolha **Mais informações → Executar assim mesmo**.
+3. Escolha o perfil. A bandeja lembra só o caminho dele.
+
+Não viu o ícone? Procure na setinha **^** ao lado do relógio e arraste-o para fora.
+
+## 3. No dia a dia
+Clique no ícone. A primeira linha traz o estado e a memória, atualizados a cada minuto.
+
+| Item | O que faz |
+|---|---|
+| Ligar ambiente | Liga a distro e sobe os serviços do perfil |
+| Pausar | Para os contêineres e descarrega os modelos do Ollama |
+| Desligar ambiente… | Mostra o que será fechado, **pergunta** e encerra a distro |
+| Ver detalhes… | Lista contêineres, sessões e modelos |
+| Trocar perfil… | Escolhe outro arquivo de perfil |
+| Abrir com o Windows | Abre a bandeja quando você entra na conta. Vem desmarcado e vale só para a sua conta |
+| Sair | Fecha só o ícone. **O ambiente continua como está** |
+
+**Antes de confirmar o desligamento**, salve o que estiver aberto no Ubuntu, inclusive o que for pessoal. Volumes, imagens,
+contêineres e arquivos salvos ficam.
+
+## Se algo falhar
+
+| Situação | O que fazer |
+|---|---|
+| "Escolha um perfil" no menu | O arquivo foi movido, apagado ou está inválido. Coloque-o de volta ou use **Trocar perfil…** |
+| "Não foi possível consultar" | O WSL não respondeu. A bandeja tenta de novo a cada minuto |
+| "outra operação do Workmode está em andamento" | Espere a CLI ou a outra janela terminar |
+| "O ambiente mudou" | Algo abriu ou fechou enquanto você lia a pergunta. Nada foi feito: peça de novo |
+| O menu está todo cinza | Há uma operação em andamento, e a primeira linha mostra a etapa |
+| Mudou os arquivos de pasta | Desmarque e marque de novo **Abrir com o Windows** |
+
+Outros erros: [guia da CLI](usar-a-cli.md#se-algo-falhar).
+
+## Remover
+Desmarque **Abrir com o Windows**, clique em **Sair** e apague os arquivos copiados e a pasta `%APPDATA%\dev.workmode.bandeja`.

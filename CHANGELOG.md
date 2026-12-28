@@ -17,7 +17,7 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 - Bandeja do Windows, ainda sem prova em um Windows real: mostra o estado, a memória e o que está aberto, e
   liga, pausa e desliga o ambiente. O desligar lista o que será fechado e sempre pergunta. Pode abrir com o Windows, só na sua conta; vem desmarcado.
 - Uma operação por vez: `on`, `pause` e `off` se recusam a começar enquanto outra estiver em andamento.
-- Guia para gerar e usar a CLI, com solução de problemas.
+- Guias para gerar e usar a CLI e a bandeja, com solução de problemas.
 - Campo opcional `lifecycle` no perfil: serviços que a CLI vai subir e prazo para parar contêineres. Perfis antigos continuam
   válidos.
 - Guia e scripts da Fase 0: criar a VM temporária no Hyper-V, fazer as provas e remover tudo, com o espaço liberado medido.

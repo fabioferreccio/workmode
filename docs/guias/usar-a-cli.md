@@ -13,8 +13,8 @@ Ainda não há instalador. No Ubuntu, na pasta do projeto:
 mkdir -p target/saida
 docker build -t workmode-rust-test -f tests/rust/Dockerfile .
 docker run --rm -v "$PWD:/repo:ro" -v "$PWD/target/saida:/saida" workmode-rust-test sh -ec '
-  cd /repo && cargo build --locked --release --target x86_64-pc-windows-gnu --target-dir /tmp/target -p workmode
-  cp /tmp/target/x86_64-pc-windows-gnu/release/workmode.exe /saida/'
+  cd /repo && cargo build --locked --release --target x86_64-pc-windows-gnu -p workmode
+  cp "$CARGO_TARGET_DIR/x86_64-pc-windows-gnu/release/workmode.exe" /saida/'
 ```
 
 Copie o `target/saida/workmode.exe` e o seu perfil para uma pasta do Windows. Abra o PowerShell **direto no
