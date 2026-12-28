@@ -85,7 +85,7 @@ mãos.
 | Medir memória pelo PowerShell a cada minuto custar caro | Prova B9. Se passar da meta: aumentar o intervalo ou trocar a medição por uma biblioteca |
 | Desligar por clique ou Enter acidental | Diálogo sempre, com a lista; prova B10. Se o botão inicial for `Desligar` e não der para trocar, a confirmação muda de forma |
 | Lista longa não caber no diálogo do sistema | Agrupar por tipo e dizer quantos ficaram de fora, apontando para `workmode status`. Nunca cortar em silêncio |
-| Alvo GNU pouco testado pelo Tauri | Tarefa 4 termina com o executável aberto na VM. Se falhar, compilar com MSVC no Windows |
+| Alvo GNU pouco testado pelo Tauri | O executável é aberto na VM no bloco de provas da decisão 0014. Se falhar, compilar com MSVC no Windows |
 | Muito mais dependências | Versões presas no `Cargo.lock`; só os plugins usados; Tauri só no alvo Windows |
 | Fase 2 mudar depois das provas reais e obrigar a refazer parte da bandeja | Risco aceito na decisão 0014; as regras ficam no `core/` e no `platform/`, então a correção vale para as duas portas |
 | Executável sem assinatura: aviso do SmartScreen | Aceito na [decisão 0005](../decisoes/0005-uso-interno.md); explicar no guia |

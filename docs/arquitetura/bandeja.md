@@ -114,8 +114,9 @@ leve: entrar na distro enquanto ela é encerrada poderia ligá-la de novo.
 - Sem janela não há página web, nem comandos expostos a JavaScript. As permissões do Tauri para janelas ficam vazias.
 
 ## Compilar e testar fora do Windows
-Conferido em 27/12/2026 com um projeto descartável, com Tauri 2.13.1 e os plugins de diálogo, instância única e abrir com o
-sistema, na mesma imagem de `tests/rust`. O executável **não foi rodado**.
+Conferido em 27/12/2026, antes da implementação, com um projeto descartável: Tauri 2.13.1 e os plugins de diálogo, instância
+única e abrir com o sistema, na mesma imagem de `tests/rust`. O último plugin não entrou no projeto, que usa a `auto-launch`
+direto. O executável **não foi rodado**.
 
 | Pergunta | Resultado |
 |---|---|
@@ -124,7 +125,7 @@ sistema, na mesma imagem de `tests/rust`. O executável **não foi rodado**.
 | Compila para Linux no contêiner atual? | Não: pede as bibliotecas do GTK |
 | `unsafe_code = "forbid"` continua valendo? | Sim |
 | Versão mínima do Rust | O Tauri 2.13.1 pede 1.92, e o projeto passou a declarar o mesmo. O contêiner usa 1.99.1 |
-| Dependências | 422 pacotes no `Cargo.lock` do teste; o do projeto tem cerca de 20 |
+| Dependências | 422 pacotes no `Cargo.lock` do teste. O do projeto passou de cerca de 20 para 430 |
 
 Consequências:
 - O Tauri entra só como dependência do alvo Windows. O que decide o menu fica em módulo sem Tauri, testado no Linux.

@@ -24,6 +24,9 @@ Copie para uma pasta fixa do Windows, por exemplo `%LOCALAPPDATA%\Programs\Workm
 - `WebView2Loader.dll`, **na mesma pasta**. Sem ele, a bandeja não abre.
 - o seu perfil, o mesmo do setup.
 
+Caminhos com `%`, como esse, podem ser colados direto na barra de endereço do Explorador de Arquivos. Se a pasta ainda não
+existir, crie-a antes.
+
 ## 2. Abrir pela primeira vez
 1. Abra o `workmode-bandeja.exe` pelo Explorador de Arquivos, não de dentro do Ubuntu.
 2. O Windows pode avisar que o aplicativo não é reconhecido, porque ele não tem assinatura. Se foi você quem gerou o arquivo,
@@ -56,7 +59,7 @@ contêineres e arquivos salvos ficam.
 | "Não foi possível consultar" | O WSL não respondeu. A bandeja tenta de novo a cada minuto |
 | "outra operação do Workmode está em andamento" | Espere a CLI ou a outra janela terminar |
 | "O ambiente mudou" | Algo abriu ou fechou enquanto você lia a pergunta. Nada foi feito: peça de novo |
-| O menu está todo cinza | Há uma operação em andamento, e a primeira linha mostra a etapa |
+| O menu está todo cinza | Não travou: há uma operação em andamento, e a primeira linha mostra a etapa. Espere terminar; até lá, o **Sair** também fica desabilitado |
 | Mudou os arquivos de pasta | Desmarque e marque de novo **Abrir com o Windows** |
 
 Outros erros: [guia da CLI](usar-a-cli.md#se-algo-falhar).
