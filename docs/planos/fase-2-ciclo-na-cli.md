@@ -2,8 +2,8 @@
 
 **Objetivo:** comando `workmode` no Windows que liga, pausa, desliga e mostra o estado do ambiente.
 **Depende de:** [Fase 0](fase-0-checklist.md) aprovada para as tarefas 4 a 8. As tarefas 1 a 3 podem começar antes.
-**Situação:** tarefas 1 a 3 concluídas em 27/12/2026. A 4 está implementada e testada com simulação; a prova real espera a
-[Fase 0](fase-0-resultados.md), encerrada só em parte.
+**Situação:** tarefas 1 a 3 concluídas em 27/12/2026. A 4 e a 5 estão implementadas e testadas com simulação;
+a prova real espera a [Fase 0](fase-0-resultados.md), encerrada só em parte.
 
 ## Comandos
 
@@ -39,7 +39,7 @@ Saída: `0` certo, `1` erro, `2` há pendência ou falta confirmação, como no 
 cli/   argumentos, texto e JSON
 core/  estado e planos (puro, sem tocar no sistema)
        trait Platform: consultar, medir e executar uma ação do plano
-       └─ windows: chama wsl.exe, a API do Ollama e contadores do Windows
+       └─ cli/src/windows.rs: chama wsl.exe, a API do Ollama e contadores do Windows
 ```
 
 `on`, `pause` e `off` primeiro montam um **plano**, uma lista de ações. `--dry-run` mostra o plano; a execução percorre a
@@ -62,7 +62,7 @@ A distro continua em `wsl.distro`, que já existe no perfil. Os acréscimos são
 | 2 ✔ | Estado, planos e regras do `off` com plataforma falsa | Todas as regras acima têm teste, inclusive as recusas |
 | 3 ✔ | `lifecycle` no esquema, nos validadores Bash, PowerShell e Rust e nos exemplos | Perfis antigos continuam válidos; os três recusam os mesmos casos |
 | 4 ◐ | Inventário do que está ativo na `Ubuntu`: contêineres, terminais, agentes e editores | O aviso do `off` lista tudo o que P8 mostrou que fecha; nenhum dado pessoal vai para o log |
-| 5 | `status` real no Windows | Com a VM parada, 20 consultas seguidas não a ligam |
+| 5 ◐ | `status` real no Windows | Com a VM parada, 20 consultas seguidas não a ligam |
 | 6 | `on` com sessão que mantém a distro ligada | Serviços de pé 30 min sem terminal aberto |
 | 7 | `pause` e `off` reais | Metas da decisão 0006; Postgres íntegro após 10 ciclos |
 | 8 | Falhas forçadas e guia do usuário | Queda no meio de cada etapa não perde dados e `status` explica o estado |
@@ -84,7 +84,7 @@ Cada tarefa é uma branch com testes e documentação.
 | Desligar durante o trabalho de um agente ou uso pessoal | Listar, confirmar; `--yes` nunca é padrão |
 | Projetos pessoais e de trabalho na mesma distro | Aceito na decisão 0008; a separação continua sendo por pasta |
 | A distro parar sozinha | Provas P2 e P2b definem como mantê-la ligada |
-| A consulta de estado impedir a VM de dormir | Só consultas pelo hospedeiro; prova P1 |
+| A consulta de estado impedir a VM de dormir | Com a distro parada, só consultas pelo hospedeiro; ligada, o `status` precisa entrar nela. Prova P1 |
 | Texto do `wsl.exe` muda com idioma e codificação | Usar só `--quiet` e nomes de distro; testar em português e inglês |
 
 ## Decisões já tomadas

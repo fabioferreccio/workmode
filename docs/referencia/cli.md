@@ -1,8 +1,9 @@
 # CLI `workmode`
 
-> **Em construção.** Funcionam `--version`, `--help`, a leitura do perfil e todas as regras, testadas com um ambiente
-> simulado. `status`, `on`, `pause` e `off` ainda **recusam rodar** com código `1`: a ligação com o Windows chega nas tarefas
-> 4 a 7 da [Fase 2](../planos/fase-2-ciclo-na-cli.md).
+> **Em construção.** `status` e `--dry-run` já consultam o Windows, mas só foram testados com um WSL simulado. `on`, `pause` e
+> `off` ainda **não alteram nada** e saem com código `1`. Acompanhe na [Fase 2](../planos/fase-2-ciclo-na-cli.md).
+
+Roda no Windows. Em outro sistema, só `--version` e `--help` funcionam.
 
 ```
 workmode <status|on|pause|off> --profile <arquivo.json> [--dry-run] [--yes] [--json]
@@ -21,6 +22,17 @@ workmode <status|on|pause|off> --profile <arquivo.json> [--dry-run] [--yes] [--j
 | `--dry-run` | Só mostra o que seria feito (só `on`, `pause` e `off`). Vale mais que `--yes` |
 | `--yes` | Não pergunta (só `on`, `pause` e `off`). O que não foi salvo na distro se perde |
 | `--json` | Responde em JSON, em uma linha, e nunca pergunta |
+
+## O que o `status` consulta
+- **Distros ligadas:** pergunta ao serviço do WSL, que não precisa da VM.
+- **Memória:** contadores do Windows.
+- **Modelos:** API do Ollama desta conta, na porta do perfil.
+- **Contêineres e sessões:** só com a distro já ligada, porque é preciso entrar nela. Entrar reinicia a contagem de
+  ociosidade; por isso, não rode o `status` em laço se quiser que ela pare sozinha.
+
+As sessões aparecem só com nomes fixos, como `claude`, `nvim` ou `terminal (2)`: sem usuário, pasta ou argumento. São
+reconhecidos os agentes, editores e terminais listados em `core/src/inventory.rs`; outro programa aberto não aparece, mas o
+`off` também o encerra. Nome de contêiner e caminho do Compose aparecem como estão. A CLI não grava log.
 
 ## Códigos de saída
 
