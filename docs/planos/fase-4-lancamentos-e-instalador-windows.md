@@ -1,7 +1,7 @@
 # Fase 4: lançamentos e instalador do Windows
 
 **Objetivo:** publicar versões conferíveis no GitHub e instalar o Workmode no Windows sem compilar nada.
-**Situação:** plano; nada implementado. O instalador do Linux está na [Fase 5](fase-5-linux.md).
+**Situação:** em implementação. Nada rodou no GitHub ainda. O instalador do Linux está na [Fase 5](fase-5-linux.md).
 
 | Parte | Depende de |
 |---|---|
@@ -47,11 +47,13 @@ branch chore/lancar-X.Y.Z ──► ensaio no Actions ──► PR ──► mai
 ## Tarefas
 Uma branch por tarefa, em ordem, com testes e documentação.
 
+✔ concluída · ◐ escrita e testada fora do GitHub, sem a prova real.
+
 ### A. Lançamentos
 
 | # | Tipo | Entrega | Pronto quando |
 |---|---|---|---|
-| 1 | `ci` | Conferência em todo PR: `tests/run.sh`, testes Rust em um Windows do GitHub e **conferência de privacidade** | Um PR de teste com cada problema plantado é barrado; as conferências passam a ser obrigatórias na `main` |
+| 1 ◐ | `ci` | Conferência em todo PR: `tests/run.sh`, testes Rust em um Windows do GitHub e **conferência de privacidade** | Um PR de teste com cada problema plantado é barrado; as conferências passam a ser obrigatórias na `main` |
 | 2 | `ci` | Rotina que gera o `.zip`, o `SHA256SUMS` e o atestado, em modo ensaio | O `.zip` do ensaio abre em outro Windows e `workmode --version` mostra o `VERSION`; nenhum caminho pessoal dentro do executável; a conferência de privacidade, inclusive a de metadados, passa sobre todo o histórico da branch ensaiada |
 | 3 | `ci` | Tag cria o Release em rascunho, com as notas do CHANGELOG; Releases imutáveis ligados | Tag com número diferente do `VERSION` não gera nada; repetir a rotina não duplica nem troca arquivo publicado; a conferência de privacidade roda de novo sobre a tag, já com os commits que o GitHub criou no merge, e um metadado fora do `noreply` impede o rascunho |
 | 4 | `docs` | Guia de lançamento e guia de "baixar e conferir"; primeira versão lançada | Alguém que não escreveu o guia lança e outra pessoa confere o arquivo só com os guias |

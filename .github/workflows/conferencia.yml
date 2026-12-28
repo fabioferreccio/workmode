@@ -1,0 +1,61 @@
+# Roda em todo PR e depois de cada integração. Só lê: não recebe segredo nem permissão de escrita.
+name: Conferência
+on:
+  pull_request:
+    # "edited": o título e a descrição também são conferidos
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    name: Testes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: tests/run.sh
+
+  windows:
+    name: Rust no Windows
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: cargo test --locked --workspace
+      - name: Abrir o executável
+        shell: bash
+        run: |
+          cargo build --locked -p workmode
+          [ "$(target/debug/workmode.exe --version)" = "workmode $(cat VERSION)" ]
+          target/debug/workmode.exe --help
+
+  dependencias:
+    name: Dependências
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+
+  privacidade:
+    name: Privacidade
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      # Em um PR, HEAD é o merge de teste do GitHub: mostra com que e-mail a integração seria gravada
+      - run: python3 tests/privacidade.py HEAD --evento "$GITHUB_EVENT_PATH"
+      - name: gitleaks
+        run: >
+          docker run --rm --network none -v "$PWD:/repo:ro"
+          ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --redact --no-banner --log-opts=HEAD

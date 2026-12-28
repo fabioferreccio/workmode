@@ -16,7 +16,9 @@ docker run --rm -v "$PWD:/repo:ro" mcr.microsoft.com/powershell:latest pwsh -NoP
   cargo fmt --check; cargo clippy -q --locked --all-targets -- -D warnings; cargo test -q --locked
   cargo build -q --locked --release --target x86_64-pc-windows-gnu -p workmode
   ls target/x86_64-pc-windows-gnu/release/workmode.exe > /dev/null; echo "rust: OK (testes e executável do Windows)"'; } > "$OUT/4" 2>&1 & rust=$!
+docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color=false > "$OUT/5" 2>&1 \
+  && echo "actionlint: OK" >> "$OUT/5" & actions=$!
 code=0
-for pid in $lint $bash $pester $rust; do wait "$pid" || code=1; done
-cat "$OUT"/[1234]
+for pid in $lint $bash $pester $rust $actions; do wait "$pid" || code=1; done
+cat "$OUT"/[12345]
 exit $code

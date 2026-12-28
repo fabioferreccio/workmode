@@ -61,7 +61,7 @@ O `-DryRun` só mostra o que mudaria. Para aplicar, siga o [guia de instalação
 ## Testes
 
 ```bash
-tests/run.sh            # rápidos: shellcheck, bats, Pester, Rust, documentação e versão, em contêineres
+tests/run.sh            # rápidos: shellcheck, actionlint, bats, Pester, Rust, documentação e versão, em contêineres
 tests/container/run.sh  # instalação real, duas vezes, em um Ubuntu descartável
 ```
 

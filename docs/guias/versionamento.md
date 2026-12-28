@@ -25,6 +25,20 @@ git branch -d feat/listar-sessoes
 
 Com repositório remoto, o PR substitui o `merge`: use "Rebase and merge".
 
+Todo PR passa sozinho por quatro conferências: **Testes**, **Rust no Windows**, **Dependências** e **Privacidade**. A de
+privacidade olha também o merge de teste que o GitHub cria: se ela falhar em "committer" ou "autor", o e-mail da conta está exposto.
+Ligue **Settings → Emails → Keep my email addresses private**, feche e reabra o PR.
+
+Para conferir antes do push, com um arquivo **fora do repositório** listando os nomes e e-mails que não podem aparecer:
+
+```bash
+python3 tests/privacidade.py HEAD --termos ~/termos-particulares.txt
+```
+
+### Tornar as conferências obrigatórias
+Uma vez, por quem administra o repositório, depois que elas rodarem pela primeira vez: **Settings → Branches → main → Require
+status checks to pass**, e marque as quatro.
+
 ## Lançar uma versão
 
 1. Veja o que entrou desde a última tag:
