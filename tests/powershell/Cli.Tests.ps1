@@ -1,9 +1,9 @@
-﻿# O PowerShell que a CLI em Rust executa, com o Windows simulado.
+﻿# O PowerShell que o platform/ em Rust executa, com o Windows simulado.
 
-Describe 'medição da CLI' {
+Describe 'medição de memória' {
     BeforeAll {
         function Get-CimInstance { param($ClassName) }
-        $fonte = [IO.File]::ReadAllText([IO.Path]::Combine($PSScriptRoot, '..', '..', 'cli', 'src', 'windows.rs'))
+        $fonte = [IO.File]::ReadAllText([IO.Path]::Combine($PSScriptRoot, '..', '..', 'platform', 'src', 'windows.rs'))
         if ($fonte -notmatch '(?s)const MEASURE: &str = "(.*?)";') { throw 'MEASURE não encontrado em windows.rs' }
         # No Rust, "\" no fim da linha emenda com a próxima
         $script:Medir = [scriptblock]::Create(($Matches[1] -replace '\\\r?\n\s*', ''))

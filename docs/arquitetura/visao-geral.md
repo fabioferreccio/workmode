@@ -8,7 +8,7 @@ Windows   setup.ps1 ──► components/windows/lib/runner.ps1
                           └─ user/     (conta atual)
                                └─ linux.ps1 ──► wsl.exe
 Linux                                             └─► components/linux/setup.sh ──► steps/
-CLI       cli/ ──► core/ ──► Platform: cli/src/windows.rs ──► wsl.exe, PowerShell e Ollama
+CLI       cli/ ──► core/ (regras) e platform/ ──► wsl.exe, PowerShell e Ollama
 Todos leem o mesmo perfil, validado por schema/profile.schema.json
 ```
 

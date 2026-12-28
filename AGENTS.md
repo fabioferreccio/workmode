@@ -16,8 +16,9 @@ Projeto **Workmode**: prepara e, a partir da Fase 2, liga e desliga um ambiente 
 | `components/windows/lib/` | Funções comuns e laço `check → apply → check` |
 | `components/linux/setup.sh` | Entrada no Linux |
 | `components/linux/steps/` | Um arquivo por componente |
-| `core/` | Regras em Rust: perfil, estado e planos. Não toca no sistema |
-| `cli/` | Comando `workmode`: argumentos, texto e JSON. `windows.rs` traz as regras do Windows; `system.rs`, o contato com o sistema |
+| `core/` | Regras em Rust: perfil, estado, planos, ciclo de uma ação e textos. Não toca no sistema |
+| `platform/` | Acesso ao sistema, usado pela CLI e pela bandeja. `windows.rs` traz as regras do Windows; `system.rs`, o contato direto |
+| `cli/` | Comando `workmode`: argumentos, pergunta no terminal e JSON |
 | `schema/profile.schema.json` | Formato do perfil, lido por Bash, PowerShell e Rust |
 | `config/*.example.json` | Perfis de exemplo; os reais ficam fora do Git |
 | `tests/` | Testes rápidos e E2E |

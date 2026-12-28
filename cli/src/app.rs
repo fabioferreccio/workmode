@@ -1,7 +1,8 @@
 use crate::args::{self, Options, Request};
 use serde::Serialize;
 use std::io::Write;
-use workmode_core::{Action, Command, Plan, Platform, Profile, Snapshot, State, Usage, plan};
+use workmode_core::text::{self, Limit};
+use workmode_core::{Consent, Finish, Plan, Platform, Prepared, Profile, Snapshot, State, Step, Usage};
 
 const VERSION: &str = include_str!("../../VERSION");
 
@@ -110,129 +111,77 @@ fn execute(options: &Options, open: Open, confirm: Confirm, out: &mut dyn Write)
         .map_err(|e| format!("não foi possível ler o perfil {}: {e}", options.profile))?;
     let profile = Profile::parse(&text).map_err(|errors| format!("perfil inválido:\n{}", errors.join("\n")))?;
     let mut platform = open(&profile)?;
-    let now = platform.query()?;
+    let mut say = |lines: Vec<String>| lines.iter().for_each(|line| _ = writeln!(out, "{line}"));
 
     let Some(command) = options.command else {
+        let now = platform.query()?;
         let usage = platform.measure()?;
-        show_status(out, &now, &profile, &usage);
-        let notes = now.notes(&profile, &usage);
-        for note in &notes {
-            writeln!(out, "Atenção: {note}.").ok();
-        }
+        say(text::status(&now, &profile, &usage, Limit::NONE));
         let mut report = Report::new(Outcome::Done);
         report.state = Some(now.state(&profile));
+        report.notes = now.notes(&profile, &usage);
         report.snapshot = Some(now);
         report.usage = Some(usage);
-        report.notes = notes;
         return Ok(report);
     };
 
-    let plan = plan(command, &now, &profile).map_err(|refusal| refusal.to_string())?;
-    let finish = |result, plan| {
+    let prepared = Prepared::new(command, platform.as_ref(), &profile)?;
+    let finish = |result| {
         let mut report = Report::new(result);
-        report.plan = Some(plan);
-        Ok(report)
+        report.plan = Some(prepared.plan.clone());
+        report
     };
-    if plan.actions.is_empty() {
-        writeln!(out, "Nada a fazer.").ok();
-        return finish(Outcome::Nothing, plan);
+    if prepared.is_nothing() {
+        say(vec![text::NOTHING.into()]);
+        return Ok(finish(Outcome::Nothing));
     }
-    show_plan(out, command, &now, &plan);
+    say(text::plan(&prepared, Limit::NONE));
     if options.dry_run {
-        writeln!(out, "Simulação: nada foi alterado.").ok();
-        return finish(Outcome::Planned, plan);
+        say(vec!["Simulação: nada foi alterado.".into()]);
+        return Ok(finish(Outcome::Planned));
     }
-    if plan.needs_confirmation && !options.yes {
+    let mut consent = Consent::NotAsked;
+    if prepared.plan.needs_confirmation && !options.yes {
         match if options.json { None } else { confirm("Continuar?") } {
             None => {
-                writeln!(out, "Falta confirmar: repita com --yes. Nada foi alterado.").ok();
-                let mut report = Report::new(Outcome::NeedsConfirmation);
-                report.snapshot = Some(now);
-                report.plan = Some(plan);
+                say(vec!["Falta confirmar: repita com --yes. Nada foi alterado.".into()]);
+                let mut report = finish(Outcome::NeedsConfirmation);
+                report.snapshot = Some(prepared.now.clone());
                 return Ok(report);
             }
             Some(false) => {
-                writeln!(out, "Cancelado. Nada foi alterado.").ok();
-                return finish(Outcome::Cancelled, plan);
+                say(vec!["Cancelado. Nada foi alterado.".into()]);
+                return Ok(finish(Outcome::Cancelled));
             }
-            Some(true) if platform.query()? != now => {
-                writeln!(out, "O ambiente mudou desde a lista acima. Nada foi alterado; rode de novo.").ok();
-                return finish(Outcome::Changed, plan);
+            Some(true) => consent = Consent::Seen,
+        }
+    }
+
+    let mut progress = |step: Step| {
+        let arrow = if matches!(step, Step::Action(_)) { "-> " } else { "" };
+        say(vec![format!("{arrow}{step}")]);
+    };
+    match prepared.run(platform.as_mut(), consent, &mut progress)? {
+        Finish::Changed => {
+            say(vec![text::CHANGED.into()]);
+            Ok(finish(Outcome::Changed))
+        }
+        Finish::Failed { completed, error } => {
+            let mut report = finish(Outcome::Failed);
+            report.error = Some(error);
+            report.completed = Some(completed);
+            Ok(report)
+        }
+        Finish::Done { memory } => {
+            let mut report = finish(Outcome::Done);
+            report.completed = Some(prepared.plan.actions.len());
+            if let Some(memory) = memory {
+                say(text::memory(&memory));
+                report.gained_mb = Some(memory.gained_mb);
+                report.usage = Some(memory.usage);
             }
-            Some(true) => {}
+            Ok(report)
         }
-    }
-
-    // A medição é informativa: se falhar, não impede ligar nem desligar.
-    let before = platform.measure().ok();
-    for (done, action) in plan.actions.iter().enumerate() {
-        writeln!(out, "-> {action}").ok();
-        if let Err(reason) = platform.execute(action) {
-            let mut report = Report::new(Outcome::Failed);
-            report.error = Some(format!(
-                "falha ao {action}: {reason}. As etapas seguintes não foram executadas; veja como ficou com o status. \
-                 Repetir o comando é seguro"
-            ));
-            report.completed = Some(done);
-            report.plan = Some(plan);
-            return Ok(report);
-        }
-    }
-    let mut report = Report::new(Outcome::Done);
-    let terminated = plan.actions.iter().any(|action| matches!(action, Action::TerminateDistro { .. }));
-    let after = if terminated {
-        writeln!(out, "Distro encerrada. Esperando a memória voltar; pode levar 2 minutos.").ok();
-        platform.measure_after_off()
-    } else {
-        platform.measure()
-    };
-    if let (Some(before), Ok(after)) = (before, after) {
-        let gained = before.gained_mb(&after);
-        writeln!(out, "Memória disponível: {gained:+} MB").ok();
-        if terminated && after.vm_resident_mb > 0 {
-            writeln!(out, "A VM do WSL ainda ocupa {} MB. Confira depois com o status.", after.vm_resident_mb).ok();
-        }
-        report.gained_mb = Some(gained);
-        report.usage = Some(after);
-    }
-    report.completed = Some(plan.actions.len());
-    report.plan = Some(plan);
-    Ok(report)
-}
-
-fn show_status(out: &mut dyn Write, now: &Snapshot, profile: &Profile, usage: &Usage) {
-    let state = match now.state(profile) {
-        State::Off => "Desligado",
-        State::On => "Ligado",
-        State::Paused => "Pausado",
-    };
-    writeln!(out, "{state} | distro {}", profile.wsl.distro).ok();
-    writeln!(out, "Memória: VM {} MB, disponível no sistema {} MB", usage.vm_resident_mb, usage.available_mb).ok();
-    show_inventory(out, now);
-}
-
-fn show_inventory(out: &mut dyn Write, now: &Snapshot) {
-    let containers: Vec<_> = now.containers.iter().map(|c| c.name.as_str()).collect();
-    let sessions: Vec<_> = now.sessions.iter().map(|s| s.name.as_str()).collect();
-    let models: Vec<_> = now.models.iter().map(String::as_str).collect();
-    let distros: Vec<_> = now.other_distros.iter().map(String::as_str).collect();
-    let lists = [("Contêineres", containers), ("Sessões", sessions), ("Modelos", models), ("Outras distros", distros)];
-    for (title, items) in lists.iter().filter(|(_, items)| !items.is_empty()) {
-        writeln!(out, "{title}: {}", items.join(", ")).ok();
-    }
-}
-
-fn show_plan(out: &mut dyn Write, command: Command, now: &Snapshot, plan: &Plan) {
-    if command == Command::Off {
-        writeln!(out, "Aberto agora:").ok();
-        show_inventory(out, now);
-    }
-    writeln!(out, "Será feito:").ok();
-    for action in &plan.actions {
-        writeln!(out, "  - {action}").ok();
-    }
-    for warning in &plan.warnings {
-        writeln!(out, "Atenção: {warning}.").ok();
     }
 }
 

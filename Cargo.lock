@@ -137,6 +137,7 @@ dependencies = [
  "serde",
  "serde_json",
  "workmode-core",
+ "workmode-platform",
 ]
 
 [[package]]
@@ -146,6 +147,14 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "workmode-platform"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "workmode-core",
 ]
 
 [[package]]

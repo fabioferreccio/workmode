@@ -1,10 +1,13 @@
 //! Regras do Workmode. Nada aqui toca no sistema: quem consulta e altera é uma [`Platform`].
 
+pub mod cycle;
 pub mod inventory;
 pub mod plan;
 pub mod profile;
 pub mod state;
+pub mod text;
 
+pub use cycle::{Consent, Finish, Memory, Prepared, Step};
 pub use plan::{Action, Command, Plan, Refusal, plan};
 pub use profile::Profile;
 pub use state::{Container, Distro, Session, SessionKind, Snapshot, State, Usage};
