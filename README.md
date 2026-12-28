@@ -4,13 +4,13 @@
 
 O Workmode vive na bandeja do sistema e na CLI para separar trabalho e lazer na mesma máquina. Com um clique, sobe ou
 encerra todo o seu ambiente de desenvolvimento e IA (WSL dedicada, Docker, agentes e Ollama),
-devolvendo RAM, CPU e VRAM ao fim do expediente com métricas em tempo real.
+devolvendo RAM, CPU e VRAM ao fim do expediente e mostrando o consumo de memória na bandeja.
 
 > **One click to enter work mode. One click to get your PC back.**
 >
 > Workmode lives in your system tray and CLI to keep work and personal life cleanly separated on the same machine. With a
 > single click, start or shut down your entire dev and AI stack (dedicated WSL, Docker, AI agents, and Ollama),
-> reclaiming RAM, CPU, and VRAM when you clock out, with real-time resource stats.
+> reclaiming RAM, CPU, and VRAM when you clock out, with memory usage shown right in the tray.
 
 ## Situação
 
@@ -19,11 +19,11 @@ Os textos acima descrevem o produto planejado. Uso próprio e da equipe da back.
 **Hoje (Fase 1):** prepara o Windows 11 com WSL2, Docker com GPU, Ollama, Maestri, agentes de IA, Git e `rag-local`.
 Pode rodar quantas vezes quiser: só mexe no que falta.
 
-**Em construção (Fase 2):** a [CLI `workmode`](docs/referencia/cli.md). `status`, `on`, `pause` e `off` estão implementados, mas só
-foram testados com um ambiente simulado. Falta a prova em um Windows real.
+**Em construção (Fases 2 e 3):** a [CLI `workmode`](docs/referencia/cli.md) e a [bandeja](docs/guias/usar-a-bandeja.md). Estão
+implementadas, mas só foram testadas com um ambiente simulado: a bandeja nunca foi aberta em um Windows real. As provas serão
+feitas [em bloco](docs/decisoes/0014-validacao-real-em-bloco.md), antes de qualquer versão final.
 
-**Ainda não existe:** app de bandeja e métricas (Fase 3), instalador (Fase 4), Linux nativo e
-macOS. O quanto de memória volta ao desligar ainda precisa ser provado na [Fase 0](docs/planos/fase-0-checklist.md).
+**Ainda não existe:** instalador (Fase 4), Linux nativo e macOS. O quanto de memória volta ao desligar ainda precisa ser provado na [Fase 0](docs/planos/fase-0-checklist.md).
 
 ## Começar
 
@@ -48,9 +48,9 @@ O `-DryRun` só mostra o que mudaria. Para aplicar, siga o [guia de instalação
 | Baixar uma versão e conferir | [Baixar e conferir](docs/guias/baixar-e-conferir.md) |
 | Editar o perfil ou escolher componentes | [Perfil e componentes](docs/referencia/perfil-e-componentes.md) |
 | Fazer as provas em VM (Fase 0) | [Guia da VM](docs/guias/fase-0-vm.md) |
-| Ligar e desligar o ambiente | [Usar a CLI](docs/guias/usar-a-cli.md) |
+| Ligar e desligar o ambiente | [Usar a bandeja](docs/guias/usar-a-bandeja.md) ou [usar a CLI](docs/guias/usar-a-cli.md) |
 | Conhecer a CLI | [Referência da CLI](docs/referencia/cli.md) |
-| Entender o projeto | [Arquitetura](docs/arquitetura/visao-geral.md) |
+| Entender o projeto | [Arquitetura](docs/arquitetura/visao-geral.md) e [arquitetura da bandeja](docs/arquitetura/bandeja.md) |
 | Saber por que é assim | [Decisões](docs/decisoes/README.md) e [estudo de viabilidade](docs/arquitetura/estudo-dem-006.md) |
 | Contribuir | [Guia de contribuição](CONTRIBUTING.md) e [versionamento](docs/guias/versionamento.md) |
 | Saber o que mudou | [CHANGELOG](CHANGELOG.md) |
