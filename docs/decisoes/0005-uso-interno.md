@@ -1,6 +1,6 @@
 # 0005: uso interno, sem assinatura paga
 
-- **Situação:** aceita
+- **Situação:** aceita; licença e abertura do código definidas pela [0012](0012-codigo-publico-com-licenca-mit.md)
 - **Data:** 2026-12-27
 - **Quem decidiu:** o responsável pelo projeto (D5 da DEM-006)
 

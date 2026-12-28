@@ -9,12 +9,13 @@ situação da antiga.
 | [0002](0002-isolamento-hibrido.md) | Isolamento híbrido, com distro WSL dedicada | Aceita; distro definida pela 0008 |
 | [0003](0003-ordem-dos-sistemas.md) | Windows, depois Linux, depois macOS | Aceita |
 | [0004](0004-tauri-e-rust.md) | Tauri 2 e Rust | Aceita |
-| [0005](0005-uso-interno.md) | Uso próprio e da equipe, sem assinatura paga | Aceita |
+| [0005](0005-uso-interno.md) | Uso próprio e da equipe, sem assinatura paga | Aceita; licença e abertura definidas pela 0012 |
 | [0006](0006-meta-de-recuperacao.md) | Meta de recuperação de recursos | Aceita |
 | [0007](0007-nome-workmode.md) | Nome Workmode | Aceita |
 | [0008](0008-ubuntu-atual-como-dedicada.md) | `Ubuntu` atual como distro dedicada | Aceita |
 | [0009](0009-adiar-arquivamento-do-legado.md) | Adiar o arquivamento do legado | Aceita |
 | [0010](0010-fluxo-git-e-versionamento.md) | GitHub Flow, Conventional Commits e SemVer | Aceita |
+| [0012](0012-codigo-publico-com-licenca-mit.md) | Código público com licença MIT | Aceita |
 
 ## Modelo
 

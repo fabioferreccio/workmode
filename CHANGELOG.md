@@ -13,6 +13,7 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 - Guia e scripts da Fase 0: criar a VM temporária no Hyper-V, fazer as provas e remover tudo, com o espaço liberado medido.
 
 ### Alterado
+- O código passa a ter licença MIT.
 - A descrição do produto não promete mais modo nativo.
 
 ### Corrigido

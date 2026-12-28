@@ -54,6 +54,10 @@ O `-DryRun` só mostra o que mudaria. Para aplicar, siga o [guia de instalação
 | Saber o que mudou | [CHANGELOG](CHANGELOG.md) |
 | Ver o que vem a seguir | [Fase 0](docs/planos/fase-0-checklist.md) e [Fase 2](docs/planos/fase-2-ciclo-na-cli.md) |
 
+## Licença
+
+[MIT](LICENSE).
+
 ## Testes
 
 ```bash
