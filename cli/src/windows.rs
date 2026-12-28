@@ -9,6 +9,11 @@ use workmode_core::{Action, Distro, Platform, Profile, Snapshot, Usage};
 /// Para consultas. Só passa disso o que travou.
 const QUERY_LIMIT: Duration = Duration::from_secs(30);
 
+/// Para a distro, o Docker e os serviços ficarem prontos. O primeiro `on` pode baixar imagens.
+const BOOT_LIMIT: Duration = Duration::from_secs(60);
+const DOCKER_LIMIT: Duration = Duration::from_secs(120);
+const COMPOSE_LIMIT: Duration = Duration::from_secs(15 * 60);
+
 /// Memória disponível e memória da VM, em MB. São as mesmas medidas da Fase 0 (`tests/fase-0/provas.ps1`).
 const MEASURE: &str = "$ErrorActionPreference = 'Stop'; \
     $free = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1KB; \
@@ -56,6 +61,45 @@ impl<S: System> Windows<S> {
         inventory::parse_processes(&self.in_distro(&inventory::PS_ARGS, QUERY_LIMIT)?)
     }
 
+    /// Abre a sessão que mantém a distro ligada. O `Start-Process` a separa deste comando: ela não segura a saída de quem
+    /// nos chamou (`workmode on | more` travaria) e continua viva quando o terminal fecha.
+    fn hold(&self) -> Result<(), String> {
+        let [shell, option, script, name] = inventory::HOLD_ARGS;
+        // O esquema do perfil só aceita letras, números, ponto, "_" e "-" no nome da distro
+        let command = format!(
+            "$ErrorActionPreference = 'Stop'; Start-Process -FilePath wsl.exe -WindowStyle Hidden \
+             -ArgumentList '-d {} --cd / --exec {shell} {option} \"{script}\" {name}'",
+            self.distro
+        );
+        let output = self.powershell(&command)?;
+        if output.code != 0 {
+            return Err(reason(&output));
+        }
+        self.wait("a distro não ficou ligada", BOOT_LIMIT, || {
+            Ok(self.running()?.iter().any(|name| self.is_ours(name)) && self.processes()?.held)
+        })
+    }
+
+    /// Repete até dar certo. Erro no caminho é normal enquanto algo inicia; no fim do prazo, o último é informado.
+    fn wait(&self, failure: &str, limit: Duration, ready: impl Fn() -> Result<bool, String>) -> Result<(), String> {
+        let start = self.system.now();
+        loop {
+            let result = ready();
+            if result == Ok(true) {
+                return Ok(());
+            }
+            if self.system.now().saturating_sub(start) >= limit {
+                let detail = result.err().map(|error| format!(": {error}")).unwrap_or_default();
+                return Err(format!("{failure} em {} s{detail}", limit.as_secs()));
+            }
+            self.system.sleep(Duration::from_secs(1));
+        }
+    }
+
+    fn powershell(&self, command: &str) -> Result<Output, String> {
+        self.system.run("powershell.exe", &["-NoProfile", "-NonInteractive", "-Command", command], QUERY_LIMIT)
+    }
+
     fn models(&self) -> Result<Vec<String>, String> {
         let Some(text) = self.system.ollama(self.ollama_port, "GET", "/api/ps", "")? else {
             return Ok(vec![]);
@@ -101,8 +145,7 @@ impl<S: System> Platform for Windows<S> {
     }
 
     fn measure(&self) -> Result<Usage, String> {
-        let args = ["-NoProfile", "-NonInteractive", "-Command", MEASURE];
-        let output = self.system.run("powershell.exe", &args, QUERY_LIMIT)?;
+        let output = self.powershell(MEASURE)?;
         let text = String::from_utf8_lossy(&output.stdout);
         let numbers: Vec<u64> = text.split_whitespace().filter_map(|word| word.parse().ok()).collect();
         match numbers[..] {
@@ -113,8 +156,20 @@ impl<S: System> Platform for Windows<S> {
         }
     }
 
-    fn execute(&mut self, _: &Action) -> Result<(), String> {
-        Err("ligar, pausar e desligar ainda não funcionam nesta versão".into())
+    fn execute(&mut self, action: &Action) -> Result<(), String> {
+        match action {
+            Action::HoldDistro { .. } => self.hold(),
+            Action::WaitDocker => self.wait("o Docker não ficou pronto", DOCKER_LIMIT, || {
+                let version = ["timeout", "10", "docker", "version", "--format", "{{.Server.Version}}"];
+                self.in_distro(&version, QUERY_LIMIT).map(|_| true)
+            }),
+            Action::ComposeUp { file } => {
+                self.in_distro(&["docker", "compose", "-f", file, "up", "-d"], COMPOSE_LIMIT).map(|_| ())
+            }
+            Action::StopContainer { .. } | Action::UnloadModel { .. } | Action::TerminateDistro { .. } => {
+                Err("pausar e desligar ainda não funcionam nesta versão".into())
+            }
+        }
     }
 }
 

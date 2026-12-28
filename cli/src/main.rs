@@ -17,7 +17,7 @@ fn open_platform(profile: &Profile) -> Result<Box<dyn Platform>, String> {
     if !cfg!(windows) {
         return Err("o Workmode controla o WSL pelo Windows: rode o workmode.exe; nada foi alterado".into());
     }
-    Ok(Box::new(windows::Windows::new(system::Real, profile)))
+    Ok(Box::new(windows::Windows::new(system::Real::new(), profile)))
 }
 
 /// `None` quando não há terminal para perguntar.

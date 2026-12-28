@@ -1,6 +1,6 @@
 # CLI `workmode`
 
-> **Em construção.** `status` e `--dry-run` já consultam o Windows, mas só foram testados com um WSL simulado. `on`, `pause` e
+> **Em construção.** `status`, `on` e `--dry-run` já funcionam no Windows, mas só foram testados com um WSL simulado. `pause` e
 > `off` ainda **não alteram nada** e saem com código `1`. Acompanhe na [Fase 2](../planos/fase-2-ciclo-na-cli.md).
 
 Roda no Windows. Em outro sistema, só `--version` e `--help` funcionam.
@@ -33,6 +33,20 @@ workmode <status|on|pause|off> --profile <arquivo.json> [--dry-run] [--yes] [--j
 As sessões aparecem só com nomes fixos, como `claude`, `nvim` ou `terminal (2)`: sem usuário, pasta ou argumento. São
 reconhecidos os agentes, editores e terminais listados em `core/src/inventory.rs`; outro programa aberto não aparece, mas o
 `off` também o encerra. Nome de contêiner e caminho do Compose aparecem como estão. A CLI não grava log.
+
+## Como o `on` mantém a distro ligada
+O WSL para a distro quando não há mais nada do Windows aberto nela, mesmo com contêineres rodando. Por isso o `on` abre um
+`wsl.exe` oculto que só espera, reconhecido pelo nome `workmode-hold`. Ele continua vivo depois de fechar o terminal e
+termina com o `off` ou ao sair da conta do Windows.
+
+| Espera | Prazo |
+|---|---|
+| Distro ligada | 60 s |
+| Docker respondendo | 120 s |
+| Cada arquivo do Compose, inclusive baixar imagens | 15 min |
+
+Passou do prazo, o `on` para ali e diz o motivo. Rodar de novo continua de onde parou, sem duplicar nada. O `on` não espera
+cada serviço ficar saudável: só o `docker compose up -d` terminar.
 
 ## Códigos de saída
 

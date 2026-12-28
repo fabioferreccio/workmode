@@ -19,9 +19,20 @@ pub trait System {
     fn run(&self, program: &str, args: &[&str], limit: Duration) -> Result<Output, String>;
     /// Pede algo ao Ollama desta conta. `None` quando ele está fechado.
     fn ollama(&self, port: u16, method: &str, path: &str, body: &str) -> Result<Option<String>, String>;
+    /// Relógio que só anda para a frente.
+    fn now(&self) -> Duration;
+    fn sleep(&self, time: Duration);
 }
 
-pub struct Real;
+pub struct Real {
+    start: Instant,
+}
+
+impl Real {
+    pub fn new() -> Self {
+        Self { start: Instant::now() }
+    }
+}
 
 impl System for Real {
     fn run(&self, program: &str, args: &[&str], limit: Duration) -> Result<Output, String> {
@@ -79,6 +90,14 @@ impl System for Real {
             code => Err(format!("o Ollama recusou o pedido (código {})", code.unwrap_or("ausente"))),
         }
     }
+
+    fn now(&self) -> Duration {
+        self.start.elapsed()
+    }
+
+    fn sleep(&self, time: Duration) {
+        thread::sleep(time);
+    }
 }
 
 fn read_all(source: Option<impl Read + Send + 'static>) -> mpsc::Receiver<Vec<u8>> {
@@ -118,28 +137,31 @@ mod tests {
     #[test]
     fn devolve_codigo_e_as_duas_saidas_mesmo_grandes() {
         let script = "head -c 300000 /dev/zero; echo erro >&2; exit 3";
-        let output = Real.run("sh", &["-c", script], Duration::from_secs(10)).unwrap();
+        let output = Real::new().run("sh", &["-c", script], Duration::from_secs(10)).unwrap();
         assert_eq!((output.code, output.stdout.len(), output.stderr), (3, 300_000, b"erro\n".to_vec()));
     }
     #[test]
     fn programa_que_trava_ou_nao_existe_e_erro() {
         let start = Instant::now();
-        let error = Real.run("sleep", &["30"], Duration::from_millis(100)).unwrap_err();
+        let error = Real::new().run("sleep", &["30"], Duration::from_millis(100)).unwrap_err();
         assert!(error.contains("não respondeu") && start.elapsed() < Duration::from_secs(5));
-        assert!(Real.run("programa-que-nao-existe", &[], Duration::from_secs(1)).is_err());
+        assert!(Real::new().run("programa-que-nao-existe", &[], Duration::from_secs(1)).is_err());
     }
     #[test]
     fn ollama_responde_recusa_ou_esta_fechado() {
         let (port, request) = server("HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n\r\n{\"models\":[]}");
-        assert_eq!(Real.ollama(port, "POST", "/api/x", "{\"a\":1}").unwrap().as_deref(), Some("{\"models\":[]}"));
+        assert_eq!(
+            Real::new().ollama(port, "POST", "/api/x", "{\"a\":1}").unwrap().as_deref(),
+            Some("{\"models\":[]}")
+        );
         let request = request.join().unwrap();
         assert!(request.starts_with("POST /api/x HTTP/1.0\r\n") && request.contains("Content-Length: 7\r\n"));
 
         let (port, request) = server("HTTP/1.0 500 Internal Server Error\r\n\r\n");
-        assert!(Real.ollama(port, "POST", "/", "{}").unwrap_err().contains("500"));
+        assert!(Real::new().ollama(port, "POST", "/", "{}").unwrap_err().contains("500"));
         request.join().unwrap();
 
         // Porta fixa: uma recém-liberada pode seguir aberta, herdada por um programa que outro teste está abrindo
-        assert_eq!(Real.ollama(1, "GET", "/", "").unwrap(), None);
+        assert_eq!(Real::new().ollama(1, "GET", "/", "").unwrap(), None);
     }
 }
