@@ -42,6 +42,9 @@ Com repositório remoto, o PR substitui o `merge`: use "Rebase and merge".
    git describe --exact-match
    ```
 
+O que virá depois da tag, com arquivos para baixar, está no plano da
+[Fase 4](../planos/fase-4-lancamentos-e-instalador-windows.md).
+
 Enviar a tag para um repositório remoto é outro passo e precisa de autorização. Tag criada não se move: se a versão saiu
 errada, lance outra.
 
