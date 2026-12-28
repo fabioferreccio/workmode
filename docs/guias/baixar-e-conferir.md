@@ -1,0 +1,39 @@
+# Baixar e conferir
+
+> **Ainda não há versão com executável para baixar.** A `v0.1.0` traz só o código do setup. Este guia vale a partir da primeira
+> versão com arquivos.
+
+## 1. Baixar
+Na página de [versões](https://github.com/fabioferreccio/workmode/releases), baixe para a mesma pasta o arquivo do seu sistema
+e o `SHA256SUMS`. Use só essa página: não aceite o arquivo por mensagem ou por outro site.
+
+| Arquivo | Para |
+|---|---|
+| `workmode-X.Y.Z-windows-x64.zip` | Windows 11: só a CLI, sem instalar |
+
+## 2. Conferir se o arquivo está inteiro
+No PowerShell, na pasta do download, com o nome do arquivo que você baixou:
+
+```powershell
+$arquivo = 'workmode-X.Y.Z-windows-x64.zip'
+$certo = (Select-String -Path SHA256SUMS -Pattern $arquivo -SimpleMatch).Line.Split(' ')[0]
+(Get-FileHash $arquivo).Hash -eq $certo
+```
+
+`True`: pode seguir. `False`: apague e baixe de novo.
+
+## 3. Conferir de onde ele veio
+Com a [CLI do GitHub](https://cli.github.com) instalada e conectada à sua conta:
+
+```powershell
+gh attestation verify $arquivo --repo fabioferreccio/workmode
+```
+
+Mostra que o arquivo foi gerado por este repositório, no GitHub, e não na máquina de alguém. **Não** diz que o programa é livre de
+defeitos.
+
+## 4. Abrir no Windows
+O Workmode não tem assinatura paga, então o Windows avisa que não reconhece o aplicativo. Se as duas conferências acima passaram,
+escolha **Mais informações → Executar assim mesmo**. Se alguma falhou, não abra.
+
+Depois, veja os comandos na [referência da CLI](../referencia/cli.md).
