@@ -16,6 +16,8 @@ pub trait Platform {
     fn query(&self) -> Result<Snapshot, String>;
     /// Mede o consumo, sem ligar o ambiente.
     fn measure(&self) -> Result<Usage, String>;
+    /// Mede depois do `off`, dando tempo para a memória voltar: a VM só para depois de um tempo ociosa.
+    fn measure_after_off(&self) -> Result<Usage, String>;
     /// Executa uma ação do plano. É o único ponto que altera o sistema.
     fn execute(&mut self, action: &Action) -> Result<(), String>;
 }

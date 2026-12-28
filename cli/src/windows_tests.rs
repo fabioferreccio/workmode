@@ -8,14 +8,23 @@ use workmode_core::{Command, State, plan};
 const IDLE: &str = "1 0 ? /sbin/init\n";
 const BUSY: &str = "1 0 ? /sbin/init\n5 1 ? /usr/bin/dockerd\n8 7 pts/0 -bash\n9 8 pts/0 claude\n";
 
+const MODEL: &str = r#"{"models":[{"name":"bge-m3:latest","size":1}]}"#;
+
 /// O que o computador falso responde e o que foi pedido a ele.
 struct Machine {
     installed: Vec<&'static str>,
     running: Vec<&'static str>,
     processes: String,
     containers: String,
-    ollama: Option<&'static str>,
+    ollama: Option<String>,
     memory: &'static str,
+    /// Contêiner que ignora o pedido de parar.
+    stubborn: &'static str,
+    /// Contêiner que sobe logo depois de outro parar.
+    late: &'static str,
+    /// Quando a VM some, contado a partir do encerramento da última distro.
+    vm_idle: Duration,
+    vm_stops_at: Duration,
     /// Pedido que contém este texto falha.
     fails_on: &'static str,
     calls: Vec<String>,
@@ -65,6 +74,17 @@ impl System for Fake {
                         ..Output::default()
                     }),
                     ["timeout", "10", "docker", "version", ..] => ok("29.10.2"),
+                    ["timeout", _, "docker", "stop", "-t", "-1", name] if *name == machine.stubborn => {
+                        Ok(Output { code: 124, ..Output::default() })
+                    }
+                    ["timeout", _, "docker", "stop", "-t", "-1", name] => {
+                        let prefix = format!("{name}|");
+                        let left = machine.containers.lines().filter(|line| !line.starts_with(&prefix));
+                        machine.containers = left.map(|line| format!("{line}\n")).collect();
+                        let late = machine.late;
+                        machine.containers.push_str(late);
+                        ok("")
+                    }
                     ["docker", "compose", "-f", file, "up", "-d"] => {
                         let line = format!("servico|{file}\n");
                         if !machine.containers.contains(&line) {
@@ -75,23 +95,34 @@ impl System for Fake {
                     _ => panic!("comando inesperado: {command:?}"),
                 }
             }
+            ("wsl.exe", ["--terminate", distro]) => {
+                machine.running.retain(|name| name != distro);
+                machine.processes = IDLE.into();
+                machine.containers.clear();
+                machine.vm_stops_at = machine.clock + machine.vm_idle;
+                ok("")
+            }
             ("powershell.exe", [.., command]) if command.contains("Start-Process") => {
                 machine.running.push("Ubuntu");
                 let hold = format!("20 19 ? {}\n5 1 ? /usr/bin/dockerd\n", inventory::HOLD_ARGS.join(" "));
                 machine.processes.push_str(&hold);
                 ok("")
             }
+            ("powershell.exe", _) if machine.clock < machine.vm_stops_at => ok("6000 2200 3000"),
             ("powershell.exe", _) => ok(machine.memory),
             _ => panic!("pedido inesperado: {call}"),
         }
     }
-    fn ollama(&self, port: u16, method: &str, path: &str, _: &str) -> Result<Option<String>, String> {
+    fn ollama(&self, port: u16, method: &str, path: &str, body: &str) -> Result<Option<String>, String> {
         let mut machine = self.0.borrow_mut();
-        machine.calls.push(format!("ollama {port} {method} {path}"));
+        machine.calls.push(format!("ollama {port} {method} {path}{body}"));
         if machine.fails_on == "ollama" {
             return Err("falha forcada".into());
         }
-        Ok(machine.ollama.map(String::from))
+        if path == "/api/generate" && machine.ollama.is_some() {
+            machine.ollama = Some(r#"{"models":[]}"#.into());
+        }
+        Ok(machine.ollama.clone())
     }
     fn now(&self) -> Duration {
         self.0.borrow().clock
@@ -112,6 +143,10 @@ fn machine() -> Machine {
         containers: String::new(),
         ollama: None,
         memory: "9000 0 0\r\n",
+        stubborn: "",
+        late: "",
+        vm_idle: Duration::from_secs(60),
+        vm_stops_at: Duration::ZERO,
         fails_on: "",
         calls: vec![],
         clock: Duration::ZERO,
@@ -153,7 +188,7 @@ fn com_a_distro_ligada_monta_o_inventario() {
         running: vec!["Ubuntu"],
         processes: BUSY.into(),
         containers: "db|/srv/compose.yaml\n".into(),
-        ollama: Some(r#"{"models":[{"name":"bge-m3:latest","size":1}]}"#),
+        ollama: Some(MODEL.into()),
         ..machine()
     });
     let now = windows.query().unwrap();
@@ -177,7 +212,7 @@ fn o_que_nao_pode_ser_lido_e_erro_e_nunca_lista_vazia() {
         let error = windows.query().unwrap_err();
         assert!(error.contains("falha forcada"), "{fails_on}: {error}");
     }
-    let (windows, _) = start(Machine { ollama: Some("<html>"), ..machine() });
+    let (windows, _) = start(Machine { ollama: Some("<html>".into()), ..machine() });
     assert!(windows.query().unwrap_err().contains("Ollama"));
 }
 #[test]
@@ -237,4 +272,77 @@ fn on_que_nao_fica_pronto_desiste_e_diz_por_que() {
         let (mut windows, _) = start(Machine { fails_on, ..machine() });
         assert!(follow(&mut windows, Command::On).unwrap_err().contains("falha forcada"), "{fails_on}");
     }
+}
+
+fn working() -> Machine {
+    Machine {
+        running: vec!["Ubuntu", "Debian"],
+        processes: BUSY.into(),
+        containers: "db|/srv/compose.yaml\nweb|\n".into(),
+        ollama: Some(MODEL.into()),
+        ..machine()
+    }
+}
+fn changes(shared: &Rc<RefCell<Machine>>) -> Vec<String> {
+    let words = ["docker stop", "/api/generate", "--terminate", "--shutdown", "--unregister", "kill", "rm "];
+    let calls = shared.borrow().calls.clone();
+    calls.into_iter().filter(|call| words.iter().any(|word| call.contains(word))).collect()
+}
+
+#[test]
+fn off_para_descarrega_e_encerra_so_a_distro_do_perfil() {
+    let (mut windows, shared) = start(working());
+    follow(&mut windows, Command::Off).unwrap();
+    assert_eq!(
+        changes(&shared),
+        [
+            "wsl.exe -d Ubuntu --cd / --exec timeout 30 docker stop -t -1 db",
+            "wsl.exe -d Ubuntu --cd / --exec timeout 30 docker stop -t -1 web",
+            r#"ollama 11434 POST /api/generate{"keep_alive":0,"model":"bge-m3:latest"}"#,
+            "wsl.exe --terminate Ubuntu",
+        ]
+    );
+    assert_eq!(shared.borrow().running, ["Debian"]);
+}
+#[test]
+fn pause_deixa_a_distro_ligada() {
+    let (mut windows, shared) = start(working());
+    follow(&mut windows, Command::Pause).unwrap();
+    let now = windows.query().unwrap();
+    assert_eq!((now.state(&with_service()), now.models.len()), (State::Paused, 0));
+    assert!(!changes(&shared).iter().any(|call| call.contains("--terminate")));
+}
+#[test]
+fn conteiner_que_nao_para_ou_volta_impede_encerrar_a_distro() {
+    let (mut windows, shared) = start(Machine { stubborn: "web", ..working() });
+    let error = follow(&mut windows, Command::Off).unwrap_err();
+    assert!(error.contains("não parou em 30 s") && error.contains("docker kill web"), "{error}");
+    assert_eq!(shared.borrow().running, ["Ubuntu", "Debian"]);
+    assert_eq!(shared.borrow().containers, "web|\n");
+
+    let (mut windows, shared) = start(Machine { late: "novo|\n", ..working() });
+    assert!(follow(&mut windows, Command::Off).unwrap_err().contains("rodando de novo (novo"));
+    assert_eq!(shared.borrow().running, ["Ubuntu", "Debian"]);
+}
+#[test]
+fn encerrar_o_que_ja_parou_nao_liga_a_distro_de_novo() {
+    let (mut windows, shared) = start(machine());
+    windows.execute(&Action::TerminateDistro { distro: "Ubuntu".into() }).unwrap();
+    assert!(changes(&shared).is_empty() && shared.borrow().running.is_empty());
+}
+#[test]
+fn depois_do_off_espera_a_vm_parar_para_medir() {
+    let (mut windows, shared) = start(Machine { running: vec!["Ubuntu"], ..working() });
+    follow(&mut windows, Command::Off).unwrap();
+    assert_eq!(windows.measure_after_off().unwrap().available_mb, 9000);
+    assert_eq!(shared.borrow().clock, Duration::from_secs(60));
+
+    // Com outra distro ligada, ou com a VM que não para, mede assim mesmo
+    let (mut windows, shared) = start(working());
+    follow(&mut windows, Command::Off).unwrap();
+    assert_eq!(windows.measure_after_off().unwrap().vm_resident_mb, 2200);
+    assert_eq!(shared.borrow().clock, Duration::ZERO);
+    let (mut windows, _) = start(Machine { running: vec!["Ubuntu"], vm_idle: Duration::from_secs(999), ..working() });
+    follow(&mut windows, Command::Off).unwrap();
+    assert_eq!(windows.measure_after_off().unwrap().vm_resident_mb, 2200);
 }

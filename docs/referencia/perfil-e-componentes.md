@@ -11,9 +11,10 @@ recusados. Os perfis reais ficam fora do Git.
 - `workspace`: nome da empresa, responsável pelo painel e pastas. Um `AGENTS.md` existente nunca é trocado.
 - `workspace.areas[].gitName/gitEmail`: identidade do Git só para aquela pasta.
 - `linux.codexDangerFullAccess`: `true` remove o sandbox do Codex. Ligue só se precisar do Maestri dentro dele.
-- `lifecycle`: opcional, usado só pela [CLI](cli.md) (ainda em construção).
-  - `composeFiles`: arquivos `.yml`/`.yaml` do Docker Compose que o `on` subirá, com o caminho completo dentro da distro. Padrão: nenhum.
-  - `stopTimeoutSeconds`: prazo para cada contêiner parar, de 1 a 600. Padrão: 30.
+- `lifecycle`: opcional, usado só pela [CLI](cli.md).
+  - `composeFiles`: arquivos `.yml`/`.yaml` do Docker Compose que o `on` sobe, com o caminho completo dentro da distro. Padrão: nenhum.
+  - `stopTimeoutSeconds`: prazo para cada contêiner parar, de 1 a 600. Padrão: 30. Quem passa do prazo não é morto; o comando
+    para e avisa.
 - `machine.edgePolicies`: vale para todas as contas, e o Edge passa a mostrar "gerenciado pela sua organização".
 
 Exceções às versões testadas: o `agy` só oferece a versão atual, e o apt usa a atual quando a testada saiu do
