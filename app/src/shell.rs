@@ -110,9 +110,8 @@ impl Tray {
 }
 
 impl Screen for Tray {
-    fn show(&self, menu: &Menu) {
-        // Falha ao desenhar não tem a quem avisar; a próxima atualização tenta de novo
-        self.draw(menu).ok();
+    fn show(&self, menu: &Menu) -> bool {
+        self.draw(menu).is_ok()
     }
 
     fn tell(&self, text: &str) {

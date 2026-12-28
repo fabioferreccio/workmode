@@ -38,10 +38,13 @@ impl Watch {
         if self.held { Look::Full } else { Look::Light }
     }
 
+    /// Com outra operação em andamento, a consulta é sempre leve, e a próxima volta a ser como seria.
     pub fn look(&mut self, look: Look, platform: &dyn Platform, profile: &Profile) -> Result<View, String> {
-        self.held = false;
+        let held = std::mem::take(&mut self.held);
+        // Entrar na distro enquanto outro programa a desliga poderia ligá-la de novo
+        let busy = platform.lock().is_err();
         let usage = platform.measure()?;
-        if look == Look::Full {
+        if look == Look::Full && !busy {
             let now = platform.query()?;
             self.held = now.distro == Distro::Running && now.held;
             let notes = now.notes(profile, &usage);
@@ -49,6 +52,7 @@ impl Watch {
         }
         let Glance { distro, other_distros } = platform.glance()?;
         if distro == Distro::Running {
+            self.held = held && busy;
             return Ok(View { state: State::On, usage, notes: vec![], snapshot: None });
         }
         let stopped = Snapshot {
