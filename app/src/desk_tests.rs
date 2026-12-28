@@ -80,6 +80,8 @@ struct World {
     fails_at: Option<usize>,
     /// Consultas que entraram na distro.
     entered: usize,
+    /// Consultas leves.
+    glances: usize,
 }
 
 #[derive(Clone)]
@@ -92,7 +94,8 @@ impl Platform for Fake {
         if world.fails { Err("sem resposta do Docker\ndetalhe".into()) } else { Ok(world.snapshot.clone()) }
     }
     fn glance(&self) -> Result<Glance, String> {
-        let world = self.0.lock().unwrap();
+        let mut world = self.0.lock().unwrap();
+        world.glances += 1;
         if world.fails {
             return Err("sem resposta do WSL\ndetalhe".into());
         }
@@ -182,6 +185,7 @@ fn setup(distro: Distro) -> Setup {
         done: vec![],
         fails_at: None,
         entered: 0,
+        glances: 0,
     }));
     let screen = FakeScreen::default();
     let (seen, during) = (screen.0.clone(), screen.1.clone());
@@ -454,15 +458,22 @@ fn depois_de_uma_pausa_longa_atualiza_uma_vez_e_segue() {
     let mut tray = with_profile(Distro::Running);
     let (send, clicks) = mpsc::channel();
     let world = tray.world.clone();
+    // Espera duas consultas novas: a segunda com certeza começou depois da mudança anterior
+    let two_looks = |world: &Mutex<World>| {
+        let start = world.lock().unwrap().glances;
+        while world.lock().unwrap().glances < start + 2 {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    };
     let computer = std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(100));
+        two_looks(&world);
         world.lock().unwrap().fails = true;
-        std::thread::sleep(Duration::from_millis(200));
+        two_looks(&world);
         world.lock().unwrap().fails = false;
-        std::thread::sleep(Duration::from_millis(200));
+        two_looks(&world);
         drop(send);
     });
-    tray.desk.run(&clicks, Duration::from_millis(20));
+    tray.desk.run(&clicks, Duration::from_millis(5));
     computer.join().unwrap();
     let headlines: Vec<_> = tray.seen.borrow().menus.iter().map(|menu| menu.headline.clone()).collect();
     assert_eq!(headlines.len(), 3, "{headlines:?}");
