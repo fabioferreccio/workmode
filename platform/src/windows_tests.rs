@@ -3,7 +3,7 @@
 use super::*;
 use std::cell::RefCell;
 use std::rc::Rc;
-use workmode_core::{Command, State, plan};
+use workmode_core::{Command, Look, State, Watch, plan};
 
 const IDLE: &str = "1 0 ? /sbin/init\n";
 const BUSY: &str = "1 0 ? /sbin/init\n5 1 ? /usr/bin/dockerd\n8 7 pts/0 -bash\n9 8 pts/0 claude\n";
@@ -405,4 +405,51 @@ fn queda_em_qualquer_ponto_do_pause_ou_do_on_nao_perde_dados_e_repetir_conclui()
     assert!(crash_everywhere(Command::Pause, working, data_is_safe, paused) > 6);
     let on = |now: &Snapshot| now.held && now.state(&with_service()) == State::On;
     assert!(crash_everywhere(Command::On, machine, data_is_safe, on) > 6);
+}
+
+fn entered(shared: &Rc<RefCell<Machine>>) -> usize {
+    shared.borrow().calls.iter().filter(|call| call.contains("--exec")).count()
+}
+#[test]
+fn acompanhar_por_24_horas_nao_entra_em_distro_ligada_so_por_um_terminal() {
+    let (windows, shared) = start(Machine { running: vec!["Ubuntu"], processes: BUSY.into(), ..machine() });
+    let (mut watch, profile) = (Watch::default(), profile());
+    // A pessoa pediu os detalhes uma vez: só essa consulta entra
+    assert!(watch.look(Look::Full, &windows, &profile).unwrap().snapshot.is_some());
+    let asked = entered(&shared);
+    for _ in 0..24 * 60 {
+        assert_eq!(watch.next(), Look::Light);
+        assert_eq!(watch.look(watch.next(), &windows, &profile).unwrap().state, State::On);
+    }
+    assert_eq!(entered(&shared), asked);
+}
+#[test]
+fn acompanhar_por_completo_so_enquanto_o_workmode_mantem_a_distro_ligada() {
+    let (mut windows, shared) = start(machine());
+    let mut watch = Watch::default();
+    assert_eq!(watch.look(watch.next(), &windows, &with_service()).unwrap().state, State::Off);
+    assert_eq!(entered(&shared), 0);
+    follow(&mut windows, Command::On).unwrap();
+    watch.look(Look::Full, &windows, &with_service()).unwrap();
+    assert_eq!(watch.next(), Look::Full);
+    follow(&mut windows, Command::Pause).unwrap();
+    assert_eq!(watch.look(watch.next(), &windows, &with_service()).unwrap().state, State::Paused);
+
+    // A sessão que mantinha ligada caiu: a consulta que descobre isso é a última a entrar
+    shared.borrow_mut().processes = IDLE.into();
+    watch.look(watch.next(), &windows, &with_service()).unwrap();
+    let last = entered(&shared);
+    watch.look(watch.next(), &windows, &with_service()).unwrap();
+    assert_eq!((watch.next(), entered(&shared)), (Look::Light, last));
+
+    // Erro também volta para a leve
+    shared.borrow_mut().fails_on = "--list";
+    assert!(watch.look(Look::Full, &windows, &with_service()).is_err());
+    assert_eq!(watch.next(), Look::Light);
+}
+#[test]
+fn consulta_leve_explica_a_distro_parada() {
+    let (windows, _) = start(Machine { running: vec!["Debian"], memory: "9000 1800 2000", ..machine() });
+    let view = Watch::default().look(Look::Light, &windows, &profile()).unwrap();
+    assert!(view.state == State::Off && view.notes.join(" ").contains("outra distro (Debian)"));
 }

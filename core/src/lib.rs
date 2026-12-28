@@ -6,11 +6,13 @@ pub mod plan;
 pub mod profile;
 pub mod state;
 pub mod text;
+pub mod watch;
 
 pub use cycle::{Consent, Finish, Memory, Prepared, Step};
 pub use plan::{Action, Command, Plan, Refusal, plan};
 pub use profile::Profile;
 pub use state::{Container, Distro, Session, SessionKind, Snapshot, State, Usage};
+pub use watch::{Glance, Look, View, Watch};
 
 /// Vale enquanto existir. O sistema a solta mesmo se o programa cair.
 pub type Lock = Box<dyn std::any::Any>;
@@ -20,6 +22,8 @@ pub trait Platform {
     /// Lê o estado. Nunca liga o ambiente nem altera nada. Se algo não puder ser lido, é erro:
     /// um inventário incompleto levaria o `off` a encerrar sem avisar.
     fn query(&self) -> Result<Snapshot, String>;
+    /// Consulta só pelo sistema hospedeiro, sem entrar no ambiente: não o liga nem o impede de parar.
+    fn glance(&self) -> Result<Glance, String>;
     /// Mede o consumo, sem ligar o ambiente.
     fn measure(&self) -> Result<Usage, String>;
     /// Mede depois do `off`, dando tempo para a memória voltar: a VM só para depois de um tempo ociosa.

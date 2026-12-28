@@ -4,7 +4,7 @@ use super::*;
 use serde_json::Value;
 use std::cell::RefCell;
 use std::rc::Rc;
-use workmode_core::{Action, Container, Distro, Lock, Session, SessionKind};
+use workmode_core::{Action, Container, Distro, Glance, Lock, Session, SessionKind};
 
 const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../config/primary.example.json");
 
@@ -28,6 +28,10 @@ impl Platform for Fake {
     fn query(&self) -> Result<Snapshot, String> {
         let world = self.0.borrow();
         if world.query_fails { Err("sem resposta do Docker".into()) } else { Ok(world.snapshot.clone()) }
+    }
+    fn glance(&self) -> Result<Glance, String> {
+        let now = self.query()?;
+        Ok(Glance { distro: now.distro, other_distros: now.other_distros })
     }
     fn measure(&self) -> Result<Usage, String> {
         let world = self.0.borrow();
