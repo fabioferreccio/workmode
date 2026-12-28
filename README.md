@@ -19,8 +19,8 @@ Os textos acima descrevem o produto planejado. Uso próprio e da equipe da back.
 **Hoje (Fase 1):** prepara o Windows 11 com WSL2, Docker com GPU, Ollama, Maestri, agentes de IA, Git e `rag-local`.
 Pode rodar quantas vezes quiser: só mexe no que falta.
 
-**Em construção (Fase 2):** a [CLI `workmode`](docs/referencia/cli.md). As regras já existem e são testadas com um ambiente
-simulado, mas `status`, `on`, `pause` e `off` ainda recusam rodar (não consulta, liga nem desliga nada).
+**Em construção (Fase 2):** a [CLI `workmode`](docs/referencia/cli.md). O `status` já consulta o
+Windows, mas só foi testado com um ambiente simulado; `on`, `pause` e `off` ainda não alteram nada.
 
 **Ainda não existe:** app de bandeja e métricas (Fase 3), instalador (Fase 4), Linux nativo e
 macOS. O quanto de memória volta ao desligar ainda precisa ser provado na [Fase 0](docs/planos/fase-0-checklist.md).

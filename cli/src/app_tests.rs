@@ -242,9 +242,10 @@ fn on_e_pause_nao_perguntam_e_repetir_nao_muda_nada() {
     assert_eq!(world.borrow().done.len(), 1);
 }
 #[test]
-fn versao_real_recusa_sem_fingir() {
+#[cfg(not(windows))]
+fn fora_do_windows_recusa_sem_fingir() {
     let args: Vec<String> = ["on", "--profile", PROFILE].map(String::from).to_vec();
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let code = run(&args, &mut crate::open_platform, &mut no_terminal, &mut out, &mut err);
-    assert!(code == 1 && out.is_empty() && String::from_utf8(err).unwrap().contains("ainda não funcionam"));
+    assert!(code == 1 && out.is_empty() && String::from_utf8(err).unwrap().contains("rode o workmode.exe"));
 }

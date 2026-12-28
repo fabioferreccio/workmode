@@ -8,7 +8,7 @@ Windows   setup.ps1 ──► components/windows/lib/runner.ps1
                           └─ user/     (conta atual)
                                └─ linux.ps1 ──► wsl.exe
 Linux                                             └─► components/linux/setup.sh ──► steps/
-CLI       cli/ ──► core/ ──► Platform (Windows: tarefas 4 a 7 da Fase 2)
+CLI       cli/ ──► core/ ──► Platform: cli/src/windows.rs ──► wsl.exe, PowerShell e Ollama
 Todos leem o mesmo perfil, validado por schema/profile.schema.json
 ```
 
@@ -26,6 +26,7 @@ Cada componente passa pelo mesmo laço: **conferir → aplicar → conferir de n
 - Toda alteração passa por um único ponto (`Invoke-Change` ou `change`).
 - Nome e e-mail não aparecem nos logs.
 - Bash, PowerShell e Rust aceitam e recusam os mesmos casos de `lifecycle`.
+- Consultar o estado com a distro parada não entra nela, o que ligaria a VM.
 - Na CLI, a simulação e a execução usam o mesmo plano.
 
 ### Identificadores mantidos

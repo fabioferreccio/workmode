@@ -1,5 +1,7 @@
 mod app;
 mod args;
+mod system;
+mod windows;
 
 use std::io::{self, IsTerminal, Write};
 use std::process::ExitCode;
@@ -11,9 +13,11 @@ fn main() -> ExitCode {
     ExitCode::from(code)
 }
 
-/// A plataforma do Windows chega nas tarefas 4 a 7 da Fase 2. Até lá, a CLI recusa em vez de fingir que fez.
-fn open_platform(_: &Profile) -> Result<Box<dyn Platform>, String> {
-    Err("consultar, ligar e desligar o ambiente ainda não funcionam nesta versão; nada foi alterado".into())
+fn open_platform(profile: &Profile) -> Result<Box<dyn Platform>, String> {
+    if !cfg!(windows) {
+        return Err("o Workmode controla o WSL pelo Windows: rode o workmode.exe; nada foi alterado".into());
+    }
+    Ok(Box::new(windows::Windows::new(system::Real, profile)))
 }
 
 /// `None` quando não há terminal para perguntar.
