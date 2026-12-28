@@ -2,7 +2,7 @@
 
 **Objetivo:** comando `workmode` no Windows que liga, pausa, desliga e mostra o estado do ambiente.
 **Depende de:** [Fase 0](fase-0-checklist.md) aprovada para as tarefas 4 a 8. As tarefas 1 a 3 podem começar antes.
-**Situação:** tarefas 1 a 3 concluídas em 27/12/2026. As tarefas 4 a 7 estão implementadas e testadas com simulação;
+**Situação:** tarefas 1 a 3 concluídas em 27/12/2026. As tarefas 4 a 8 estão implementadas e testadas com simulação;
 a prova real espera a [Fase 0](fase-0-resultados.md), encerrada só em parte.
 
 ## Comandos
@@ -65,7 +65,7 @@ A distro continua em `wsl.distro`, que já existe no perfil. Os acréscimos são
 | 5 ◐ | `status` real no Windows | Com a VM parada, 20 consultas seguidas não a ligam |
 | 6 ◐ | `on` com sessão que mantém a distro ligada | Serviços de pé 30 min sem terminal aberto |
 | 7 ◐ | `pause` e `off` reais | Metas da decisão 0006; Postgres íntegro após 10 ciclos |
-| 8 | Falhas forçadas e guia do usuário | Queda no meio de cada etapa não perde dados e `status` explica o estado |
+| 8 ◐ | Falhas forçadas e guia do usuário | Queda no meio de cada etapa não perde dados e `status` explica o estado |
 
 ✔ concluída · ◐ implementada e testada com simulação, sem a prova real da última coluna.
 
@@ -77,6 +77,18 @@ Cada tarefa é uma branch com testes e documentação.
 - **Contêiner, em todo commit:** planos, regras, JSON e perfis.
 - **VM Windows, antes de concluir a fase:** tarefas 4 a 8. O `wsl.exe` real não roda nos contêineres.
 - **Máquina física com NVIDIA, com autorização:** VRAM em zero após `off`.
+
+### Provas reais que faltam
+Na VM, com o `workmode.exe` gerado pelo [guia](../guias/usar-a-cli.md), depois da Fase 0 aprovada:
+
+| Tarefa | Prova |
+|---|---|
+| 4 | P8 com terminal, editor e agente abertos: tudo o que fechou estava na lista do `off --dry-run` |
+| 5 | Com a VM parada, 20 `status` seguidos: `vmmemWSL` não aparece. Windows em português e em inglês |
+| 6 | `on`, fechar todos os terminais e esperar 30 min: serviços de pé. Também com `on --json` redirecionado, que não pode travar |
+| 7 | 10 ciclos de `on` e `off`: memória da decisão 0006 e `carga.sh conferir` sem erro. Contêiner que ignora o pedido impede o `off` |
+| 7 | `off` chamado de dentro do Ubuntu é recusado |
+| 8 | Encerrar o `workmode.exe` pelo Gerenciador de Tarefas em cada etapa; `status` explica e repetir conclui |
 
 ## Riscos
 | Risco | Resposta |

@@ -13,6 +13,8 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 - `workmode pause` para os contêineres, sem forçar, e descarrega os modelos do Ollama.
 - `workmode off` faz o mesmo, lista o que será fechado, pede confirmação, encerra só a distro do perfil e mostra quanto de
   memória voltou.
+- `workmode status` explica um ambiente que ficou pela metade e diz o que fazer.
+- Guia para gerar e usar a CLI, com solução de problemas.
 - Campo opcional `lifecycle` no perfil: serviços que a CLI vai subir e prazo para parar contêineres. Perfis antigos continuam
   válidos.
 - Guia e scripts da Fase 0: criar a VM temporária no Hyper-V, fazer as provas e remover tudo, com o espaço liberado medido.

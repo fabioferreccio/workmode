@@ -23,6 +23,8 @@ workmode <status|on|pause|off> --profile <arquivo.json> [--dry-run] [--yes] [--j
 | `--yes` | Não pergunta (só `on`, `pause` e `off`). O que não foi salvo na distro se perde |
 | `--json` | Responde em JSON, em uma linha, e nunca pergunta |
 
+Passo a passo e solução de problemas: [usar a CLI](../guias/usar-a-cli.md).
+
 ## O que o `status` consulta
 - **Distros ligadas:** pergunta ao serviço do WSL, que não precisa da VM.
 - **Memória:** contadores do Windows.
@@ -85,6 +87,7 @@ espera, porque a VM não vai parar.
 |---|---|
 | `result` | `done`, `nothing`, `planned`, `needsConfirmation`, `cancelled`, `changed` ou `failed` |
 | `state`, `snapshot`, `usage` | Estado, inventário e consumo |
+| `notes` | No `status`: o que explica um ambiente pela metade e o que fazer |
 | `plan` | `actions`, `warnings` e `needsConfirmation` |
 | `completed` | Quantas ações terminaram |
 | `gainedMb` | Variação da memória disponível no sistema. Pode ser negativa |

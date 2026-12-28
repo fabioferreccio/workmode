@@ -27,6 +27,8 @@ struct Machine {
     vm_stops_at: Duration,
     /// Pedido que contém este texto falha.
     fails_on: &'static str,
+    /// O pedido de número N, a contar de 0, e todos depois dele falham: o Workmode "caiu" ali.
+    dies_at: usize,
     calls: Vec<String>,
     clock: Duration,
     /// Quando a sessão que mantém ligada e o Docker passam a responder.
@@ -49,6 +51,9 @@ impl System for Fake {
         let mut machine = self.0.borrow_mut();
         let call = format!("{program} {}", args.join(" "));
         machine.calls.push(call.clone());
+        if machine.calls.len() > machine.dies_at {
+            return Err("queda forcada".into());
+        }
         if !machine.fails_on.is_empty() && call.contains(machine.fails_on) {
             return Ok(Output { code: 1, stderr: b"falha forcada\n".to_vec(), ..Output::default() });
         }
@@ -116,7 +121,7 @@ impl System for Fake {
     fn ollama(&self, port: u16, method: &str, path: &str, body: &str) -> Result<Option<String>, String> {
         let mut machine = self.0.borrow_mut();
         machine.calls.push(format!("ollama {port} {method} {path}{body}"));
-        if machine.fails_on == "ollama" {
+        if machine.fails_on == "ollama" || machine.calls.len() > machine.dies_at {
             return Err("falha forcada".into());
         }
         if path == "/api/generate" && machine.ollama.is_some() {
@@ -148,6 +153,7 @@ fn machine() -> Machine {
         vm_idle: Duration::from_secs(60),
         vm_stops_at: Duration::ZERO,
         fails_on: "",
+        dies_at: usize::MAX,
         calls: vec![],
         clock: Duration::ZERO,
         held_at: Duration::ZERO,
@@ -345,4 +351,55 @@ fn depois_do_off_espera_a_vm_parar_para_medir() {
     let (mut windows, _) = start(Machine { running: vec!["Ubuntu"], vm_idle: Duration::from_secs(999), ..working() });
     follow(&mut windows, Command::Off).unwrap();
     assert_eq!(windows.measure_after_off().unwrap().vm_resident_mb, 2200);
+}
+
+/// Derruba o comando em cada um dos pedidos ao sistema, um por vez. Devolve quantos pontos de queda testou.
+fn crash_everywhere(
+    command: Command,
+    from: fn() -> Machine,
+    check: fn(&Machine),
+    done: fn(&Snapshot) -> bool,
+) -> usize {
+    for dies_at in 0.. {
+        let (mut windows, shared) = start(Machine { dies_at, ..from() });
+        let result = follow(&mut windows, command);
+        check(&shared.borrow());
+        if result.is_ok() {
+            return dies_at;
+        }
+        // De volta: o status consegue explicar, e repetir o comando termina o serviço
+        shared.borrow_mut().dies_at = usize::MAX;
+        let now = windows.query().unwrap();
+        now.notes(&with_service(), &windows.measure().unwrap());
+        follow(&mut windows, command).unwrap_or_else(|error| panic!("queda em {dies_at}: {error}"));
+        assert!(done(&windows.query().unwrap()), "queda em {dies_at}");
+        check(&shared.borrow());
+    }
+    unreachable!()
+}
+/// O que protege os dados: a distro só é encerrada depois de todos os contêineres pararem, e nada é morto ou apagado.
+fn data_is_safe(machine: &Machine) {
+    let position = |text: &str| machine.calls.iter().position(|call| call.contains(text));
+    if let Some(terminate) = position("--terminate") {
+        for stop in ["docker stop -t -1 db", "docker stop -t -1 web"] {
+            assert!(position(stop).is_some_and(|stop| stop < terminate), "{:?}", machine.calls);
+        }
+    }
+    for forbidden in ["--shutdown", "--unregister", "docker kill", "docker rm", " down", "prune"] {
+        assert_eq!(position(forbidden), None);
+    }
+}
+#[test]
+fn queda_em_qualquer_ponto_do_off_nao_perde_dados_e_repetir_conclui() {
+    let points = crash_everywhere(Command::Off, working, data_is_safe, |now| {
+        now.distro == Distro::Stopped && now.models.is_empty()
+    });
+    assert!(points > 10, "{points}");
+}
+#[test]
+fn queda_em_qualquer_ponto_do_pause_ou_do_on_nao_perde_dados_e_repetir_conclui() {
+    let paused = |now: &Snapshot| now.state(&with_service()) == State::Paused;
+    assert!(crash_everywhere(Command::Pause, working, data_is_safe, paused) > 6);
+    let on = |now: &Snapshot| now.held && now.state(&with_service()) == State::On;
+    assert!(crash_everywhere(Command::On, machine, data_is_safe, on) > 6);
 }
