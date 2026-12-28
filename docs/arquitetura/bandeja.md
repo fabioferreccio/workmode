@@ -65,7 +65,7 @@ andamento.
  Sair (o ambiente continua como está)
 ```
 
-- **As três ações ficam sempre disponíveis.** Se não houver o que fazer, quem responde "nada a fazer" é o `core/`. Esconder itens
+- **Com um perfil válido, as três ações ficam sempre disponíveis.** Se não houver o que fazer, quem responde "nada a fazer" é o `core/`. Esconder itens
   exigiria repetir a regra na interface.
 - **Durante uma operação**, tudo fica desabilitado, inclusive o Sair, e a primeira linha mostra a etapa.
 - **O `off` sempre pergunta**, com o mesmo texto da CLI e os botões `Desligar` e `Cancelar`. Não existe "não perguntar mais".
@@ -95,6 +95,9 @@ afirmar se está pausado. Não há consultas durante uma operação nem duas ao 
 
 ## Dados e permissões
 - Roda como usuário comum, sem porta de rede, sem serviço e sem telemetria.
+- **Primeiro uso:** sem perfil salvo, a bandeja abre o seletor de arquivo. Se a pessoa cancelar, o ícone fica, a primeira linha diz
+  "Escolha um perfil", e só "Trocar perfil…", "Abrir com o Windows" e "Sair" ficam ativos. O mesmo vale para perfil apagado
+  ou inválido.
 - Guarda só o caminho do perfil, na pasta de configuração da conta. O perfil é relido a cada operação.
 - Sem log. Se um dia houver, vale a regra atual: sem nome, e-mail, caminho ou argumento.
 - Sem janela não há página web, nem comandos expostos a JavaScript. As permissões do Tauri para janelas ficam vazias.
