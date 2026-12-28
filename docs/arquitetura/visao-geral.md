@@ -51,6 +51,8 @@ duplicar o bloco em máquinas já configuradas.
 | Agentes, Git, Node | Distro WSL dedicada: a `Ubuntu` atual | [0002](../decisoes/0002-isolamento-hibrido.md) e [0008](../decisoes/0008-ubuntu-atual-como-dedicada.md) |
 | Bancos, filas, APIs | Docker Engine na distro | [0002](../decisoes/0002-isolamento-hibrido.md) |
 
+Desenho proposto da bandeja: [arquitetura da bandeja](bandeja.md).
+
 As pastas `app/`, `installers/` e `components/macos/` serão criadas quando tiverem conteúdo.
 
 ## Limites que orientam o desenho
