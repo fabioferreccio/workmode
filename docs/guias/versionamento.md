@@ -53,6 +53,7 @@ status checks to pass**, e marque as quatro.
    **Lançamento** gera todos os arquivos sem publicar. Baixe o `lancamento` da página da execução e teste. Só integre se passar.
 7. Na `main` atualizada, crie a tag e confira:
    ```bash
+   git switch main && git pull --ff-only
    git tag -a "v$(cat VERSION)" -m "Workmode $(cat VERSION)"
    git describe --exact-match
    ```

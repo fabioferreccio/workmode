@@ -13,7 +13,8 @@ e o `SHA256SUMS`. Use só essa página: não aceite o arquivo por mensagem ou po
 | `workmode-X.Y.Z-windows-x64.zip` | Windows 11: só a CLI, sem instalar |
 
 ## 2. Conferir se o arquivo está inteiro
-No PowerShell, na pasta do download, com o nome do arquivo que você baixou:
+No PowerShell, na pasta do download. Na primeira linha, ponha o nome exato do arquivo que você baixou: troque `X.Y.Z` pela versão e,
+se for o instalador, `.zip` por `-setup.exe`:
 
 ```powershell
 $arquivo = 'workmode-X.Y.Z-windows-x64.zip'
@@ -42,6 +43,8 @@ pronto em um terminal novo.
 
 ## Atualizar e remover
 - **Atualizar:** rode o instalador novo por cima. O perfil continua no lugar e o ambiente ligado não é desligado.
+- Se o instalador oferecer **desinstalar antes de instalar** e você aceitar, marque de novo o **Abrir com o Windows** depois.
 - **Remover:** **Configurações → Aplicativos → Workmode → Desinstalar**. Ficam a distro, os volumes, os modelos e o seu perfil. Se o
   ambiente estiver ligado, ele continua ligado: desligue antes, se quiser a memória de volta.
+- A opção de **apagar os dados do aplicativo** remove só as preferências da bandeja, nunca o perfil nem a distro.
 - Se aparecer que o Workmode está ligando, pausando ou desligando, espere terminar e escolha **Repetir**.
