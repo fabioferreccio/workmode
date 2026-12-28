@@ -52,7 +52,7 @@ O `-DryRun` só mostra o que mudaria. Para aplicar, siga o [guia de instalação
 | Saber por que é assim | [Decisões](docs/decisoes/README.md) e [estudo de viabilidade](docs/arquitetura/estudo-dem-006.md) |
 | Contribuir | [Guia de contribuição](CONTRIBUTING.md) e [versionamento](docs/guias/versionamento.md) |
 | Saber o que mudou | [CHANGELOG](CHANGELOG.md) |
-| Ver o que vem a seguir | [Fase 0](docs/planos/fase-0-checklist.md), [Fase 2](docs/planos/fase-2-ciclo-na-cli.md) e [Fase 3](docs/planos/fase-3-bandeja.md) |
+| Ver o que vem a seguir | [Fase 0](docs/planos/fase-0-checklist.md), [Fase 2](docs/planos/fase-2-ciclo-na-cli.md), [Fase 3](docs/planos/fase-3-bandeja.md), [Fase 4](docs/planos/fase-4-lancamentos-e-instalador-windows.md) e [Fase 5](docs/planos/fase-5-linux.md) |
 
 ## Licença
 
