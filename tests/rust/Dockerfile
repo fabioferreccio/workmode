@@ -1,6 +1,7 @@
 # Compila e testa o Rust, inclusive os executáveis do Windows (sem rodá-los). Contexto: a raiz do projeto.
 FROM rust:1.99.1-slim-trixie
-RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends gcc-mingw-w64-x86-64 > /dev/null \
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends gcc-mingw-w64-x86-64 \
+      libwebkit2gtk-4.1-dev libayatana-appindicator3-dev > /dev/null \
  && rustup component add rustfmt clippy && rustup target add x86_64-pc-windows-gnu
 # Só as dependências, com código vazio no lugar do nosso: esta camada é refeita apenas quando um Cargo.toml ou o Cargo.lock muda
 WORKDIR /deps

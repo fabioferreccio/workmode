@@ -1,6 +1,6 @@
 //! A ligação com o Tauri: ícone, menu e diálogos. Nenhuma decisão aqui; elas estão em `desk`.
 
-use auto_launch::{AutoLaunch, WindowsEnableMode};
+use auto_launch::AutoLaunch;
 use std::path::PathBuf;
 use std::sync::mpsc::{Sender, channel};
 use std::thread;
@@ -8,12 +8,16 @@ use std::time::Duration;
 use tauri::menu::{CheckMenuItem, IsMenuItem, Menu as TrayMenu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::{AppHandle, Manager, RunEvent};
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult};
-use workmode_bandeja::desk::{Click, Desk, Menu, Screen};
+use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+use workmode_bandeja::desk::{Click, Desk, Menu, OPEN_AT_LOGIN, Screen};
 use workmode_core::Command;
 
 const TITLE: &str = "Workmode";
+const ASK_OFF: &str = "Desligar o ambiente?";
 const CONFIRM_OFF: &str = "Desligar";
+/// Argumento da abertura automática: ali ninguém pediu nada, então um problema não abre diálogo.
+#[cfg(target_os = "linux")]
+const AT_LOGIN: &str = "--ao-entrar";
 const REFRESH: Duration = Duration::from_secs(60);
 
 struct Tray {
@@ -37,7 +41,21 @@ pub fn run() {
             let settings = app.path().app_config_dir()?.join("bandeja.json");
             let tray = Tray { app: app.handle().clone(), icon };
             // Consultas e diálogos demoram: fora da thread que desenha o menu
-            thread::spawn(move || Desk::new(tray, Box::new(workmode_platform::open), settings).run(&clicks, REFRESH));
+            thread::spawn(move || {
+                #[cfg(target_os = "linux")]
+                let app = tray.app.clone();
+                let mut desk = Desk::new(tray, Box::new(workmode_platform::open), settings);
+                #[cfg(target_os = "linux")]
+                if !icons::wait(std::env::args().any(|arg| arg == AT_LOGIN)) {
+                    // Sem ícone não há menu: ficar aberto só gastaria memória
+                    if !std::env::args().any(|arg| arg == AT_LOGIN) {
+                        app.dialog().message(desk.without_icon()).title(TITLE).blocking_show();
+                    }
+                    app.exit(0);
+                    return;
+                }
+                desk.run(&clicks, REFRESH);
+            });
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -68,10 +86,15 @@ fn say(app: &AppHandle, text: &str) {
     app.dialog().message(text).title(TITLE).kind(MessageDialogKind::Info).show(|_| {});
 }
 
-/// A entrada em `HKCU\...\Run` aponta para o executável que está aberto agora.
+/// Aponta para o executável que está aberto agora, em `HKCU\...\Run` ou em `~/.config/autostart`.
 fn startup_entry() -> Result<AutoLaunch, String> {
     let program = std::env::current_exe().map_err(|e| e.to_string())?;
-    Ok(AutoLaunch::new(TITLE, &program.to_string_lossy(), WindowsEnableMode::CurrentUser, &[] as &[&str]))
+    let program = program.to_string_lossy();
+    #[cfg(windows)]
+    let entry = AutoLaunch::new(TITLE, &program, auto_launch::WindowsEnableMode::CurrentUser, &[] as &[&str]);
+    #[cfg(target_os = "linux")]
+    let entry = AutoLaunch::new(TITLE, &program, auto_launch::LinuxLaunchMode::XdgAutostart, &[AT_LOGIN]);
+    Ok(entry)
 }
 
 impl Tray {
@@ -92,11 +115,10 @@ impl Tray {
         items.push(Box::new(line()?));
         items.push(Box::new(item("details", "Ver detalhes…", ready)?));
         items.push(Box::new(item("profile", "Trocar perfil…", free)?));
-        let startup = "Abrir com o Windows";
         items.push(Box::new(CheckMenuItem::with_id(
             app,
             "startup",
-            startup,
+            OPEN_AT_LOGIN,
             free,
             menu.opens_with_windows,
             None::<&str>,
@@ -104,7 +126,7 @@ impl Tray {
         items.push(Box::new(item("quit", "Sair (o ambiente continua como está)", free)?));
         let items: Vec<&dyn IsMenuItem<_>> = items.iter().map(AsRef::as_ref).collect();
         self.icon.set_menu(Some(TrayMenu::with_items(app, &items)?))?;
-        // O Windows aceita até 127 caracteres
+        // O Windows aceita até 127 caracteres. O Linux não mostra a dica: lá, tudo está no menu
         self.icon.set_tooltip(Some(format!("{TITLE}: {}", menu.headline).chars().take(120).collect::<String>()))
     }
 }
@@ -118,11 +140,41 @@ impl Screen for Tray {
         say(&self.app, text);
     }
 
+    #[cfg(windows)]
     fn confirm_off(&self, text: &str) -> bool {
+        use tauri_plugin_dialog::{MessageDialogButtons, MessageDialogResult};
         // O primeiro botão é o do Enter: por isso "Cancelar" vem antes, e só o nome exato do outro confirma
         let buttons = MessageDialogButtons::OkCancelCustom("Cancelar".into(), CONFIRM_OFF.into());
-        let dialog = self.app.dialog().message(text).title("Desligar o ambiente?").kind(MessageDialogKind::Warning);
+        let dialog = self.app.dialog().message(text).title(ASK_OFF).kind(MessageDialogKind::Warning);
         dialog.buttons(buttons).blocking_show_with_result() == MessageDialogResult::Custom(CONFIRM_OFF.into())
+    }
+
+    /// Direto no GTK: pelo plugin, Esc e fechar voltam iguais ao segundo botão, que aqui seria o "Desligar".
+    #[cfg(target_os = "linux")]
+    fn confirm_off(&self, text: &str) -> bool {
+        use gtk::ResponseType;
+        use gtk::prelude::*;
+        let (send, answer) = channel();
+        let text = text.to_owned();
+        let shown = self.app.run_on_main_thread(move || {
+            let (flags, kind) = (gtk::DialogFlags::empty(), gtk::MessageType::Warning);
+            let dialog = gtk::MessageDialog::new(None::<&gtk::Window>, flags, kind, gtk::ButtonsType::None, ASK_OFF);
+            dialog.set_title(TITLE);
+            dialog.set_secondary_text(Some(&text));
+            dialog.add_button("Cancelar", ResponseType::Cancel);
+            dialog.add_button(CONFIRM_OFF, ResponseType::Accept);
+            dialog.set_default_response(ResponseType::Cancel);
+            dialog.connect_response(move |dialog, response| {
+                send.send(response == ResponseType::Accept).ok();
+                // Fechar pela janela já a destrói
+                if response != ResponseType::DeleteEvent {
+                    dialog.close();
+                }
+            });
+            dialog.show_all();
+            dialog.present();
+        });
+        shown.is_ok() && answer.recv().unwrap_or(false)
     }
 
     fn pick_profile(&self) -> Option<PathBuf> {
@@ -141,5 +193,46 @@ impl Screen for Tray {
 
     fn quit(&self) {
         self.app.exit(0);
+    }
+}
+
+/// O GNOME só mostra ícones com uma extensão. Quem os mostra se registra no D-Bus.
+#[cfg(target_os = "linux")]
+mod icons {
+    use gtk::gio::{self, prelude::*};
+    use std::thread;
+    use std::time::{Duration, Instant};
+
+    /// Ao entrar na conta, a barra pode demorar mais do que o Workmode para abrir.
+    pub fn wait(at_login: bool) -> bool {
+        let limit = Duration::from_secs(if at_login { 60 } else { 2 });
+        let start = Instant::now();
+        loop {
+            if shown() == Some(true) {
+                return true;
+            }
+            if start.elapsed() >= limit {
+                return false;
+            }
+            thread::sleep(Duration::from_millis(500));
+        }
+    }
+
+    fn shown() -> Option<bool> {
+        const WATCHER: &str = "org.kde.StatusNotifierWatcher";
+        let bus = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE).ok()?;
+        let property = (WATCHER, "IsStatusNotifierHostRegistered").to_variant();
+        let answer = bus.call_sync(
+            Some(WATCHER),
+            "/StatusNotifierWatcher",
+            "org.freedesktop.DBus.Properties",
+            "Get",
+            Some(&property),
+            None,
+            gio::DBusCallFlags::NO_AUTO_START,
+            2000,
+            gio::Cancellable::NONE,
+        );
+        answer.ok()?.child_value(0).as_variant()?.get()
     }
 }

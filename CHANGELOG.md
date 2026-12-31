@@ -23,6 +23,8 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
   válidos.
 - `workmode` no Linux nativo, ainda sem prova em uma máquina real: `status`, `on`, `pause` e `off` controlam só os serviços do
   perfil e os modelos do Ollama. O `off` não encerra terminal, editor, agente nem o Docker. Dentro do WSL, recusa e aponta o Windows.
+- Bandeja no Linux nativo, ainda sem prova em um GNOME real, com o mesmo menu do Windows. Se o ambiente gráfico não mostra ícones,
+  ela explica o que fazer, mostra o estado e fecha.
 - A seção `wsl` do perfil passa a ser opcional, para o Linux nativo. No Windows ela continua obrigatória.
 - Guia e scripts da Fase 0: criar a VM temporária no Hyper-V, fazer as provas e remover tudo, com o espaço liberado medido.
 

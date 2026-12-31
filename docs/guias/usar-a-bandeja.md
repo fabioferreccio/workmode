@@ -51,6 +51,18 @@ Clique no ícone. A primeira linha traz o estado e a memória, atualizados a cad
 **Antes de confirmar o desligamento**, salve o que estiver aberto no Ubuntu, inclusive o que for pessoal. Volumes, imagens,
 contêineres e arquivos salvos ficam.
 
+## No Linux nativo
+Não há pacote com a bandeja. Para gerar, em um Ubuntu com o Rust, `libwebkit2gtk-4.1-dev` e `libayatana-appindicator3-dev`, rode
+`cargo build --locked --release -p workmode-bandeja` e abra o `target/release/workmode-bandeja`. **Não foi provada em um GNOME real.**
+
+- **Desligar ambiente…** para só os contêineres dos serviços do perfil e descarrega os modelos. Terminais, editores, agentes e o
+  computador continuam ligados.
+- **Abrir ao entrar na conta** faz o papel do "Abrir com o Windows".
+- **O ícone não aparece?** A bandeja explica e mostra o estado em uma janela. No GNOME, ative a extensão de ícones
+  ("Ubuntu AppIndicators") e abra de novo. Enquanto isso, a [CLI](usar-a-cli.md) faz tudo.
+
+Para remover, desmarque **Abrir ao entrar na conta**, saia e apague o programa e a pasta `~/.config/dev.workmode.bandeja`.
+
 ## Se algo falhar
 
 | Situação | O que fazer |

@@ -7,6 +7,15 @@ use std::time::Duration;
 use workmode_core::text::{self, Limit};
 use workmode_core::{Command, Consent, Finish, Look, Platform, Prepared, Profile, Usage, Watch};
 
+/// O item que abre a bandeja junto com a conta, como aparece no menu.
+pub const OPEN_AT_LOGIN: &str = if cfg!(windows) { "Abrir com o Windows" } else { "Abrir ao entrar na conta" };
+
+const NO_ICON: &str = "\
+Este ambiente gráfico não está mostrando ícones na barra, e a bandeja do Workmode depende deles.
+
+No GNOME, ative a extensão \"AppIndicator and KStatusNotifierItem Support\" (\"Ubuntu AppIndicators\", no Ubuntu) e abra o \
+Workmode de novo. Sem o ícone, use o comando workmode em um terminal: ele faz tudo o que a bandeja faz.";
+
 /// Quantos itens de cada lista cabem em um diálogo do sistema.
 const LIMIT: Limit = Limit(15);
 
@@ -102,9 +111,9 @@ impl<S: Screen> Desk<S> {
             }
             Click::ToggleOpenWithWindows => {
                 if let Err(error) = self.screen.open_with_windows(!self.screen.opens_with_windows()) {
-                    self.screen.tell(&format!("Não foi possível mudar o \"Abrir com o Windows\": {error}"));
+                    self.screen.tell(&format!("Não foi possível mudar o \"{OPEN_AT_LOGIN}\": {error}"));
                 }
-                // O Windows já inverteu a marca ao clicar: redesenha para ela mostrar o que ficou valendo
+                // O sistema já inverteu a marca ao clicar: redesenha para ela mostrar o que ficou valendo
                 self.shown = None;
                 self.refresh();
             }
@@ -187,6 +196,7 @@ impl<S: Screen> Desk<S> {
             Finish::Failed { error, .. } => format!("Não terminou: {error}."),
             Finish::Done { memory } => {
                 let mut lines = vec![done(command).to_string()];
+                lines.extend(text::left_open(&prepared));
                 // Avisos do que não estava na pergunta: o "pause" não pergunta nada
                 if consent == Consent::NotAsked {
                     lines.extend(text::warnings(&prepared, LIMIT));
@@ -204,6 +214,21 @@ impl<S: Screen> Desk<S> {
     }
 
     fn details(&mut self) {
+        let text = self.status();
+        self.screen.tell(&text);
+        self.refresh();
+    }
+
+    /// Para quando não há onde mostrar o ícone: explica e, já que a pessoa abriu o Workmode, mostra o estado.
+    pub fn without_icon(&mut self) -> String {
+        if settings::load(&self.settings).is_none() {
+            self.choose_profile();
+        }
+        format!("{NO_ICON}\n\nAgora:\n{}", self.status())
+    }
+
+    /// O inventário completo, ou o motivo de não conseguir mostrá-lo.
+    fn status(&mut self) -> String {
         let text = self.profile().map_err(|problem| problem.unwrap_or_else(|| "Escolha um perfil.".into())).and_then(
             |profile| {
                 let platform = self.platform(&profile)?;
@@ -214,8 +239,7 @@ impl<S: Screen> Desk<S> {
                 Ok(text::status(&now, &profile, &view.usage, LIMIT).join("\n"))
             },
         );
-        self.screen.tell(&text.unwrap_or_else(|error| error));
-        self.refresh();
+        text.unwrap_or_else(|error| error)
     }
 
     /// Só troca por um perfil que funciona. Cancelar mantém o atual.
@@ -256,7 +280,8 @@ fn done(command: Command) -> &'static str {
 }
 
 fn headline(state: &str, usage: &Usage) -> String {
-    format!("{state} · VM {} GB · livres {} GB", gigabytes(usage.vm_resident_mb), gigabytes(usage.available_mb))
+    let (what, used) = usage.containers_mb.map_or(("VM", usage.vm_resident_mb), |used| ("contêineres", used));
+    format!("{state} · {what} {} GB · livres {} GB", gigabytes(used), gigabytes(usage.available_mb))
 }
 
 fn gigabytes(megabytes: u64) -> String {

@@ -506,3 +506,53 @@ fn menu_que_nao_foi_desenhado_e_tentado_de_novo() {
     tray.desk.refresh();
     assert_eq!(tray.seen.borrow().menus.len(), 2);
 }
+
+/// O mesmo ambiente falso, como se estivesse direto no Linux: "api" é do perfil e "db" não é.
+#[cfg(not(windows))]
+fn native() -> Setup {
+    let setup = setup(Distro::Native);
+    let mut profile: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(PROFILE).unwrap()).unwrap();
+    profile.as_object_mut().unwrap().remove("wsl");
+    profile["lifecycle"]["composeFiles"] = serde_json::json!(["/srv/api.yaml"]);
+    let path = setup.folder.join("perfil.json");
+    std::fs::write(&path, profile.to_string()).unwrap();
+    settings::save(&setup.settings(), &path).unwrap();
+    {
+        let mut world = setup.world.lock().unwrap();
+        world.snapshot.sessions.clear();
+        world.snapshot.containers.push(Container { name: "api".into(), compose_file: Some("/srv/api.yaml".into()) });
+        world.usage = Usage { available_mb: 9216, containers_mb: Some(1637), ..Usage::default() };
+    }
+    setup
+}
+#[test]
+#[cfg(not(windows))]
+fn no_linux_o_menu_mostra_os_conteineres_e_o_desligar_para_so_o_do_perfil() {
+    let mut tray = native();
+    tray.desk.start();
+    assert_eq!(tray.menu().headline, "Ligado · contêineres 1,6 GB · livres 9,0 GB");
+    tray.desk.click(Click::Run(Command::Off));
+    let asked = tray.seen.borrow().asked_off[0].clone();
+    assert!(asked.contains("parar o contêiner api") && asked.contains("1 contêiner fora"), "{asked}");
+    assert!(tray.done().is_empty(), "Enter, Esc e fechar não desligam");
+
+    tray.seen.borrow_mut().accepts = true;
+    tray.desk.click(Click::Run(Command::Off));
+    assert_eq!(tray.done(), [Action::StopContainer { name: "api".into(), timeout_seconds: 30 }]);
+    assert!(tray.told().contains("Parou 1 contêiner do perfil") && !tray.told().contains("distro"), "{}", tray.told());
+    assert!(tray.menu().headline.starts_with("Desligado"));
+}
+#[test]
+#[cfg(not(windows))]
+fn sem_onde_mostrar_o_icone_explica_e_mostra_o_estado() {
+    let mut tray = native();
+    let text = tray.desk.without_icon();
+    for part in ["AppIndicator", "comando workmode", "Ligado | Linux", "Contêineres: db, api"] {
+        assert!(text.contains(part), "{part}: {text}");
+    }
+    assert!(tray.done().is_empty());
+
+    let mut first = setup(Distro::Native);
+    let text = first.desk.without_icon();
+    assert!(text.contains("Escolha um perfil") && first.seen.borrow().asked_file == 1, "{text}");
+}

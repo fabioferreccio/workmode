@@ -26,7 +26,10 @@ feitas [em bloco](docs/decisoes/0014-validacao-real-em-bloco.md), antes de qualq
 **Em preparação (Fase 4):** o [instalador do Windows](docs/planos/fase-4-lancamentos-e-instalador-windows.md). Ele já é gerado, mas não foi
 provado em um Windows real nem publicado.
 
-**Ainda não existe:** Linux nativo e macOS. O quanto de memória volta ao desligar ainda precisa ser provado na [Fase 0](docs/planos/fase-0-checklist.md).
+**Em preparação (Fase 5):** o [Linux nativo](docs/planos/fase-5-linux.md). A CLI e a bandeja já funcionam em contêiner, com Docker de
+verdade, mas não foram provadas em uma máquina em uso nem publicadas.
+
+**Ainda não existe:** macOS. O quanto de memória volta ao desligar ainda precisa ser provado na [Fase 0](docs/planos/fase-0-checklist.md).
 
 ## Começar
 
