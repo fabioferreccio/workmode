@@ -31,7 +31,7 @@ O `off` **não para o serviço do Docker**, porque exigiria senha de administrad
 ## Tarefas
 Uma branch por tarefa, em ordem, com testes e documentação.
 
-✔ concluída · ◐ em parte. Na 4, falta a prova no GNOME. Na 5, a primeira execução no Actions. Na 6, rodar o Lançamento, que só roda em
+✔ concluída · ◐ em parte. Na 4, falta a prova no GNOME. Na 6, rodar o Lançamento, que só roda em
 uma branch `chore/lancar-X.Y.Z` ou em uma tag. Na 7, o guia existe e faltam as provas.
 
 | # | Tipo | Entrega | Pronto quando |
@@ -40,7 +40,7 @@ uma branch `chore/lancar-X.Y.Z` ou em uma tag. Na 7, o guia existe e faltam as p
 | 2 ✔ | `refactor` | `core/` planeja sem distro. O que é só do WSL sai do caminho comum | Testes do Windows passam sem mudar o esperado; planos do Linux têm teste, inclusive as recusas |
 | 3 ✔ | `feat` | Linux em `platform/`: Docker, Ollama e memória | `status`, `on`, `pause` e `off` passam em contêiner com Docker falso e, no Actions, com Docker real; dentro do WSL, recusa e explica |
 | 4 ◐ | `feat` | Bandeja no Linux, com **tudo no menu** | Menu completo no GNOME do Ubuntu; sem suporte a ícone, abrir pelo lançador explica e mostra o estado |
-| 5 ◐ | `build` | `.deb` com CLI, bandeja, atalho e licenças, gerado no Actions na LTS mais antiga suportada | Instala com `apt` nas duas LTS, em contêiner limpo, sem script que altere o sistema |
+| 5 ✔ | `build` | `.deb` com CLI, bandeja, atalho e licenças, gerado no Actions na LTS mais antiga suportada | Instala com `apt` nas duas LTS, em contêiner limpo, sem script que altere o sistema |
 | 6 ◐ | `ci` | `.deb` no ensaio, no `SHA256SUMS`, no atestado e no Release | Mesmas conferências do Windows, inclusive a de privacidade |
 | 7 ◐ | `docs` | Guia de instalar, atualizar e remover; provas registradas | Todas as provas abaixo com resultado |
 
@@ -58,6 +58,7 @@ uma branch `chore/lancar-X.Y.Z` ou em uma tag. Na 7, o guia existe e faltam as p
 Conferido em 31/12/2026, em contêineres limpos do Ubuntu 24.04 e 26.04, dentro do WSL: instala só com as dependências declaradas,
 atualiza, reinstala, e o `remove` e o `purge` não deixam sobra nem mexem na pasta da pessoa. Não cria conta nem grupo. A CLI e a bandeja
 abrem e recusam rodar ali com explicação. O `lintian` passa. Repetir: `packaging/deb.sh` no Ubuntu 24.04 e `packaging/testar-deb.sh`.
+O mesmo passou no GitHub Actions, fora do WSL: ali a CLI abre e mostra o estado.
 
 ## Testes
 
