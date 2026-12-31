@@ -126,7 +126,7 @@ impl Platform for Fake {
                     sessions: vec![],
                     ..world.snapshot.clone()
                 };
-                world.usage = Usage { available_mb: 12000, vm_resident_mb: 0, vm_private_mb: 0 };
+                world.usage = Usage { available_mb: 12000, ..Usage::default() };
             }
             _ => world.snapshot = Snapshot { distro: Distro::Running, held: true, ..world.snapshot.clone() },
         }
@@ -176,7 +176,7 @@ fn setup(distro: Distro) -> Setup {
         sessions: vec![Session { kind: SessionKind::Editor, name: "nvim".into() }],
         models: vec![],
     };
-    let usage = Usage { available_mb: 10035, vm_resident_mb: 2253, vm_private_mb: 3000 };
+    let usage = Usage { available_mb: 10035, vm_resident_mb: 2253, vm_private_mb: 3000, containers_mb: None };
     let world = Arc::new(Mutex::new(World {
         snapshot,
         usage,

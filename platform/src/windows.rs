@@ -1,19 +1,13 @@
 //! O ambiente no Windows: distro no WSL, Docker dentro dela e Ollama fora.
 
+use crate::common::{self, COMPOSE_LIMIT, DOCKER_LIMIT, DOCKER_VERSION, QUERY_LIMIT, reason};
 use crate::system::{Output, System};
-use serde_json::Value;
 use std::time::Duration;
 use workmode_core::inventory::{self, Processes};
 use workmode_core::{Action, Container, Distro, Glance, Lock, Platform, Profile, Snapshot, Usage};
 
-/// Para consultas. Só passa disso o que travou.
-const QUERY_LIMIT: Duration = Duration::from_secs(30);
-
-/// Para a distro, o Docker e os serviços ficarem prontos. O primeiro `on` pode baixar imagens.
+/// Para a distro ficar pronta.
 const BOOT_LIMIT: Duration = Duration::from_secs(60);
-const DOCKER_LIMIT: Duration = Duration::from_secs(120);
-const COMPOSE_LIMIT: Duration = Duration::from_secs(15 * 60);
-const UNLOAD_LIMIT: Duration = Duration::from_secs(30);
 const TERMINATE_LIMIT: Duration = Duration::from_secs(60);
 /// O padrão documentado para a VM ociosa parar é 60 s.
 const VM_STOP_LIMIT: Duration = Duration::from_secs(120);
@@ -82,27 +76,6 @@ impl<S: System> Windows<S> {
         inventory::parse_containers(&self.in_distro(&inventory::DOCKER_PS_ARGS, QUERY_LIMIT)?)
     }
 
-    /// Pede para parar e espera. O `-1` tira do Docker a ordem de matar no fim do prazo: um banco morto no meio de uma
-    /// gravação é o que se quer evitar. Quem não para fica como está, e a decisão volta para a pessoa.
-    fn stop(&self, name: &str, seconds: u32) -> Result<(), String> {
-        let limit = Duration::from_secs(u64::from(seconds) + 30);
-        let output = self.exec(&["timeout", &seconds.to_string(), "docker", "stop", "-t", "-1", name], limit)?;
-        match output.code {
-            0 => Ok(()),
-            124 => Err(format!(
-                "ele não parou em {seconds} s e continua rodando; veja o motivo com \"docker logs {name}\" ou force com \
-                 \"docker kill {name}\", sabendo que o que ele não gravou se perde"
-            )),
-            _ => Err(reason(&output)),
-        }
-    }
-
-    fn unload(&self, name: &str) -> Result<(), String> {
-        let body = serde_json::json!({ "model": name, "keep_alive": 0 }).to_string();
-        self.system.ollama(self.ollama_port, "POST", "/api/generate", &body)?;
-        self.wait("o modelo continua carregado", UNLOAD_LIMIT, || Ok(!self.models()?.iter().any(|item| item == name)))
-    }
-
     fn terminate(&self) -> Result<(), String> {
         if !self.is_running()? {
             return Ok(());
@@ -137,34 +110,12 @@ impl<S: System> Windows<S> {
         self.wait("a distro não ficou ligada", BOOT_LIMIT, || Ok(self.is_running()? && self.processes()?.held))
     }
 
-    /// Repete até dar certo. Erro no caminho é normal enquanto algo inicia; no fim do prazo, o último é informado.
     fn wait(&self, failure: &str, limit: Duration, ready: impl Fn() -> Result<bool, String>) -> Result<(), String> {
-        let start = self.system.now();
-        loop {
-            let result = ready();
-            if result == Ok(true) {
-                return Ok(());
-            }
-            if self.system.now().saturating_sub(start) >= limit {
-                let detail = result.err().map(|error| format!(": {error}")).unwrap_or_default();
-                return Err(format!("{failure} em {} s{detail}", limit.as_secs()));
-            }
-            self.system.sleep(Duration::from_secs(1));
-        }
+        common::wait(&self.system, failure, limit, ready)
     }
 
     fn powershell(&self, command: &str) -> Result<Output, String> {
         self.system.run("powershell.exe", &["-NoProfile", "-NonInteractive", "-Command", command], QUERY_LIMIT)
-    }
-
-    fn models(&self) -> Result<Vec<String>, String> {
-        let Some(text) = self.system.ollama(self.ollama_port, "GET", "/api/ps", "")? else {
-            return Ok(vec![]);
-        };
-        let unexpected = || "resposta inesperada do Ollama".to_string();
-        let value: Value = serde_json::from_str(&text).map_err(|_| unexpected())?;
-        let list = value["models"].as_array().ok_or_else(unexpected)?;
-        list.iter().map(|model| model["name"].as_str().map(String::from).ok_or_else(unexpected)).collect()
     }
 }
 
@@ -196,7 +147,7 @@ impl<S: System> Platform for Windows<S> {
             other_distros,
             containers: self.containers(&processes)?,
             sessions: processes.sessions,
-            models: self.models()?,
+            models: common::models(&self.system, self.ollama_port)?,
         })
     }
 
@@ -206,7 +157,7 @@ impl<S: System> Platform for Windows<S> {
         let numbers: Vec<u64> = text.split_whitespace().filter_map(|word| word.parse().ok()).collect();
         match numbers[..] {
             [available_mb, vm_resident_mb, vm_private_mb] if output.code == 0 => {
-                Ok(Usage { available_mb, vm_resident_mb, vm_private_mb })
+                Ok(Usage { available_mb, vm_resident_mb, vm_private_mb, containers_mb: None })
             }
             _ => Err(format!("não foi possível medir a memória: {}", reason(&output))),
         }
@@ -229,26 +180,18 @@ impl<S: System> Platform for Windows<S> {
         match action {
             Action::HoldDistro { .. } => self.hold(),
             Action::WaitDocker => self.wait("o Docker não ficou pronto", DOCKER_LIMIT, || {
-                let version = ["timeout", "10", "docker", "version", "--format", "{{.Server.Version}}"];
-                self.in_distro(&version, QUERY_LIMIT).map(|_| true)
+                self.in_distro(&DOCKER_VERSION, QUERY_LIMIT).map(|_| true)
             }),
             Action::ComposeUp { file } => {
                 self.in_distro(&["docker", "compose", "-f", file, "up", "-d"], COMPOSE_LIMIT).map(|_| ())
             }
-            Action::StopContainer { name, timeout_seconds } => self.stop(name, *timeout_seconds),
-            Action::UnloadModel { name } => self.unload(name),
+            Action::StopContainer { name, timeout_seconds } => {
+                common::stop(name, *timeout_seconds, |args, limit| self.exec(args, limit))
+            }
+            Action::UnloadModel { name } => common::unload(&self.system, self.ollama_port, name),
             Action::TerminateDistro { .. } => self.terminate(),
         }
     }
-}
-
-/// Última linha com texto, de preferência a do erro.
-fn reason(output: &Output) -> String {
-    let last = |raw: &[u8]| {
-        let text = String::from_utf8_lossy(raw).replace('\0', "");
-        text.lines().map(str::trim).rfind(|line| !line.is_empty()).map(String::from)
-    };
-    last(&output.stderr).or_else(|| last(&output.stdout)).unwrap_or_else(|| format!("código {}", output.code))
 }
 
 #[cfg(test)]
