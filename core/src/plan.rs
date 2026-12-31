@@ -87,7 +87,7 @@ pub fn plan(command: Command, now: &Snapshot, profile: &Profile) -> Result<Plan,
         if now.distro == Distro::Missing {
             return Err(Refusal::DistroMissing { distro });
         }
-        if now.distro != Distro::Running || !now.held {
+        if now.distro != Distro::Native && (now.distro != Distro::Running || !now.held) {
             actions.push(Action::HoldDistro { distro });
         }
         // Repetir o "compose up" não muda o que já está de pé, e recupera serviço que caiu.
@@ -103,13 +103,21 @@ pub fn plan(command: Command, now: &Snapshot, profile: &Profile) -> Result<Plan,
     if command == Command::Off && now.inside_distro {
         return Err(Refusal::InsideDistro { distro });
     }
-    for container in &now.containers {
+    // No Linux, o Docker é da máquina toda: o que não é do perfil continua como está (decisão 0015)
+    let native = now.distro == Distro::Native;
+    let (ours, others): (Vec<_>, Vec<_>) = now.containers.iter().partition(|c| !native || profile.owns(c));
+    if !others.is_empty() {
+        warnings.push(format!(
+            "{} fora dos serviços do perfil: nada muda neles",
+            count(others.len(), "contêiner", "contêineres")
+        ));
+    }
+    for container in ours {
         actions.push(Action::StopContainer {
             name: container.name.clone(),
             timeout_seconds: profile.lifecycle.stop_timeout_seconds,
         });
-        let returns = container.compose_file.as_ref().is_some_and(|f| profile.lifecycle.compose_files.contains(f));
-        if !returns {
+        if !profile.owns(container) {
             warnings.push(format!(
                 "o contêiner {} não está nos serviços do perfil: o \"on\" não vai religá-lo",
                 container.name
@@ -133,6 +141,10 @@ pub fn plan(command: Command, now: &Snapshot, profile: &Profile) -> Result<Plan,
     }
     let needs_confirmation = command == Command::Off && !actions.is_empty();
     Ok(Plan { actions, warnings, needs_confirmation })
+}
+
+pub(crate) fn count(number: usize, one: &str, many: &str) -> String {
+    format!("{number} {}", if number == 1 { one } else { many })
 }
 
 #[cfg(test)]
@@ -258,6 +270,34 @@ mod tests {
         );
     }
     #[test]
+    fn no_linux_on_sobe_os_servicos_sem_falar_em_distro() {
+        let plan = |files: &[&str]| plan(Command::On, &snapshot(Distro::Native), &profile(files)).unwrap();
+        assert_eq!(plan(&["/a.yaml"]).actions, [Action::WaitDocker, Action::ComposeUp { file: "/a.yaml".into() }]);
+        assert!(plan(&[]).actions.is_empty());
+    }
+    #[test]
+    fn no_linux_pause_e_off_param_so_o_que_e_do_perfil() {
+        let now = Snapshot { distro: Distro::Native, held: false, ..busy() };
+        for command in [Command::Pause, Command::Off] {
+            let plan = plan(command, &now, &profile(&["/a.yaml"])).unwrap();
+            assert_eq!(plan.actions, [stop("db"), Action::UnloadModel { name: "bge-m3:latest".into() }]);
+            assert_eq!(plan.warnings, ["1 contêiner fora dos serviços do perfil: nada muda neles"]);
+            assert_eq!(plan.needs_confirmation, command == Command::Off);
+        }
+        let idle = plan(Command::Off, &snapshot(Distro::Native), &profile(&["/a.yaml"])).unwrap();
+        assert!(idle.actions.is_empty() && !idle.needs_confirmation);
+    }
+    #[test]
+    fn no_linux_o_perfil_nao_precisa_da_secao_wsl() {
+        let mut profile = profile(&["/a.yaml"]);
+        profile.wsl = None;
+        let now = Snapshot { distro: Distro::Native, ..busy() };
+        for command in [Command::On, Command::Pause, Command::Off] {
+            assert!(plan(command, &now, &profile).is_ok());
+        }
+        assert_eq!((now.state(&profile), snapshot(Distro::Native).state(&profile)), (State::On, State::Off));
+    }
+    #[test]
     fn estado_vem_da_distro_e_dos_servicos() {
         let with = profile(&["/a.yaml"]);
         assert_eq!(snapshot(Distro::Stopped).state(&with), State::Off);
@@ -268,7 +308,7 @@ mod tests {
     }
     #[test]
     fn memoria_recuperada_pode_ser_negativa() {
-        let usage = |available_mb| Usage { available_mb, vm_resident_mb: 0, vm_private_mb: 0 };
+        let usage = |available_mb| Usage { available_mb, ..Usage::default() };
         assert_eq!(usage(8000).gained_mb(&usage(10500)), 2500);
         assert_eq!(usage(8000).gained_mb(&usage(7900)), -100);
     }

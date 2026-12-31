@@ -1,6 +1,7 @@
 //! Leitura e validação do perfil. As regras vêm de `schema/profile.schema.json`, o mesmo arquivo usado por
 //! `components/linux/lib/profile.py` e `components/windows/lib/common.ps1`.
 
+use crate::Container;
 use regex::Regex;
 use serde::Deserialize;
 use serde_json::Value;
@@ -60,6 +61,11 @@ impl Profile {
     /// O formato aceita um perfil sem `wsl`, para o Linux nativo. No Windows ela é obrigatória (decisão 0015).
     pub fn require_wsl(self) -> Result<Self, String> {
         if self.wsl.is_some() { Ok(self) } else { Err("perfil.wsl: campo obrigatório no Windows".into()) }
+    }
+
+    /// O contêiner é de um serviço do perfil: o `on` o sobe.
+    pub fn owns(&self, container: &Container) -> bool {
+        container.compose_file.as_ref().is_some_and(|file| self.lifecycle.compose_files.contains(file))
     }
 
     /// Nome da distro do perfil. Vazio só sem `wsl`, o que [`Profile::require_wsl`] impede no Windows.

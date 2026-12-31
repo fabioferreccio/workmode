@@ -7,6 +7,8 @@ pub enum Distro {
     Missing,
     Stopped,
     Running,
+    /// Não há distro: o ambiente está direto no Linux, que não é ligado nem encerrado pelo Workmode.
+    Native,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -51,7 +53,7 @@ pub struct Snapshot {
     /// O comando foi chamado de dentro da própria distro.
     pub inside_distro: bool,
     pub other_distros: Vec<String>,
-    /// Só os que estão rodando.
+    /// Só os que estão rodando. No Linux nativo, inclui os que não são do perfil.
     pub containers: Vec<Container>,
     pub sessions: Vec<Session>,
     /// Modelos do Ollama carregados na memória.
@@ -60,7 +62,12 @@ pub struct Snapshot {
 
 impl Snapshot {
     /// "Pausado" só existe quando o perfil tem serviços: sem eles, não há o que pausar.
+    /// No Linux nativo não há diferença a mostrar entre pausado e desligado: nos dois, os serviços do perfil pararam.
     pub fn state(&self, profile: &Profile) -> State {
+        if self.distro == Distro::Native {
+            let on = self.containers.iter().any(|container| profile.owns(container));
+            return if on { State::On } else { State::Off };
+        }
         if self.distro != Distro::Running {
             State::Off
         } else if self.containers.is_empty() && !profile.lifecycle.compose_files.is_empty() {
@@ -88,15 +95,15 @@ impl Snapshot {
                     ));
                 }
                 // Sem nenhum contêiner, o estado já é "pausado"
-                let is_up = |file: &&String| self.containers.iter().any(|c| c.compose_file.as_ref() == Some(*file));
-                for file in profile.lifecycle.compose_files.iter().filter(|file| !is_up(file)) {
-                    if !self.containers.is_empty() {
-                        notes.push(format!("os serviços de {file} não estão rodando; o \"on\" os sobe"));
-                    }
+                if !self.containers.is_empty() {
+                    notes.extend(self.missing_services(profile));
                 }
             }
+            // Sem nenhum serviço de pé, o estado já é "desligado"
+            Distro::Native if self.state(profile) == State::On => notes.extend(self.missing_services(profile)),
+            Distro::Native => {}
         }
-        if self.distro != Distro::Running {
+        if self.state(profile) == State::Off {
             if !self.other_distros.is_empty() {
                 notes.push(format!("a VM do WSL segue ligada por outra distro ({})", self.other_distros.join(", ")));
             }
@@ -106,15 +113,24 @@ impl Snapshot {
         }
         notes
     }
+
+    fn missing_services(&self, profile: &Profile) -> Vec<String> {
+        let is_up = |file: &&String| self.containers.iter().any(|c| c.compose_file.as_ref() == Some(*file));
+        let missing = profile.lifecycle.compose_files.iter().filter(|file| !is_up(file));
+        missing.map(|file| format!("os serviços de {file} não estão rodando; o \"on\" os sobe")).collect()
+    }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Usage {
     /// Memória disponível no sistema hospedeiro. É a medida que decide a meta (decisão 0006).
     pub available_mb: u64,
     pub vm_resident_mb: u64,
     pub vm_private_mb: u64,
+    /// Soma dos contêineres. Só no Linux nativo, onde não há VM.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub containers_mb: Option<u64>,
 }
 
 impl Usage {
@@ -141,7 +157,7 @@ mod tests {
             models: vec![],
         };
         change(&mut now);
-        now.notes(&profile, &Usage { available_mb: 8000, vm_resident_mb, vm_private_mb: 0 }).join("\n")
+        now.notes(&profile, &Usage { available_mb: 8000, vm_resident_mb, ..Usage::default() }).join("\n")
     }
     fn up(file: &str) -> Container {
         Container { name: "x".into(), compose_file: Some(file.into()) }
@@ -157,6 +173,24 @@ mod tests {
             now.containers = vec![up("/a.yaml"), up("/b.yaml")];
         };
         assert_eq!(notes(all, 2000), "");
+    }
+    #[test]
+    fn no_linux_so_conta_o_que_e_do_perfil() {
+        let native = |containers: Vec<Container>, models: Vec<String>| {
+            notes(
+                |now| (now.distro, now.containers, now.models) = (Distro::Native, containers.clone(), models.clone()),
+                0,
+            )
+        };
+        assert_eq!(native(vec![], vec![]), "");
+        assert_eq!(native(vec![up("/outro.yaml")], vec![]), "", "o que não é do perfil não é ambiente pela metade");
+        assert_eq!(native(vec![up("/a.yaml"), up("/b.yaml")], vec!["m".into()]), "");
+        let partial = native(vec![up("/a.yaml")], vec![]);
+        assert!(
+            partial.contains("/b.yaml") && !partial.contains("/a.yaml") && !partial.contains("distro"),
+            "{partial}"
+        );
+        assert!(native(vec![], vec!["m".into()]).contains("Ollama"));
     }
     #[test]
     fn ambiente_pela_metade_e_explicado() {

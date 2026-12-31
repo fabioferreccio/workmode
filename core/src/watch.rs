@@ -44,13 +44,14 @@ impl Watch {
         // Entrar na distro enquanto outro programa a desliga poderia ligá-la de novo
         let busy = platform.lock().is_err();
         let usage = platform.measure()?;
-        if look == Look::Full && !busy {
+        let glance = if look == Look::Full && !busy { None } else { Some(platform.glance()?) };
+        // No Linux nativo não há distro para acordar: a consulta completa é sempre segura
+        let Some(Glance { distro, other_distros }) = glance.filter(|glance| glance.distro != Distro::Native) else {
             let now = platform.query()?;
             self.held = now.distro == Distro::Running && now.held;
             let notes = now.notes(profile, &usage);
             return Ok(View { state: now.state(profile), usage, notes, snapshot: Some(now) });
-        }
-        let Glance { distro, other_distros } = platform.glance()?;
+        };
         if distro == Distro::Running {
             self.held = held && busy;
             return Ok(View { state: State::On, usage, notes: vec![], snapshot: None });

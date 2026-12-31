@@ -1,7 +1,8 @@
 //! Os textos sobre o ambiente, iguais na CLI e na bandeja. Uma linha por item, sem quebra no fim.
 
 use crate::cycle::{Memory, Prepared};
-use crate::{Command, Profile, Snapshot, State, Usage};
+use crate::plan::count;
+use crate::{Action, Command, Distro, Profile, Snapshot, State, Usage};
 
 pub const NOTHING: &str = "Nada a fazer.";
 pub const CHANGED: &str = "O ambiente mudou desde a lista acima. Nada foi alterado; rode de novo.";
@@ -23,9 +24,14 @@ pub fn state(state: State) -> &'static str {
 }
 
 pub fn status(now: &Snapshot, profile: &Profile, usage: &Usage, limit: Limit) -> Vec<String> {
+    let place = if now.distro == Distro::Native { "Linux".into() } else { format!("distro {}", profile.distro()) };
+    let used = match usage.containers_mb {
+        Some(containers) => format!("contêineres {containers} MB"),
+        None => format!("VM {} MB", usage.vm_resident_mb),
+    };
     let mut lines = vec![
-        format!("{} | distro {}", state(now.state(profile)), profile.distro()),
-        format!("Memória: VM {} MB, disponível no sistema {} MB", usage.vm_resident_mb, usage.available_mb),
+        format!("{} | {place}", state(now.state(profile))),
+        format!("Memória: {used}, disponível no sistema {} MB", usage.available_mb),
     ];
     lines.extend(inventory(now, limit));
     lines.extend(now.notes(profile, usage).iter().map(|note| attention(note)));
@@ -85,6 +91,18 @@ pub fn warnings(prepared: &Prepared, limit: Limit) -> Vec<String> {
     lines
 }
 
+/// No Linux, "desligar" para menos do que o nome sugere: diz o que parou e o que ficou. No Windows não há o que dizer.
+pub fn left_open(prepared: &Prepared) -> Option<String> {
+    if prepared.command != Command::Off || prepared.now.distro != Distro::Native {
+        return None;
+    }
+    let stopped = prepared.plan.actions.iter().filter(|action| matches!(action, Action::StopContainer { .. })).count();
+    Some(format!(
+        "Parou {} do perfil. O computador, os terminais, os editores, os agentes e o Docker continuam ligados.",
+        count(stopped, "contêiner", "contêineres")
+    ))
+}
+
 pub fn memory(memory: &Memory) -> Vec<String> {
     let mut lines = vec![format!("Memória disponível: {:+} MB", memory.gained_mb)];
     if memory.vm_still_on {
@@ -103,7 +121,7 @@ fn attention(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Action, Container, Distro, plan as make_plan};
+    use crate::{Container, plan as make_plan};
 
     fn prepared(containers: usize) -> Prepared {
         let now = Snapshot {
@@ -119,6 +137,25 @@ mod tests {
         Prepared { command: Command::Off, now, plan }
     }
 
+    #[test]
+    fn no_linux_o_texto_nao_fala_em_vm_nem_distro_e_diz_o_que_ficou() {
+        let mut profile = Profile::example();
+        (profile.wsl, profile.lifecycle.compose_files) = (None, vec!["/a.yaml".into()]);
+        let mut now = prepared(1).now;
+        now.distro = Distro::Native;
+        now.containers.push(Container { name: "db".into(), compose_file: Some("/a.yaml".into()) });
+        let usage = Usage { available_mb: 9000, containers_mb: Some(300), ..Usage::default() };
+        let text = status(&now, &profile, &usage, Limit::NONE).join("\n");
+        assert!(
+            text.starts_with("Ligado | Linux\nMemória: contêineres 300 MB, disponível no sistema 9000 MB\n"),
+            "{text}"
+        );
+        assert!(!text.contains("VM") && !text.contains("distro"), "{text}");
+
+        let of = |command| Prepared { command, plan: make_plan(command, &now, &profile).unwrap(), now: now.clone() };
+        assert!(left_open(&of(Command::Off)).unwrap().starts_with("Parou 1 contêiner do perfil."));
+        assert_eq!((left_open(&of(Command::Pause)), left_open(&prepared(1))), (None, None));
+    }
     #[test]
     fn lista_que_cabe_aparece_inteira() {
         let lines = plan(&prepared(3), Limit(4));

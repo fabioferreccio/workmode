@@ -227,7 +227,7 @@ fn o_que_nao_pode_ser_lido_e_erro_e_nunca_lista_vazia() {
 #[test]
 fn medida_ilegivel_e_erro() {
     let (windows, _) = start(Machine { memory: "9000 2200 3000\r\n", ..machine() });
-    let expected = Usage { available_mb: 9000, vm_resident_mb: 2200, vm_private_mb: 3000 };
+    let expected = Usage { available_mb: 9000, vm_resident_mb: 2200, vm_private_mb: 3000, ..Usage::default() };
     assert_eq!(windows.measure().unwrap(), expected);
     for memory in ["", "9000 1"] {
         let (windows, _) = start(Machine { memory, ..machine() });

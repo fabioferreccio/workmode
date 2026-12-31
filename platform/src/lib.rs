@@ -1,5 +1,6 @@
 //! O que toca no sistema. A CLI e a bandeja usam a mesma implementação de [`Platform`].
 
+mod common;
 mod system;
 mod windows;
 
