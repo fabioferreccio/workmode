@@ -21,6 +21,8 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 - Guias para gerar e usar a CLI e a bandeja, com solução de problemas.
 - Campo opcional `lifecycle` no perfil: serviços que a CLI vai subir e prazo para parar contêineres. Perfis antigos continuam
   válidos.
+- `workmode` no Linux nativo, ainda sem prova em uma máquina real: `status`, `on`, `pause` e `off` controlam só os serviços do
+  perfil e os modelos do Ollama. O `off` não encerra terminal, editor, agente nem o Docker. Dentro do WSL, recusa e aponta o Windows.
 - A seção `wsl` do perfil passa a ser opcional, para o Linux nativo. No Windows ela continua obrigatória.
 - Guia e scripts da Fase 0: criar a VM temporária no Hyper-V, fazer as provas e remover tudo, com o espaço liberado medido.
 

@@ -21,6 +21,9 @@ Copie o `target/saida/workmode.exe` e o seu perfil para uma pasta do Windows. Ab
 Windows**: de dentro do Ubuntu, o `off` se recusa, porque encerraria a si mesmo, mas um PowerShell aberto a partir do Ubuntu
 pode escapar dessa conferência.
 
+No Linux nativo não há arquivo pronto para baixar. Com o Rust instalado, `cargo build --locked --release -p workmode` gera o
+`target/release/workmode`. O perfil é o mesmo, e a seção `wsl` pode ficar de fora.
+
 ## 2. Dizer quais serviços subir
 Opcional: sem serviços do Docker Compose para subir, pule este passo. No perfil, com o caminho completo dentro do Ubuntu:
 
@@ -45,6 +48,10 @@ Em um PowerShell, na pasta em que está o executável:
 **Antes de confirmar o `off`**, salve o que estiver aberto no Ubuntu, inclusive o que for pessoal. Ele fecha terminais,
 editores e agentes, mesmo os que não aparecem na lista. Volumes, imagens, contêineres e arquivos salvos ficam.
 
+**No Linux nativo** os comandos são os mesmos, com `workmode` no lugar de `.\workmode.exe`, e o `off` só para os serviços do perfil:
+terminais, editores, agentes e outros contêineres continuam abertos. Detalhes na
+[referência](../referencia/cli.md#no-linux-nativo).
+
 ## Se algo falhar
 Rode o `status`: ele mostra como o ambiente ficou e o que fazer. Repetir o comando é seguro, porque ele confere tudo de novo e
 só faz o que falta.
@@ -60,3 +67,6 @@ só faz o que falta.
 | `a VM do WSL ainda ocupa` | Espere 1 minuto e veja o `status`. Se continuar, confira se há outra distro ligada |
 | `o Ollama não respondeu` | Feche e abra o Ollama pela bandeja |
 | `está rodando dentro da distro` | Use um terminal do Windows |
+| `aqui dentro do WSL` | O programa do Linux foi aberto no WSL. Use o `workmode.exe`, em um terminal do Windows |
+| `o Docker não está instalado` | No Linux nativo, instale o Docker Engine; o Workmode não o instala |
+| `sua conta não tem acesso ao Docker` | Peça a quem administra a máquina. Entrar no grupo `docker` equivale a ter acesso de administrador |

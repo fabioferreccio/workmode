@@ -7,7 +7,7 @@ Comandos:
   status      mostra o estado e o consumo, sem ligar nada
   on          liga o ambiente e sobe os serviços do perfil
   pause       para os contêineres e descarrega os modelos do Ollama
-  off         pausa e encerra a distro do perfil
+  off         pausa e, no Windows, encerra a distro do perfil
 
 Opções:
   --profile <arquivo>  perfil usado no setup

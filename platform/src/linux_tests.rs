@@ -1,0 +1,328 @@
+//! A plataforma do Linux contra um Docker e um Ollama falsos e, no fim, contra um Docker de verdade.
+
+use super::*;
+use std::cell::RefCell;
+use std::rc::Rc;
+use workmode_core::{Command, Consent, Finish, Prepared, State, Watch, text};
+
+const FILE: &str = "/srv/compose.yaml";
+const MODEL: &str = r#"{"models":[{"name":"bge-m3:latest","size":1}]}"#;
+const DOWN: &str = "1 0 ? /sbin/init\n8 7 pts/0 -bash\n9 8 pts/0 nvim\n";
+
+struct Machine {
+    /// O serviço do Docker está rodando.
+    docker: bool,
+    /// Quando ele passa a responder.
+    docker_at: Duration,
+    /// Resposta de erro do Docker: código e texto.
+    refuses: Option<(i32, &'static str)>,
+    containers: String,
+    ollama: Option<String>,
+    /// Contêiner que ignora o pedido de parar.
+    stubborn: &'static str,
+    /// O pedido de número N, a contar de 0, e todos depois dele falham: o Workmode "caiu" ali.
+    dies_at: usize,
+    calls: Vec<String>,
+    clock: Duration,
+}
+
+#[derive(Clone)]
+struct Fake(Rc<RefCell<Machine>>);
+
+impl System for Fake {
+    fn run(&self, program: &str, args: &[&str], _: Duration) -> Result<Output, String> {
+        let mut machine = self.0.borrow_mut();
+        machine.calls.push(format!("{program} {}", args.join(" ")));
+        if machine.calls.len() > machine.dies_at {
+            return Err("queda forcada".into());
+        }
+        let ok = |text: &str| Ok(Output { stdout: text.into(), ..Output::default() });
+        let command = [&[program], args].concat();
+        if command.contains(&"docker") {
+            if let Some((code, text)) = machine.refuses {
+                return Ok(Output { code, stderr: text.into(), ..Output::default() });
+            }
+            machine.docker = true; // é o que o systemd faz quando alguém chama o Docker
+        }
+        match command[..] {
+            ["ps", ..] if machine.docker => ok(&format!("{DOWN}5 1 ? /usr/bin/dockerd -H fd://\n")),
+            ["ps", ..] => ok(DOWN),
+            ["cat", "/proc/meminfo"] => ok("MemTotal:  16000000 kB\nMemAvailable:  9216000 kB\n"),
+            ["docker", "stats", ..] => ok("1.5GiB / 15GiB\n512KiB / 15GiB\n--\n100.5MiB / 15GiB\n"),
+            ["docker", "ps", ..] => ok(&machine.containers),
+            ["timeout", "10", "docker", "version", ..] if machine.clock < machine.docker_at => {
+                Ok(Output { code: 1, stderr: b"Cannot connect to the Docker daemon".to_vec(), ..Output::default() })
+            }
+            ["timeout", "10", "docker", "version", ..] => ok("29.10.2"),
+            ["timeout", _, "docker", "stop", "-t", "-1", name] if name == machine.stubborn => {
+                Ok(Output { code: 124, ..Output::default() })
+            }
+            ["timeout", _, "docker", "stop", "-t", "-1", name] => {
+                let prefix = format!("{name}|");
+                let left = machine.containers.lines().filter(|line| !line.starts_with(&prefix));
+                machine.containers = left.map(|line| format!("{line}\n")).collect();
+                ok("")
+            }
+            ["docker", "compose", "-f", file, "up", "-d"] => {
+                let line = format!("servico|{file}\n");
+                if !machine.containers.contains(&line) {
+                    machine.containers.push_str(&line);
+                }
+                ok("")
+            }
+            _ => panic!("pedido inesperado: {command:?}"),
+        }
+    }
+    fn ollama(&self, _: u16, method: &str, path: &str, _: &str) -> Result<Option<String>, String> {
+        let mut machine = self.0.borrow_mut();
+        machine.calls.push(format!("ollama {method} {path}"));
+        if machine.calls.len() > machine.dies_at {
+            return Err("queda forcada".into());
+        }
+        if path == "/api/generate" && machine.ollama.is_some() {
+            machine.ollama = Some(r#"{"models":[]}"#.into());
+        }
+        Ok(machine.ollama.clone())
+    }
+    fn lock(&self) -> Result<Lock, String> {
+        Ok(Box::new(()))
+    }
+    fn now(&self) -> Duration {
+        self.0.borrow().clock
+    }
+    fn sleep(&self, time: Duration) {
+        self.0.borrow_mut().clock += time;
+    }
+}
+
+/// Perfil sem a seção do WSL e com um serviço.
+fn profile(files: &[&str]) -> Profile {
+    let mut profile = Profile::parse(include_str!("../../config/primary.example.json")).unwrap();
+    profile.wsl = None;
+    profile.lifecycle.compose_files = files.iter().map(|file| file.to_string()).collect();
+    profile
+}
+fn machine() -> Machine {
+    Machine {
+        docker: false,
+        docker_at: Duration::ZERO,
+        refuses: None,
+        containers: String::new(),
+        ollama: None,
+        stubborn: "",
+        dies_at: usize::MAX,
+        calls: vec![],
+        clock: Duration::ZERO,
+    }
+}
+/// Um serviço do perfil, um contêiner de outro uso e um modelo carregado.
+fn busy() -> Machine {
+    let containers = format!("outro|/casa/compose.yaml\nservico|{FILE}\n");
+    Machine { docker: true, containers, ollama: Some(MODEL.into()), ..machine() }
+}
+fn start(machine: Machine) -> (Linux<Fake>, Rc<RefCell<Machine>>) {
+    let shared = Rc::new(RefCell::new(machine));
+    (Linux::new(Fake(shared.clone()), &profile(&[FILE])), shared)
+}
+/// O ciclo de verdade, com a confirmação já dada.
+fn run(command: Command, linux: &mut dyn Platform, profile: &Profile) -> Result<Finish, String> {
+    Prepared::new(command, linux, profile)?.run(linux, Consent::Seen, &mut |_| ())
+}
+
+#[test]
+fn reconhece_o_wsl_pelo_kernel() {
+    assert!(is_wsl("6.6.87.2-microsoft-standard-WSL2\n") && is_wsl("4.4.0-19041-Microsoft"));
+    assert!(!is_wsl("6.14.0-37-generic\n"));
+}
+#[test]
+fn consultar_e_medir_com_o_docker_parado_nao_o_liga() {
+    let (linux, machine) = start(machine());
+    for _ in 0..20 {
+        let now = linux.query().unwrap();
+        assert_eq!((now.state(&profile(&[FILE])), now.containers.len()), (State::Off, 0));
+        assert_eq!(linux.measure().unwrap().containers_mb, Some(0));
+    }
+    let machine = machine.borrow();
+    assert!(!machine.docker && !machine.calls.iter().any(|call| call.contains("docker")), "{:?}", machine.calls);
+}
+#[test]
+fn status_mostra_conteineres_modelos_e_memoria_mas_nao_o_que_nunca_e_encerrado() {
+    let (linux, _) = start(busy());
+    let (now, usage) = (linux.query().unwrap(), linux.measure().unwrap());
+    let lines = text::status(&now, &profile(&[FILE]), &usage, text::Limit::NONE);
+    assert_eq!(
+        lines,
+        [
+            "Ligado | Linux",
+            "Memória: contêineres 1637 MB, disponível no sistema 9000 MB",
+            "Contêineres: outro, servico",
+            "Modelos: bge-m3:latest",
+        ]
+    );
+}
+#[test]
+fn on_pause_e_off_so_mexem_no_que_e_do_perfil_e_repetir_nao_muda_nada() {
+    for command in [Command::Pause, Command::Off] {
+        let (mut linux, machine) = start(busy());
+        let profile = profile(&[FILE]);
+        assert!(matches!(run(command, &mut linux, &profile), Ok(Finish::Done { memory: Some(_) })));
+        assert_eq!(machine.borrow().containers, "outro|/casa/compose.yaml\n");
+        assert_eq!(linux.query().unwrap().state(&profile), State::Off);
+        assert!(linux.query().unwrap().models.is_empty());
+        assert!(Prepared::new(command, &linux, &profile).unwrap().is_nothing());
+
+        for _ in 0..2 {
+            assert!(matches!(run(Command::On, &mut linux, &profile), Ok(Finish::Done { .. })));
+            assert_eq!(machine.borrow().containers, format!("outro|/casa/compose.yaml\nservico|{FILE}\n"));
+        }
+    }
+}
+#[test]
+fn nenhum_comando_pede_administrador_nem_mexe_em_servico_do_sistema() {
+    let (mut linux, machine) = start(busy());
+    for command in [Command::On, Command::Pause, Command::On, Command::Off] {
+        run(command, &mut linux, &profile(&[FILE])).unwrap();
+    }
+    for call in &machine.borrow().calls {
+        for word in ["sudo", "pkexec", "systemctl", "shutdown", "poweroff", "kill", "prune", " rm", " down", "wsl"] {
+            assert!(!call.contains(word), "{call}");
+        }
+    }
+}
+#[test]
+fn on_espera_o_docker_ficar_pronto_e_desiste_no_prazo() {
+    let (mut linux, _) = start(Machine { docker_at: Duration::from_secs(30), ..machine() });
+    assert!(matches!(run(Command::On, &mut linux, &profile(&[FILE])), Ok(Finish::Done { .. })));
+
+    let (mut linux, machine) = start(Machine { docker_at: Duration::from_secs(9999), ..machine() });
+    let Ok(Finish::Failed { completed: 0, error }) = run(Command::On, &mut linux, &profile(&[FILE])) else { panic!() };
+    assert!(error.contains("não ficou pronto em 120 s") && error.contains("Cannot connect"), "{error}");
+    assert!(machine.borrow().containers.is_empty());
+}
+#[test]
+fn sem_docker_ou_sem_permissao_explica_na_hora_em_vez_de_esperar() {
+    for (code, text, expected) in [
+        (127, "timeout: failed to run command 'docker'", "não está instalado"),
+        (1, "permission denied while trying to connect to the docker API", "grupo docker"),
+    ] {
+        let (mut linux, machine) = start(Machine { refuses: Some((code, text)), ..machine() });
+        let Ok(Finish::Failed { error, .. }) = run(Command::On, &mut linux, &profile(&[FILE])) else { panic!() };
+        assert!(error.contains(expected), "{error}");
+        assert_eq!(machine.borrow().clock, Duration::ZERO);
+    }
+    let (linux, _) = start(Machine { refuses: Some((1, "permission denied")), ..busy() });
+    assert!(linux.query().unwrap_err().contains("grupo docker"), "lista ilegível é erro, nunca lista vazia");
+}
+#[test]
+fn conteiner_que_nao_para_e_informado_e_nao_e_morto() {
+    let (mut linux, machine) = start(Machine { stubborn: "servico", ..busy() });
+    let Ok(Finish::Failed { completed: 0, error }) = run(Command::Off, &mut linux, &profile(&[FILE])) else { panic!() };
+    assert!(error.contains("não parou em 30 s e continua rodando"), "{error}");
+    assert!(machine.borrow().containers.contains("servico|"));
+}
+#[test]
+fn queda_em_qualquer_ponto_nao_atinge_o_que_e_de_outro_uso_e_repetir_conclui() {
+    for command in [Command::On, Command::Pause, Command::Off] {
+        for dies_at in 0.. {
+            let (mut linux, machine) = start(Machine { dies_at, ..busy() });
+            let finished = matches!(run(command, &mut linux, &profile(&[FILE])), Ok(Finish::Done { memory: Some(_) }));
+            assert!(machine.borrow().containers.contains("outro|"), "{command:?} {dies_at}");
+            machine.borrow_mut().dies_at = usize::MAX;
+            run(command, &mut linux, &profile(&[FILE])).unwrap();
+            let now = linux.query().unwrap();
+            let expected = if command == Command::On { State::On } else { State::Off };
+            assert_eq!(now.state(&profile(&[FILE])), expected, "{command:?} {dies_at}");
+            if finished {
+                break;
+            }
+        }
+    }
+}
+#[test]
+fn a_consulta_automatica_da_bandeja_ja_vem_completa() {
+    let (linux, _) = start(busy());
+    let mut watch = Watch::default();
+    let view = watch.look(watch.next(), &linux, &profile(&[FILE])).unwrap();
+    assert!(view.state == State::On && view.snapshot.is_some());
+}
+#[test]
+fn medida_ilegivel_e_erro() {
+    assert_eq!(parse_available("MemTotal: 1 kB\n"), None);
+    assert_eq!((parse_stats(""), parse_stats("0B / 0B\n"), parse_stats("abc")), (Some(0), Some(0), None));
+}
+
+/// Roda em máquina descartável, no GitHub: `cargo test -p workmode-platform -- --ignored`. Só cria e só apaga o que é dele.
+#[test]
+#[ignore = "precisa de um Docker de verdade"]
+fn ciclo_com_docker_real() {
+    const IMAGE: &str = "postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325";
+    let docker = |args: &[&str]| {
+        let output = std::process::Command::new("docker").args(args).output().unwrap();
+        assert!(output.status.success(), "docker {args:?}: {}", String::from_utf8_lossy(&output.stderr));
+        String::from_utf8(output.stdout).unwrap() + &String::from_utf8(output.stderr).unwrap()
+    };
+    let id = format!("workmode-ciclo-{}", std::process::id());
+    let folder = std::env::temp_dir().join(&id);
+    std::fs::create_dir_all(&folder).unwrap();
+    let write = |name: &str, service: &str| {
+        let file = folder.join(name);
+        std::fs::write(&file, format!("name: {id}\nservices:\n{service}")).unwrap();
+        file.to_str().unwrap().to_string()
+    };
+    let (database, stubborn, other) = (format!("{id}-banco"), format!("{id}-teimoso"), format!("{id}-outro"));
+    let files = [write(
+        "banco.yaml",
+        &format!(
+            "  banco:\n    image: {IMAGE}\n    container_name: {database}\n    environment: {{ POSTGRES_HOST_AUTH_METHOD: trust }}\n"
+        ),
+    )];
+    let stubborn_file = write(
+        "teimoso.yaml",
+        &format!(
+            "  teimoso:\n    image: {IMAGE}\n    container_name: {stubborn}\n    entrypoint: [sh, -c, \"trap '' TERM INT; while :; do sleep 1; done\"]\n"
+        ),
+    );
+    // Porta 1: ninguém atende, então o Ollama desta máquina não é tocado
+    let mut profile = profile(&[&files[0]]);
+    profile.ollama.port = 1;
+    let mut linux = Linux::new(crate::system::Real::new(), &profile);
+    let names = |linux: &Linux<crate::system::Real>| {
+        linux.query().unwrap().containers.into_iter().map(|c| c.name).collect::<Vec<_>>()
+    };
+    let sql = |text: &str| {
+        let query = ["exec", &database, "psql", "-h", "127.0.0.1", "-U", "postgres", "-Atc", text];
+        let start = std::time::Instant::now();
+        loop {
+            let output = std::process::Command::new("docker").args(query).output().unwrap();
+            if output.status.success() {
+                return String::from_utf8(output.stdout).unwrap().trim().to_string();
+            }
+            assert!(start.elapsed().as_secs() < 60, "{}", String::from_utf8_lossy(&output.stderr));
+            std::thread::sleep(Duration::from_millis(300));
+        }
+    };
+
+    docker(&["run", "-d", "--name", &other, "--entrypoint", "sleep", IMAGE, "600"]);
+    for cycle in 1..=3 {
+        let command = if cycle == 2 { Command::Pause } else { Command::Off };
+        assert!(matches!(run(Command::On, &mut linux, &profile), Ok(Finish::Done { memory: Some(_) })));
+        assert!(names(&linux).contains(&database));
+        assert!(linux.measure().unwrap().containers_mb.unwrap() > 0);
+        sql("create table if not exists linhas (n int)");
+        assert_eq!(sql("select count(*) from linhas"), ((cycle - 1) * 1000).to_string(), "dados do ciclo anterior");
+        sql("insert into linhas select generate_series(1, 1000)");
+        assert!(matches!(run(command, &mut linux, &profile), Ok(Finish::Done { .. })));
+        assert!(!names(&linux).contains(&database) && names(&linux).contains(&other));
+        assert!(docker(&["logs", &database]).contains("database system is shut down"), "o banco foi morto");
+    }
+
+    profile.lifecycle.compose_files = vec![stubborn_file.clone()];
+    profile.lifecycle.stop_timeout_seconds = 2;
+    run(Command::On, &mut linux, &profile).unwrap();
+    let Ok(Finish::Failed { error, .. }) = run(Command::Off, &mut linux, &profile) else { panic!("deveria falhar") };
+    assert!(error.contains("não parou em 2 s") && names(&linux).contains(&stubborn), "{error}");
+
+    docker(&["rm", "-f", "-v", &database, &stubborn, &other]);
+    docker(&["network", "rm", &format!("{id}_default")]);
+    std::fs::remove_dir_all(&folder).unwrap();
+}

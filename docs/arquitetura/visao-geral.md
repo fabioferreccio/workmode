@@ -8,7 +8,8 @@ Windows   setup.ps1 ──► components/windows/lib/runner.ps1
                           └─ user/     (conta atual)
                                └─ linux.ps1 ──► wsl.exe
 Linux                                             └─► components/linux/setup.sh ──► steps/
-CLI       cli/ ──► core/ (regras) e platform/ ──► wsl.exe, PowerShell e Ollama
+CLI       cli/ ──► core/ (regras) e platform/ ──► no Windows: wsl.exe, PowerShell e Ollama
+                                             └──► no Linux: Docker e Ollama
 Todos leem o mesmo perfil, validado por schema/profile.schema.json
 ```
 
@@ -27,6 +28,7 @@ Cada componente passa pelo mesmo laço: **conferir → aplicar → conferir de n
 - Nome e e-mail não aparecem nos logs.
 - Bash, PowerShell e Rust aceitam e recusam os mesmos casos de `lifecycle`.
 - Consultar o estado com a distro parada não entra nela, o que ligaria a VM.
+- No Linux nativo, só o que é do perfil é parado, e nenhum comando pede administrador.
 - Na CLI, a simulação e a execução usam o mesmo plano.
 
 ### Identificadores mantidos

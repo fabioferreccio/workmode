@@ -173,6 +173,7 @@ fn execute(options: &Options, open: Open, confirm: Confirm, out: &mut dyn Write)
         Finish::Done { memory } => {
             let mut report = finish(Outcome::Done);
             report.completed = Some(prepared.plan.actions.len());
+            say(text::left_open(&prepared).into_iter().collect());
             if let Some(memory) = memory {
                 say(text::memory(&memory));
                 report.gained_mb = Some(memory.gained_mb);
