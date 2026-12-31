@@ -1,8 +1,8 @@
 # Fase 5: Linux nativo
 
 **Objetivo:** ligar, pausar e desligar o ambiente em um Ubuntu instalado direto na máquina, com pacote `.deb`.
-**Situação:** a CLI e a bandeja estão escritas e testadas em contêiner. **Nada foi provado em uma máquina real**, e o pacote ainda é um
-ensaio, só com a CLI, fora do Release.
+**Situação:** a CLI e a bandeja estão escritas e testadas em contêiner. **Nada foi provado em uma máquina real**, e o pacote completo
+ainda não entra no Release.
 **Depende de:** [Fase 4](fase-4-lancamentos-e-instalador-windows.md) concluída, para lançar. As tarefas 1 a 4 foram adiantadas. A ordem dos sistemas é a da
 [decisão 0003](../decisoes/0003-ordem-dos-sistemas.md).
 
@@ -29,25 +29,24 @@ O `off` **não para o serviço do Docker**, porque exigiria senha de administrad
 | Uso do ambiente que já existe | Rodar o `.deb` dentro do WSL: lá, quem controla é o Windows |
 
 ## Tarefas
-Uma branch por tarefa, em ordem, com testes e documentação. O pacote da CLI, das tarefas 5 e 6, foi adiantado como ensaio.
+Uma branch por tarefa, em ordem, com testes e documentação.
 
-✔ concluída · ◐ em parte. Na 3, a prova no GitHub. Na 4, a prova no GNOME. Nas 5 e 6, a
-bandeja no `.deb` e a entrada no Release.
+✔ concluída · ◐ em parte. Na 4, falta a prova no GNOME. Na 6, a entrada no Release.
 
 | # | Tipo | Entrega | Pronto quando |
 |---|---|---|---|
 | 1 ✔ | `feat` | Decisões [0015](../decisoes/0015-perfil-e-desligar-no-linux.md) e [0016](../decisoes/0016-servicos-da-conta-no-linux.md) sobre o perfil e o desligar no Linux: `wsl` opcional e serviços da conta | Decisão aceita; perfis atuais continuam válidos nos três validadores |
 | 2 ✔ | `refactor` | `core/` planeja sem distro. O que é só do WSL sai do caminho comum | Testes do Windows passam sem mudar o esperado; planos do Linux têm teste, inclusive as recusas |
-| 3 ◐ | `feat` | Linux em `platform/`: Docker, Ollama e memória | `status`, `on`, `pause` e `off` passam em contêiner com Docker falso e, no Actions, com Docker real; dentro do WSL, recusa e explica |
+| 3 ✔ | `feat` | Linux em `platform/`: Docker, Ollama e memória | `status`, `on`, `pause` e `off` passam em contêiner com Docker falso e, no Actions, com Docker real; dentro do WSL, recusa e explica |
 | 4 ◐ | `feat` | Bandeja no Linux, com **tudo no menu** | Menu completo no GNOME do Ubuntu; sem suporte a ícone, abrir pelo lançador explica e mostra o estado |
-| 5 ◐ | `build` | `.deb` com CLI, bandeja, atalho e licenças, gerado no Actions na LTS mais antiga suportada | Instala com `apt` nas duas LTS, em contêiner limpo, sem script que altere o sistema |
+| 5 ✔ | `build` | `.deb` com CLI, bandeja, atalho e licenças, gerado no Actions na LTS mais antiga suportada | Instala com `apt` nas duas LTS, em contêiner limpo, sem script que altere o sistema |
 | 6 ◐ | `ci` | `.deb` no ensaio, no `SHA256SUMS`, no atestado e no Release | Mesmas conferências do Windows, inclusive a de privacidade |
 | 7 | `docs` | Guia de instalar, atualizar e remover; provas registradas | Todas as provas abaixo com resultado |
 
 **Sai da Fase 5 quando** o mesmo conjunto de testes de ciclo passar no Windows e no Ubuntu, e as provas abaixo estiverem registradas.
 
 ## Pacote
-- **Instala** em `/usr`, por conta do `apt`. Não cria serviço, usuário, repositório nem regra de `sudo`.
+- **Instala** em `/usr`, por conta do `apt`, e não traz nenhum script de instalação. Não cria serviço, usuário, repositório nem regra de `sudo`.
 - **Não instala nem configura** Docker, Ollama ou agentes. Sem Docker, a CLI diz o que falta e aponta o guia.
 - **Não põe ninguém no grupo `docker`:** equivale a dar acesso de administrador. Quem decide é a pessoa.
 - **Remover** não toca em contêiner, volume, imagem, modelo ou perfil. Nem o `purge` mexe na pasta da pessoa.
@@ -55,8 +54,9 @@ bandeja no `.deb` e a entrada no Release.
 - **Dependências:** a bandeja do Tauri pede WebKitGTK e a biblioteca de ícone. Um pacote só com a CLI fica para quando alguém
   precisar.
 
-Conferido em 28/12/2026, em contêineres do Ubuntu 24.04 e 26.04, dentro do WSL: instala, abre, recusa rodar ali com explicação, reinstala
-e remove sem sobra, sem criar conta nem grupo; o `lintian` passa. O workflow que repete isso no GitHub ainda não rodou.
+Conferido em 31/12/2026, em contêineres limpos do Ubuntu 24.04 e 26.04, dentro do WSL: instala só com as dependências declaradas,
+atualiza, reinstala, e o `remove` e o `purge` não deixam sobra nem mexem na pasta da pessoa. Não cria conta nem grupo. A CLI e a bandeja
+abrem e recusam rodar ali com explicação. O `lintian` passa. Repetir: `packaging/deb.sh` no Ubuntu 24.04 e `packaging/testar-deb.sh`.
 
 ## Testes
 

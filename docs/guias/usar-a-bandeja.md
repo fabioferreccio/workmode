@@ -52,8 +52,16 @@ Clique no ícone. A primeira linha traz o estado e a memória, atualizados a cad
 contêineres e arquivos salvos ficam.
 
 ## No Linux nativo
-Não há pacote com a bandeja. Para gerar, em um Ubuntu com o Rust, `libwebkit2gtk-4.1-dev` e `libayatana-appindicator3-dev`, rode
-`cargo build --locked --release -p workmode-bandeja` e abra o `target/release/workmode-bandeja`. **Não foi provada em um GNOME real.**
+Ainda não há pacote publicado. Para gerar, em um Ubuntu 24.04 com o Rust, `python3`, `dpkg-dev`, `libwebkit2gtk-4.1-dev` e
+`libayatana-appindicator3-dev`:
+
+```bash
+packaging/deb.sh target/saida
+sudo apt install ./target/saida/workmode_*_amd64.deb
+```
+
+Vêm a bandeja, a CLI e o atalho **Workmode** no menu de aplicativos. **Não foi provada em um GNOME real.** Não instale dentro do WSL:
+ali ela só explica que quem controla é o Windows.
 
 - **Ligar ambiente** espera o Docker, sobe os contêineres do perfil e liga os serviços da conta, se houver: não há distro.
 - **Pausar** para só os contêineres do perfil e descarrega os modelos. Não mexe nos serviços da conta.
@@ -63,7 +71,8 @@ Não há pacote com a bandeja. Para gerar, em um Ubuntu com o Rust, `libwebkit2g
 - **O ícone não aparece?** A bandeja explica e mostra o estado em uma janela. No GNOME, ative a extensão de ícones
   ("Ubuntu AppIndicators") e abra de novo. Enquanto isso, a [CLI](usar-a-cli.md) faz tudo.
 
-Para remover, desmarque **Abrir ao entrar na conta**, saia e apague o programa e a pasta `~/.config/dev.workmode.bandeja`.
+Para remover, desmarque **Abrir ao entrar na conta**, saia e rode `sudo apt remove workmode`. Ficam os contêineres, os volumes, os
+modelos, o perfil e a preferência da bandeja, em `~/.config/dev.workmode.bandeja`. O `apt` não mexe na sua pasta, nem com `purge`.
 
 ## Se algo falhar
 

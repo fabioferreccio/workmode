@@ -6,9 +6,10 @@ Uso: lancar.py conferir [tag]                 VERSION, CHANGELOG e tag dizem o m
      lancar.py licencas <alvo do Rust>        avisos de licença de tudo que entra no executável
      lancar.py zip <workmode.exe> <licenças> <pasta de saída>
      lancar.py limpo <arquivo>...             nenhum traz caminho de pasta de usuário
+     lancar.py icones <arquivo .ico> <pasta>  cada tamanho vira um PNG, nas pastas que o Linux espera
      lancar.py somas <pasta>                  escreve SHA256SUMS
 """
-import hashlib, json, os, re, subprocess, sys, zipfile
+import hashlib, json, os, re, struct, subprocess, sys, zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -87,6 +88,22 @@ def clean(*files):
     print(f"caminhos: OK ({len(files)} arquivos)")
 
 
+def icons(source, folder):
+    data = Path(source).read_bytes()
+    for i in range(struct.unpack_from("<H", data, 4)[0]):
+        width, size, start = struct.unpack_from("<B7xII", data, 6 + 16 * i)
+        side = width or 256  # no formato .ico, 0 quer dizer 256
+        image = data[start:start + size]
+        if not image.startswith(b"\x89PNG"):
+            sys.exit(f"o ícone de {side} pixels não é PNG")
+        # O tema padrão do Linux não tem pasta para 20 pixels
+        if side == 20:
+            continue
+        target = Path(folder) / f"{side}x{side}" / "apps" / "workmode.png"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(image)
+
+
 def sums(folder):
     files = sorted(p for p in Path(folder).iterdir() if p.name != "SHA256SUMS")
     if not files:
@@ -98,7 +115,8 @@ def sums(folder):
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8", newline="\n")
-    commands = {"conferir": check, "notas": lambda: print(notes()), "licencas": licenses, "zip": pack, "limpo": clean, "somas": sums}
+    commands = {"conferir": check, "notas": lambda: print(notes()), "licencas": licenses, "zip": pack, "limpo": clean, "icones": icons,
+                "somas": sums}
     try:
         command, arguments = commands[sys.argv[1]], sys.argv[2:]
     except (IndexError, KeyError):
