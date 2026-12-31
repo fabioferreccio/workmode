@@ -4319,6 +4319,7 @@ name = "workmode-bandeja"
 version = "0.0.0"
 dependencies = [
  "auto-launch",
+ "gtk",
  "serde_json",
  "tauri",
  "tauri-build",

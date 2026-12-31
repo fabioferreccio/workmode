@@ -1,9 +1,9 @@
 # Fase 5: Linux nativo
 
 **Objetivo:** ligar, pausar e desligar o ambiente em um Ubuntu instalado direto na máquina, com pacote `.deb`.
-**Situação:** só o pacote com a CLI existe, como ensaio. Ele instala e remove, mas a CLI **ainda recusa rodar no Linux**, então não vai
-para o Release.
-**Depende de:** [Fase 4](fase-4-lancamentos-e-instalador-windows.md) concluída. A ordem dos sistemas é a da
+**Situação:** a CLI e a bandeja estão escritas e testadas em contêiner. **Nada foi provado em uma máquina real**, e o pacote ainda é um
+ensaio, só com a CLI, fora do Release.
+**Depende de:** [Fase 4](fase-4-lancamentos-e-instalador-windows.md) concluída, para lançar. As tarefas 1 a 4 foram adiantadas. A ordem dos sistemas é a da
 [decisão 0003](../decisoes/0003-ordem-dos-sistemas.md).
 
 ## O que muda em relação ao Windows
@@ -13,8 +13,8 @@ Não há VM nem distro: a memória volta quando os serviços param. O pacote é 
 | Ação | No Windows | No Linux |
 |---|---|---|
 | `on` | Liga e segura a distro, espera o Docker, sobe os serviços | Espera o Docker, sobe os serviços |
-| `pause` | Para contêineres, descarrega modelos | Igual |
-| `off` | O mesmo e encerra a distro | O mesmo que `pause`: não encerra terminal, editor nem agente |
+| `pause` | Para contêineres, descarrega modelos | Para **só os contêineres do perfil**, descarrega modelos |
+| `off` | O mesmo e encerra a distro | O mesmo que `pause` e os serviços opcionais do perfil. Não encerra terminal, editor, agente nem o computador |
 | Memória | VM e disponível no Windows | Disponível no sistema e soma dos contêineres |
 
 O `off` **não para o serviço do Docker**, porque exigiria senha de administrador e afetaria outros usos da máquina.
@@ -31,14 +31,15 @@ O `off` **não para o serviço do Docker**, porque exigiria senha de administrad
 ## Tarefas
 Uma branch por tarefa, em ordem, com testes e documentação. O pacote da CLI, das tarefas 5 e 6, foi adiantado como ensaio.
 
-◐ em parte: falta a bandeja no `.deb` (tarefa 4) e a entrada no Release, que espera as tarefas 1 a 4.
+✔ concluída · ◐ em parte. Na 1, falta definir os serviços opcionais. Na 3, a prova no GitHub. Na 4, a prova no GNOME. Nas 5 e 6, a
+bandeja no `.deb` e a entrada no Release.
 
 | # | Tipo | Entrega | Pronto quando |
 |---|---|---|---|
-| 1 | `docs` | Decisão sobre o perfil no Linux: hoje `wsl` é obrigatório no esquema, sem sentido fora do Windows | Decisão aceita; perfis atuais continuam válidos nos três validadores |
-| 2 | `refactor` | `core/` planeja sem distro. O que é só do WSL sai do caminho comum | Testes do Windows passam sem mudar o esperado; planos do Linux têm teste, inclusive as recusas |
-| 3 | `feat` | Linux em `platform/`: Docker, Ollama e memória | `status`, `on`, `pause` e `off` passam em contêiner com Docker falso e, no Actions, com Docker real; dentro do WSL, recusa e explica |
-| 4 | `feat` | Bandeja no Linux, com **tudo no menu** | Menu completo no GNOME do Ubuntu; sem suporte a ícone, abrir pelo lançador explica e mostra o estado |
+| 1 ◐ | `feat` | [Decisão 0015](../decisoes/0015-perfil-e-desligar-no-linux.md) sobre o perfil e o desligar no Linux; `wsl` opcional | Decisão aceita; perfis atuais continuam válidos nos três validadores |
+| 2 ✔ | `refactor` | `core/` planeja sem distro. O que é só do WSL sai do caminho comum | Testes do Windows passam sem mudar o esperado; planos do Linux têm teste, inclusive as recusas |
+| 3 ◐ | `feat` | Linux em `platform/`: Docker, Ollama e memória | `status`, `on`, `pause` e `off` passam em contêiner com Docker falso e, no Actions, com Docker real; dentro do WSL, recusa e explica |
+| 4 ◐ | `feat` | Bandeja no Linux, com **tudo no menu** | Menu completo no GNOME do Ubuntu; sem suporte a ícone, abrir pelo lançador explica e mostra o estado |
 | 5 ◐ | `build` | `.deb` com CLI, bandeja, atalho e licenças, gerado no Actions na LTS mais antiga suportada | Instala com `apt` nas duas LTS, em contêiner limpo, sem script que altere o sistema |
 | 6 ◐ | `ci` | `.deb` no ensaio, no `SHA256SUMS`, no atestado e no Release | Mesmas conferências do Windows, inclusive a de privacidade |
 | 7 | `docs` | Guia de instalar, atualizar e remover; provas registradas | Todas as provas abaixo com resultado |
@@ -54,7 +55,7 @@ Uma branch por tarefa, em ordem, com testes e documentação. O pacote da CLI, d
 - **Dependências:** a bandeja do Tauri pede WebKitGTK e a biblioteca de ícone. Um pacote só com a CLI fica para quando alguém
   precisar.
 
-Conferido em 28/12/2026, em contêineres do Ubuntu 24.04 e 26.04: instala, abre, recusa rodar fora do Windows com explicação, reinstala
+Conferido em 28/12/2026, em contêineres do Ubuntu 24.04 e 26.04, dentro do WSL: instala, abre, recusa rodar ali com explicação, reinstala
 e remove sem sobra, sem criar conta nem grupo; o `lintian` passa. O workflow que repete isso no GitHub ainda não rodou.
 
 ## Testes
@@ -65,6 +66,10 @@ e remove sem sobra, sem criar conta nem grupo; o `lintian` passa. O workflow que
 | Ciclo com Docker real | Subir, pausar, religar, contêiner que não para, dados do Postgres | Actions, em máquina descartável |
 | Pacote | `lintian`, instalar, atualizar, remover e `purge` nas duas LTS; o que deve ficar | Contêiner, no Actions |
 | Ícone e menu | Roteiro abaixo | VM Ubuntu com GNOME |
+
+O ciclo com Docker real também passou em 31/12/2026, em contêiner: 3 rodadas de ligar e parar com o Postgres gravando, sem perder dado
+nem matar o banco, com um contêiner de outro uso intacto. Repetir: `cargo test -p workmode-platform -- --ignored`, em máquina
+descartável.
 
 ### Provas na VM
 
@@ -88,12 +93,13 @@ física com GPU, com autorização.
 | "Desligar" prometer mais do que entrega | Texto próprio: diz quantos serviços parou e que o resto continua aberto |
 | Ícone não aparecer no GNOME | Tudo funciona sem ele, pela CLI e pelo lançador; [decisão 0004](../decisoes/0004-tauri-e-rust.md) |
 | Pacote não abrir em Ubuntu mais antigo, por causa da `glibc` | Gerar na LTS mais antiga suportada; testar nas duas |
-| Parar contêiner de outro uso da mesma máquina | Mesma regra do Windows: listar antes. A tarefa 1 decide se, no Linux, o padrão é parar só os serviços do perfil |
+| Parar contêiner de outro uso da mesma máquina | Só os serviços do perfil são parados ([0015](../decisoes/0015-perfil-e-desligar-no-linux.md)); os demais são contados no aviso |
 | Sem repositório apt, a pessoa fica em versão velha | Aceito nesta fase; o guia mostra como conferir a versão |
 
-## Decisões pendentes
-Precisam de resposta do responsável para começar a tarefa 1:
-1. Formato do perfil sem `wsl`. **Recomendado:** tornar `wsl` opcional e exigi-lo só no Windows, sem quebrar perfis atuais.
-2. O que o `pause` e o `off` param no Linux. **Recomendado:** só os serviços do perfil, porque ali o Docker pode ter outros usos.
+## Decisões
+- **Aceita:** `wsl` opcional no perfil e obrigatória no Windows; `pause` e `off` alcançam só o que é do perfil
+  ([0015](../decisoes/0015-perfil-e-desligar-no-linux.md)).
+- **Pendente:** como declarar no perfil os serviços opcionais que só o `off` para. **Recomendado:** um campo com serviços `systemd` da
+  própria conta, que não pedem senha de administrador.
 
 Fontes: [pacote Debian](https://v2.tauri.app/distribute/debian/) e [bandeja](https://v2.tauri.app/learn/system-tray/) no Tauri.

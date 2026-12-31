@@ -113,6 +113,21 @@ leve: entrar na distro enquanto ela é encerrada poderia ligá-la de novo.
 - Sem log. Se um dia houver, vale a regra atual: sem nome, e-mail, caminho ou argumento.
 - Sem janela não há página web, nem comandos expostos a JavaScript. As permissões do Tauri para janelas ficam vazias.
 
+## No Linux nativo
+O menu, o `core/` e as proteções são os mesmos. O que muda:
+
+| Assunto | No Linux |
+|---|---|
+| **Tudo no menu** | O sistema não mostra dica nem avisa do clique no ícone: o estado e a memória estão na primeira linha |
+| **Consulta** | Sempre completa. Não há distro para acordar, e com o Docker parado ele não é chamado |
+| **Sem onde mostrar o ícone** | O GNOME depende de uma extensão. A bandeja pergunta ao D-Bus (`org.kde.StatusNotifierWatcher`). Sem resposta em 2 s, um diálogo explica, mostra o estado, e o programa fecha |
+| **Abrir ao entrar na conta** | Grava em `~/.config/autostart`. Aberta assim, espera a barra por até 60 s e, sem ela, fecha sem diálogo |
+| **Pergunta do `off`** | Feita direto no GTK. Pelo plugin do Tauri, Esc e fechar voltariam iguais ao segundo botão, que é o `Desligar` |
+
+Conferido em 31/12/2026, em contêiner, com tela virtual, D-Bus, um anfitrião de ícones simulado e Docker de verdade: menu, ligar,
+desligar, Enter, Esc, fechar, abertura automática, segunda abertura e Sair. **Falta o GNOME de verdade**
+([U4](../planos/fase-5-linux.md#provas-na-vm)). Ocupou 76 MB em um executável sem otimização.
+
 ## Compilar e testar fora do Windows
 Conferido em 27/12/2026, antes da implementação, com um projeto descartável: Tauri 2.13.1 e os plugins de diálogo, instância
 única e abrir com o sistema, na mesma imagem de `tests/rust`. O último plugin não entrou no projeto, que usa a `auto-launch`
@@ -128,10 +143,11 @@ direto. O executável **não foi rodado**.
 | Dependências | 422 pacotes no `Cargo.lock` do teste. O do projeto passou de cerca de 20 para 430 |
 
 Consequências:
-- O Tauri entra só como dependência do alvo Windows. O que decide o menu fica em módulo sem Tauri, testado no Linux.
-- `app/` é compilado e passa pelo `clippy` no alvo Windows, dentro do `tests/run.sh`.
+- Na Fase 3, o Tauri entrava só no alvo Windows. Com a bandeja do Linux, a imagem de teste passou a trazer o GTK e o WebKitGTK.
+- O que decide o menu fica em módulo sem Tauri, testado à parte.
+- `app/` é compilado e passa pelo `clippy` nos dois alvos, dentro do `tests/run.sh`.
 - As dependências ficam compiladas na imagem de teste. Ela só é refeita quando um `Cargo.toml` ou o `Cargo.lock` muda; nesse dia, a
-  suíte leva alguns minutos a mais.
+  suíte leva cerca de 7 minutos a mais.
 - A documentação do Tauri recomenda o alvo MSVC. O alvo GNU serve para a Fase 3; o instalador da Fase 4 deve rever isso.
 
 Fontes: [bandeja](https://v2.tauri.app/learn/system-tray/), [instância única](https://v2.tauri.app/plugin/single-instance/),

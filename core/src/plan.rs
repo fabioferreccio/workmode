@@ -108,7 +108,7 @@ pub fn plan(command: Command, now: &Snapshot, profile: &Profile) -> Result<Plan,
     let (ours, others): (Vec<_>, Vec<_>) = now.containers.iter().partition(|c| !native || profile.owns(c));
     if !others.is_empty() {
         warnings.push(format!(
-            "{} fora dos serviços do perfil: nada muda neles",
+            "nada muda em {} fora dos serviços do perfil",
             count(others.len(), "contêiner", "contêineres")
         ));
     }
@@ -281,7 +281,7 @@ mod tests {
         for command in [Command::Pause, Command::Off] {
             let plan = plan(command, &now, &profile(&["/a.yaml"])).unwrap();
             assert_eq!(plan.actions, [stop("db"), Action::UnloadModel { name: "bge-m3:latest".into() }]);
-            assert_eq!(plan.warnings, ["1 contêiner fora dos serviços do perfil: nada muda neles"]);
+            assert_eq!(plan.warnings, ["nada muda em 1 contêiner fora dos serviços do perfil"]);
             assert_eq!(plan.needs_confirmation, command == Command::Off);
         }
         let idle = plan(Command::Off, &snapshot(Distro::Native), &profile(&["/a.yaml"])).unwrap();
