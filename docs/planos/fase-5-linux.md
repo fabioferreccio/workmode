@@ -1,9 +1,9 @@
 # Fase 5: Linux nativo
 
 **Objetivo:** ligar, pausar e desligar o ambiente em um Ubuntu instalado direto na máquina, com pacote `.deb`.
-**Situação:** a CLI e a bandeja estão escritas e testadas em contêiner. **Nada foi provado em uma máquina real**, e o pacote completo
-ainda não entra no Release.
-**Depende de:** [Fase 4](fase-4-lancamentos-e-instalador-windows.md) concluída, para lançar. As tarefas 1 a 4 foram adiantadas. A ordem dos sistemas é a da
+**Situação:** a CLI, a bandeja e o pacote `.deb` estão escritos e testados em contêiner. **Nada foi provado em uma máquina real nem em um
+GNOME real**, o workflow de Lançamento ainda não rodou com o `.deb` e nada foi publicado.
+**Depende de:** [Fase 4](fase-4-lancamentos-e-instalador-windows.md) concluída, para lançar. As tarefas foram adiantadas; faltam as provas reais e o Lançamento. A ordem dos sistemas é a da
 [decisão 0003](../decisoes/0003-ordem-dos-sistemas.md).
 
 ## O que muda em relação ao Windows
@@ -31,7 +31,8 @@ O `off` **não para o serviço do Docker**, porque exigiria senha de administrad
 ## Tarefas
 Uma branch por tarefa, em ordem, com testes e documentação.
 
-✔ concluída · ◐ em parte. Na 4, falta a prova no GNOME. Na 6, a entrada no Release.
+✔ concluída · ◐ em parte. Na 4, falta a prova no GNOME. Na 5, a primeira execução no Actions. Na 6, rodar o Lançamento, que só roda em
+uma branch `chore/lancar-X.Y.Z` ou em uma tag. Na 7, o guia existe e faltam as provas.
 
 | # | Tipo | Entrega | Pronto quando |
 |---|---|---|---|
@@ -39,9 +40,9 @@ Uma branch por tarefa, em ordem, com testes e documentação.
 | 2 ✔ | `refactor` | `core/` planeja sem distro. O que é só do WSL sai do caminho comum | Testes do Windows passam sem mudar o esperado; planos do Linux têm teste, inclusive as recusas |
 | 3 ✔ | `feat` | Linux em `platform/`: Docker, Ollama e memória | `status`, `on`, `pause` e `off` passam em contêiner com Docker falso e, no Actions, com Docker real; dentro do WSL, recusa e explica |
 | 4 ◐ | `feat` | Bandeja no Linux, com **tudo no menu** | Menu completo no GNOME do Ubuntu; sem suporte a ícone, abrir pelo lançador explica e mostra o estado |
-| 5 ✔ | `build` | `.deb` com CLI, bandeja, atalho e licenças, gerado no Actions na LTS mais antiga suportada | Instala com `apt` nas duas LTS, em contêiner limpo, sem script que altere o sistema |
+| 5 ◐ | `build` | `.deb` com CLI, bandeja, atalho e licenças, gerado no Actions na LTS mais antiga suportada | Instala com `apt` nas duas LTS, em contêiner limpo, sem script que altere o sistema |
 | 6 ◐ | `ci` | `.deb` no ensaio, no `SHA256SUMS`, no atestado e no Release | Mesmas conferências do Windows, inclusive a de privacidade |
-| 7 | `docs` | Guia de instalar, atualizar e remover; provas registradas | Todas as provas abaixo com resultado |
+| 7 ◐ | `docs` | Guia de instalar, atualizar e remover; provas registradas | Todas as provas abaixo com resultado |
 
 **Sai da Fase 5 quando** o mesmo conjunto de testes de ciclo passar no Windows e no Ubuntu, e as provas abaixo estiverem registradas.
 
@@ -64,7 +65,7 @@ abrem e recusam rodar ali com explicação. O `lintian` passa. Repetir: `packagi
 |---|---|---|
 | `core/` e `platform/` | Planos sem distro, recusa no WSL, falhas em cada ponto | Contêiner, em todo commit |
 | Ciclo com Docker real | Subir, pausar, religar, contêiner que não para, dados do Postgres | Actions, em máquina descartável |
-| Pacote | `lintian`, instalar, atualizar, remover e `purge` nas duas LTS; o que deve ficar | Contêiner, no Actions |
+| Pacote | `lintian`, instalar, atualizar, remover e `purge` nas duas LTS; o que deve ficar | Contêiner, no Actions: em todo lançamento e no PR que muda o pacote |
 | Ícone e menu | Roteiro abaixo | VM Ubuntu com GNOME |
 
 O ciclo com Docker real também passou em 31/12/2026, em contêiner: 3 rodadas de ligar e parar com o Postgres gravando, sem perder dado

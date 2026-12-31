@@ -1,0 +1,47 @@
+# Gera o .deb e o testa nas duas LTS. O Lançamento o chama; no PR, roda só quando o pacote muda e não guarda o arquivo.
+name: Pacote Linux
+on:
+  pull_request:
+    paths:
+      - .github/workflows/pacote-linux.yml
+      - packaging/deb.sh
+      - packaging/testar-deb.sh
+      - packaging/lancar.py
+      - app/instalador/*.desktop
+      - app/icons/**
+      - app/Cargo.toml
+      - Cargo.lock
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pacote-linux-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  deb:
+    name: Pacote Linux
+    # A LTS mais antiga aceita: o programa pede a glibc de onde foi compilado, ou mais nova
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      RUSTUP_TOOLCHAIN: 1.99.1-x86_64-unknown-linux-gnu
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Preparar o Rust e as bibliotecas
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
+          # Tira dos executáveis as pastas da máquina
+          echo "RUSTFLAGS=--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo --remap-path-prefix=$PWD=workmode" >> "$GITHUB_ENV"
+      - name: Gerar o pacote
+        run: packaging/deb.sh saida
+      - name: Instalar, atualizar e remover
+        run: packaging/testar-deb.sh saida/*.deb
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request'
+        with: { name: pacote-linux, path: saida/*, if-no-files-found: error }
