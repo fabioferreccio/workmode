@@ -27,7 +27,8 @@ feitas [em bloco](docs/decisoes/0014-validacao-real-em-bloco.md), antes de qualq
 provado em um Windows real nem publicado.
 
 **Em preparação (Fase 5):** o [Linux nativo](docs/planos/fase-5-linux.md). A CLI e a bandeja já funcionam em contêiner, com Docker de
-verdade, mas não foram provadas em uma máquina em uso, nem em um GNOME real, nem publicadas.
+verdade, mas não foram provadas em uma máquina em uso, nem em um GNOME real, nem publicadas. O pacote
+`.deb` já é gerado e testado em contêiner, no Ubuntu 24.04 e 26.04.
 
 **Ainda não existe:** macOS. O quanto de memória volta ao desligar ainda precisa ser provado na [Fase 0](docs/planos/fase-0-checklist.md).
 

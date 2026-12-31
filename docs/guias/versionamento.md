@@ -25,7 +25,8 @@ git branch -d feat/listar-sessoes
 
 Com repositório remoto, o PR substitui o `merge`: use "Rebase and merge".
 
-Todo PR passa sozinho por quatro conferências: **Testes**, **Rust no Windows**, **Dependências** e **Privacidade**. A de
+Todo PR passa sozinho por cinco conferências: **Testes**, **Rust no Windows**, **Ciclo no Linux**, **Dependências** e **Privacidade**.
+Se mudar o que entra no `.deb`, passa também pela **Pacote Linux**, que o gera, instala e remove. A de
 privacidade olha também o merge de teste que o GitHub cria: se ela falhar em "committer" ou "autor", o e-mail da conta está exposto.
 Ligue **Settings → Emails → Keep my email addresses private**, feche e reabra o PR.
 
@@ -37,7 +38,7 @@ python3 tests/privacidade.py HEAD --termos ~/termos-particulares.txt
 
 ### Tornar as conferências obrigatórias
 Uma vez, por quem administra o repositório, depois que elas rodarem pela primeira vez: **Settings → Branches → main → Require
-status checks to pass**, e marque as quatro.
+status checks to pass**, e marque as cinco. **Não marque** a **Pacote Linux**: ela não roda em todo PR, e a regra ficaria esperando por ela.
 
 ## Lançar uma versão
 

@@ -11,9 +11,10 @@ e o `SHA256SUMS`. Use só essa página: não aceite o arquivo por mensagem ou po
 |---|---|
 | `workmode-X.Y.Z-windows-x64-setup.exe` | Windows 11: instala a bandeja e a CLI na sua conta, sem administrador |
 | `workmode-X.Y.Z-windows-x64.zip` | Windows 11: só a CLI, sem instalar |
+| `workmode_X.Y.Z_amd64.deb` | Ubuntu 24.04 ou 26.04 de 64 bits, instalado direto na máquina: bandeja e CLI. Dentro do WSL, use o do Windows |
 
 ## 2. Conferir se o arquivo está inteiro
-No PowerShell, na pasta do download. Na primeira linha, ponha o nome exato do arquivo que você baixou: troque `X.Y.Z` pela versão e,
+**No Windows**, no PowerShell, na pasta do download. Na primeira linha, ponha o nome exato do arquivo que você baixou: troque `X.Y.Z` pela versão e,
 se for o instalador, `.zip` por `-setup.exe`:
 
 ```powershell
@@ -24,11 +25,25 @@ $certo = (Select-String -Path SHA256SUMS -Pattern $arquivo -SimpleMatch).Line.Sp
 
 `True`: pode seguir. `False`: apague e baixe de novo.
 
+**No Ubuntu**, em um terminal, na pasta do download:
+
+```bash
+sha256sum --check --ignore-missing SHA256SUMS
+```
+
+`SUCESSO` ou `OK` ao lado do nome do arquivo: pode seguir. Qualquer outra resposta: apague e baixe de novo.
+
 ## 3. Conferir de onde ele veio
 Com a [CLI do GitHub](https://cli.github.com) instalada e conectada à sua conta:
 
 ```powershell
 gh attestation verify $arquivo --repo fabioferreccio/workmode
+```
+
+No Ubuntu:
+
+```bash
+gh attestation verify workmode_X.Y.Z_amd64.deb --repo fabioferreccio/workmode
 ```
 
 Mostra que o arquivo foi gerado por este repositório, no GitHub, e não na máquina de alguém. **Não** diz que o programa é livre de
@@ -41,7 +56,27 @@ escolha **Mais informações → Executar assim mesmo**. Se alguma falhou, não 
 Depois, veja [usar a bandeja](usar-a-bandeja.md) ou [usar a CLI](usar-a-cli.md). O instalador já deixa o comando `workmode`
 pronto em um terminal novo.
 
-## Atualizar e remover
+## 5. Instalar no Ubuntu
+Na pasta do download, com o nome exato do arquivo:
+
+```bash
+sudo apt install ./workmode_X.Y.Z_amd64.deb
+```
+
+O `./` é necessário: sem ele, o `apt` procura na internet. O aviso de que o download foi feito "sem isolamento" (*unsandboxed*) é
+normal para um arquivo local. Depois, abra o **Workmode** no menu de aplicativos ou use `workmode` em um terminal. Veja
+[usar a bandeja](usar-a-bandeja.md#no-linux-nativo), inclusive se o ícone não aparecer, ou [usar a CLI](usar-a-cli.md).
+
+O pacote não instala o Docker nem o Ollama e não dá à sua conta acesso ao Docker. Se faltar algo, o `workmode` diz o quê.
+
+## Atualizar e remover no Ubuntu
+- **Atualizar:** saia da bandeja, instale o `.deb` novo do mesmo jeito e abra de novo. O que está ligado continua ligado. Não há
+  atualização automática: `workmode --version` mostra a sua versão.
+- **Remover:** desmarque **Abrir ao entrar na conta**, saia da bandeja e rode `sudo apt remove workmode`. Ficam os contêineres, os volumes,
+  os modelos, o perfil e a preferência da bandeja, em `~/.config/dev.workmode.bandeja`. Se o ambiente estiver ligado, ele continua
+  ligado: desligue antes, se quiser a memória de volta.
+
+## Atualizar e remover no Windows
 - **Atualizar:** rode o instalador novo por cima. O perfil continua no lugar e o ambiente ligado não é desligado.
 - Se o instalador oferecer **desinstalar antes de instalar** e você aceitar, marque de novo o **Abrir com o Windows** depois.
 - **Remover:** **Configurações → Aplicativos → Workmode → Desinstalar**. Ficam a distro, os volumes, os modelos e o seu perfil. Se o

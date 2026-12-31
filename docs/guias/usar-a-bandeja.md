@@ -52,7 +52,7 @@ Clique no ícone. A primeira linha traz o estado e a memória, atualizados a cad
 contêineres e arquivos salvos ficam.
 
 ## No Linux nativo
-Ainda não há pacote publicado. Para gerar, em um Ubuntu 24.04 com o Rust, `python3`, `dpkg-dev`, `libwebkit2gtk-4.1-dev` e
+Quando houver uma versão publicada, [baixe e confira o `.deb`](baixar-e-conferir.md). Até lá, para gerar, em um Ubuntu 24.04 com o Rust, `python3`, `dpkg-dev`, `libwebkit2gtk-4.1-dev` e
 `libayatana-appindicator3-dev`:
 
 ```bash

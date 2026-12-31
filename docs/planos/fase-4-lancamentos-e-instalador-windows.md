@@ -41,7 +41,7 @@ branch chore/lancar-X.Y.Z ──► ensaio no Actions ──► PR ──► mai
 |---|---|
 | `workmode-X.Y.Z-windows-x64.zip`: CLI, exemplo de perfil, licenças | Parte A |
 | `workmode-X.Y.Z-windows-x64-setup.exe`: bandeja, CLI e setup | Parte B |
-| `workmode_X.Y.Z_amd64.deb` | Fase 5 |
+| `workmode_X.Y.Z_amd64.deb`: bandeja, CLI e atalho para o Ubuntu | [Fase 5](fase-5-linux.md) |
 | `SHA256SUMS` | Sempre |
 
 ## Tarefas

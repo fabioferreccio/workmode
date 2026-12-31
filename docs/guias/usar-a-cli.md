@@ -21,7 +21,7 @@ Copie o `target/saida/workmode.exe` e o seu perfil para uma pasta do Windows. Ab
 Windows**: de dentro do Ubuntu, o `off` se recusa, porque encerraria a si mesmo, mas um PowerShell aberto a partir do Ubuntu
 pode escapar dessa conferência.
 
-No Linux nativo ainda não há pacote publicado: [gere o `.deb`](usar-a-bandeja.md#no-linux-nativo), que traz a CLI e a bandeja. O perfil é o mesmo, e a seção `wsl` pode ficar de fora.
+No Linux nativo, a CLI vem com a bandeja no [pacote `.deb`](usar-a-bandeja.md#no-linux-nativo). O perfil é o mesmo, e a seção `wsl` pode ficar de fora.
 
 ## 2. Dizer quais serviços subir
 Opcional: sem serviços do Docker Compose para subir, pule este passo. No perfil, com o caminho completo dentro do Ubuntu:
