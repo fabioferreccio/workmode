@@ -55,20 +55,23 @@ cada serviço ficar saudável: só o `docker compose up -d` terminar.
 
 ## No Linux nativo
 Não há distro nem VM, e o Docker é da máquina toda. Por isso os comandos alcançam menos coisa
-([decisão 0015](../decisoes/0015-perfil-e-desligar-no-linux.md)):
+(decisões [0015](../decisoes/0015-perfil-e-desligar-no-linux.md) e [0016](../decisoes/0016-servicos-da-conta-no-linux.md)):
 
 | Comando | O que faz |
 |---|---|
-| `status` | Mostra os contêineres, os modelos, a memória disponível e a soma dos contêineres. Não lista terminais, editores nem agentes |
-| `on` | Espera o Docker e sobe os serviços do perfil. Se o Docker estiver parado, o próprio sistema costuma iniciá-lo |
-| `pause` | Para **só os contêineres dos serviços do perfil** e descarrega os modelos do Ollama |
-| `off` | O mesmo que `pause`, com confirmação. No fim, diz quantos parou |
+| `status` | Mostra os contêineres, os serviços da conta que estão no perfil, os modelos, a memória disponível e a soma dos contêineres. Não lista terminais, editores nem agentes |
+| `on` | Espera o Docker, sobe os contêineres do perfil e liga os serviços da conta. Se o Docker estiver parado, o próprio sistema costuma iniciá-lo |
+| `pause` | Para **só os contêineres dos serviços do perfil** e descarrega os modelos do Ollama. Não mexe nos serviços da conta |
+| `off` | Para os serviços da conta e faz o mesmo que `pause`, com confirmação. No fim, diz quantos parou |
 
 - O `off` **não desliga o computador**, nem encerra terminal, editor, agente ou o serviço do Docker.
 - Contêiner fora do perfil continua rodando, e o comando avisa quantos são. Um contêiner é do perfil quando foi criado por um arquivo
   de `lifecycle.composeFiles`, com o mesmo caminho.
-- O estado é `on` com algum serviço do perfil de pé e `off` sem nenhum. Não há `paused`.
-- No JSON, `snapshot.distro` é `native`, e `usage.containersMb` traz a soma dos contêineres; os campos da VM ficam em zero.
+- **Serviços da conta** são os de `lifecycle.userServices`, controlados com `systemctl --user`. Quem os para é o `systemd`, que por
+  padrão mata o que não parar em 90 s. Um serviço que liga e cai é informado como erro.
+- O estado é `on` com algum contêiner do perfil de pé, `paused` só com serviços da conta e `off` sem nenhum dos dois. Em um perfil sem
+  `composeFiles`, os serviços da conta bastam para `on`.
+- No JSON, `snapshot.distro` é `native`, e `usage.containersMb` traz a soma dos contêineres; `snapshot.services` traz os serviços da conta ativos, se houver. Os campos da VM ficam em zero.
 - Nenhum comando pede senha de administrador. A conta precisa ter acesso ao Docker.
 
 ## Códigos de saída

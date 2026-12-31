@@ -55,8 +55,9 @@ contêineres e arquivos salvos ficam.
 Não há pacote com a bandeja. Para gerar, em um Ubuntu com o Rust, `libwebkit2gtk-4.1-dev` e `libayatana-appindicator3-dev`, rode
 `cargo build --locked --release -p workmode-bandeja` e abra o `target/release/workmode-bandeja`. **Não foi provada em um GNOME real.**
 
-- **Ligar ambiente** espera o Docker e sobe os serviços do perfil: não há distro.
-- **Pausar** e **Desligar ambiente…** param só os contêineres dos serviços do perfil e descarregam os modelos. Terminais, editores,
+- **Ligar ambiente** espera o Docker, sobe os contêineres do perfil e liga os serviços da conta, se houver: não há distro.
+- **Pausar** para só os contêineres do perfil e descarrega os modelos. Não mexe nos serviços da conta.
+- **Desligar ambiente…** faz o mesmo e para também os [serviços da conta](../referencia/cli.md#no-linux-nativo). Terminais, editores,
   agentes, o Docker e o computador continuam ligados.
 - **Abrir ao entrar na conta** faz o papel do "Abrir com o Windows".
 - **O ícone não aparece?** A bandeja explica e mostra o estado em uma janela. No GNOME, ative a extensão de ícones

@@ -118,6 +118,7 @@ impl Platform for Fake {
         world.done.push(action.clone());
         match action {
             Action::StopContainer { name, .. } => world.snapshot.containers.retain(|c| &c.name != name),
+            Action::StopService { name } => world.snapshot.services.retain(|s| s != name),
             Action::TerminateDistro { .. } => {
                 world.snapshot = Snapshot {
                     distro: Distro::Stopped,
@@ -174,6 +175,7 @@ fn setup(distro: Distro) -> Setup {
         other_distros: vec![],
         containers: vec![Container { name: "db".into(), compose_file: None }],
         sessions: vec![Session { kind: SessionKind::Editor, name: "nvim".into() }],
+        services: vec![],
         models: vec![],
     };
     let usage = Usage { available_mb: 10035, vm_resident_mb: 2253, vm_private_mb: 3000, containers_mb: None };
@@ -514,12 +516,14 @@ fn native() -> Setup {
     let mut profile: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(PROFILE).unwrap()).unwrap();
     profile.as_object_mut().unwrap().remove("wsl");
     profile["lifecycle"]["composeFiles"] = serde_json::json!(["/srv/api.yaml"]);
+    profile["lifecycle"]["userServices"] = serde_json::json!(["tunel.service"]);
     let path = setup.folder.join("perfil.json");
     std::fs::write(&path, profile.to_string()).unwrap();
     settings::save(&setup.settings(), &path).unwrap();
     {
         let mut world = setup.world.lock().unwrap();
         world.snapshot.sessions.clear();
+        world.snapshot.services = vec!["tunel.service".into()];
         world.snapshot.containers.push(Container { name: "api".into(), compose_file: Some("/srv/api.yaml".into()) });
         world.usage = Usage { available_mb: 9216, containers_mb: Some(1637), ..Usage::default() };
     }
@@ -538,8 +542,13 @@ fn no_linux_o_menu_mostra_os_conteineres_e_o_desligar_para_so_o_do_perfil() {
 
     tray.seen.borrow_mut().accepts = true;
     tray.desk.click(Click::Run(Command::Off));
-    assert_eq!(tray.done(), [Action::StopContainer { name: "api".into(), timeout_seconds: 30 }]);
-    assert!(tray.told().contains("Parou 1 contêiner do perfil") && !tray.told().contains("distro"), "{}", tray.told());
+    let service = Action::StopService { name: "tunel.service".into() };
+    assert_eq!(tray.done(), [service, Action::StopContainer { name: "api".into(), timeout_seconds: 30 }]);
+    assert!(
+        tray.told().contains("Parou 1 contêiner e 1 serviço da conta do perfil") && !tray.told().contains("distro"),
+        "{}",
+        tray.told()
+    );
     assert!(tray.menu().headline.starts_with("Desligado"));
 }
 #[test]
@@ -547,7 +556,13 @@ fn no_linux_o_menu_mostra_os_conteineres_e_o_desligar_para_so_o_do_perfil() {
 fn sem_onde_mostrar_o_icone_explica_e_mostra_o_estado() {
     let mut tray = native();
     let text = tray.desk.without_icon();
-    for part in ["AppIndicator", "comando workmode", "Ligado | Linux", "Contêineres: db, api"] {
+    for part in [
+        "AppIndicator",
+        "comando workmode",
+        "Ligado | Linux",
+        "Contêineres: db, api",
+        "Serviços da conta: tunel.service",
+    ] {
         assert!(text.contains(part), "{part}: {text}");
     }
     assert!(tray.done().is_empty());

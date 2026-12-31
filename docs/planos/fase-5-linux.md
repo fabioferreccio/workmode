@@ -12,9 +12,9 @@ Não há VM nem distro: a memória volta quando os serviços param. O pacote é 
 
 | Ação | No Windows | No Linux |
 |---|---|---|
-| `on` | Liga e segura a distro, espera o Docker, sobe os serviços | Espera o Docker, sobe os serviços |
+| `on` | Liga e segura a distro, espera o Docker, sobe os serviços | Espera o Docker, sobe os contêineres e liga os serviços da conta |
 | `pause` | Para contêineres, descarrega modelos | Para **só os contêineres do perfil**, descarrega modelos |
-| `off` | O mesmo e encerra a distro | O mesmo que `pause` e os serviços opcionais do perfil. Não encerra terminal, editor, agente nem o computador |
+| `off` | O mesmo e encerra a distro | O mesmo que `pause` e para os serviços da conta que estão no perfil. Não encerra terminal, editor, agente nem o computador |
 | Memória | VM e disponível no Windows | Disponível no sistema e soma dos contêineres |
 
 O `off` **não para o serviço do Docker**, porque exigiria senha de administrador e afetaria outros usos da máquina.
@@ -31,12 +31,12 @@ O `off` **não para o serviço do Docker**, porque exigiria senha de administrad
 ## Tarefas
 Uma branch por tarefa, em ordem, com testes e documentação. O pacote da CLI, das tarefas 5 e 6, foi adiantado como ensaio.
 
-✔ concluída · ◐ em parte. Na 1, falta definir os serviços opcionais. Na 3, a prova no GitHub. Na 4, a prova no GNOME. Nas 5 e 6, a
+✔ concluída · ◐ em parte. Na 3, a prova no GitHub. Na 4, a prova no GNOME. Nas 5 e 6, a
 bandeja no `.deb` e a entrada no Release.
 
 | # | Tipo | Entrega | Pronto quando |
 |---|---|---|---|
-| 1 ◐ | `feat` | [Decisão 0015](../decisoes/0015-perfil-e-desligar-no-linux.md) sobre o perfil e o desligar no Linux; `wsl` opcional | Decisão aceita; perfis atuais continuam válidos nos três validadores |
+| 1 ✔ | `feat` | Decisões [0015](../decisoes/0015-perfil-e-desligar-no-linux.md) e [0016](../decisoes/0016-servicos-da-conta-no-linux.md) sobre o perfil e o desligar no Linux: `wsl` opcional e serviços da conta | Decisão aceita; perfis atuais continuam válidos nos três validadores |
 | 2 ✔ | `refactor` | `core/` planeja sem distro. O que é só do WSL sai do caminho comum | Testes do Windows passam sem mudar o esperado; planos do Linux têm teste, inclusive as recusas |
 | 3 ◐ | `feat` | Linux em `platform/`: Docker, Ollama e memória | `status`, `on`, `pause` e `off` passam em contêiner com Docker falso e, no Actions, com Docker real; dentro do WSL, recusa e explica |
 | 4 ◐ | `feat` | Bandeja no Linux, com **tudo no menu** | Menu completo no GNOME do Ubuntu; sem suporte a ícone, abrir pelo lançador explica e mostra o estado |
@@ -68,7 +68,7 @@ e remove sem sobra, sem criar conta nem grupo; o `lintian` passa. O workflow que
 | Ícone e menu | Roteiro abaixo | VM Ubuntu com GNOME |
 
 O ciclo com Docker real também passou em 31/12/2026, em contêiner: 3 rodadas de ligar e parar com o Postgres gravando, sem perder dado
-nem matar o banco, com um contêiner de outro uso intacto. Repetir: `cargo test -p workmode-platform -- --ignored`, em máquina
+nem matar o banco, com um contêiner de outro uso intacto. Os serviços da conta também passaram em contêiner, com um `systemd` de verdade. Repetir: `cargo test -p workmode-platform -- --ignored`, em máquina
 descartável.
 
 ### Provas na VM
@@ -99,7 +99,7 @@ física com GPU, com autorização.
 ## Decisões
 - **Aceita:** `wsl` opcional no perfil e obrigatória no Windows; `pause` e `off` alcançam só o que é do perfil
   ([0015](../decisoes/0015-perfil-e-desligar-no-linux.md)).
-- **Pendente:** como declarar no perfil os serviços opcionais que só o `off` para. **Recomendado:** um campo com serviços `systemd` da
-  própria conta, que não pedem senha de administrador.
+- **Aceita:** serviços opcionais em `lifecycle.userServices`, só os `systemd` da própria conta
+  ([0016](../decisoes/0016-servicos-da-conta-no-linux.md)).
 
 Fontes: [pacote Debian](https://v2.tauri.app/distribute/debian/) e [bandeja](https://v2.tauri.app/learn/system-tray/) no Tauri.

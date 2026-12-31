@@ -15,6 +15,9 @@ recusados. Os perfis reais ficam fora do Git.
 - `lifecycle`: opcional, usado pela [CLI](cli.md) e pela bandeja.
   - `composeFiles`: arquivos `.yml`/`.yaml` do Docker Compose que o `on` sobe, com o caminho completo no Linux (no Windows, o de dentro
     da distro). No Linux nativo, definem também o que o `pause` e o `off` param. Padrão: nenhum.
+  - `userServices`: só no Linux nativo; o Windows ignora. Serviços `systemd` da própria conta, como `api.service`, que o `on` liga e o
+    `off` para. O `pause` não mexe neles. Eles precisam já existir: `systemctl --user list-unit-files --type=service` mostra quais.
+    Não liste serviço da sessão gráfica: o `off` a derrubaria. Padrão: nenhum.
   - `stopTimeoutSeconds`: prazo para cada contêiner parar, de 1 a 600. Padrão: 30. Quem passa do prazo não é morto; o comando
     para e avisa.
 - `machine.edgePolicies`: vale para todas as contas, e o Edge passa a mostrar "gerenciado pela sua organização".

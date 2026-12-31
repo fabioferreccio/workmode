@@ -147,6 +147,7 @@ impl<S: System> Platform for Windows<S> {
             other_distros,
             containers: self.containers(&processes)?,
             sessions: processes.sessions,
+            services: vec![],
             models: common::models(&self.system, self.ollama_port)?,
         })
     }
@@ -189,6 +190,9 @@ impl<S: System> Platform for Windows<S> {
                 common::stop(name, *timeout_seconds, |args, limit| self.exec(args, limit))
             }
             Action::UnloadModel { name } => common::unload(&self.system, self.ollama_port, name),
+            Action::StartService { .. } | Action::StopService { .. } => {
+                Err("os serviços da conta só existem no Linux nativo".into())
+            }
             Action::TerminateDistro { .. } => self.terminate(),
         }
     }

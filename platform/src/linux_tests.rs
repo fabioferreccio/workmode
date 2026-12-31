@@ -20,6 +20,12 @@ struct Machine {
     ollama: Option<String>,
     /// Contêiner que ignora o pedido de parar.
     stubborn: &'static str,
+    /// Serviços da conta ativos.
+    services: Vec<String>,
+    /// Serviço que liga e cai, ou que não para.
+    broken: &'static str,
+    /// O gerenciador da conta não responde.
+    no_manager: bool,
     /// O pedido de número N, a contar de 0, e todos depois dele falham: o Workmode "caiu" ali.
     dies_at: usize,
     calls: Vec<String>,
@@ -70,6 +76,30 @@ impl System for Fake {
                 }
                 ok("")
             }
+            ["systemctl", "--user", ..] if machine.no_manager => {
+                Ok(Output { code: 1, stderr: b"Failed to connect to user scope bus".to_vec(), ..Output::default() })
+            }
+            ["systemctl", "--user", "is-active", ref names @ ..] => {
+                let state = |name: &&str| match machine.services.iter().any(|s| s == name) {
+                    true => "active\n",
+                    false if *name == machine.broken => "failed\n",
+                    false => "inactive\n",
+                };
+                let states: String = names.iter().map(state).collect();
+                Ok(Output { code: if states.contains("ive\n") { 0 } else { 3 }, ..ok(&states)? })
+            }
+            ["systemctl", "--user", "start", name] => {
+                if name != machine.broken {
+                    machine.services.push(name.into());
+                }
+                ok("")
+            }
+            ["systemctl", "--user", "stop", name] => {
+                if name != machine.broken {
+                    machine.services.retain(|s| s != name);
+                }
+                ok("")
+            }
             _ => panic!("pedido inesperado: {command:?}"),
         }
     }
@@ -110,6 +140,9 @@ fn machine() -> Machine {
         containers: String::new(),
         ollama: None,
         stubborn: "",
+        services: vec![],
+        broken: "",
+        no_manager: false,
         dies_at: usize::MAX,
         calls: vec![],
         clock: Duration::ZERO,
@@ -123,6 +156,13 @@ fn busy() -> Machine {
 fn start(machine: Machine) -> (Linux<Fake>, Rc<RefCell<Machine>>) {
     let shared = Rc::new(RefCell::new(machine));
     (Linux::new(Fake(shared.clone()), &profile(&[FILE])), shared)
+}
+/// O mesmo, com dois serviços da conta no perfil.
+fn start_with_services(machine: Machine) -> (Linux<Fake>, Rc<RefCell<Machine>>, Profile) {
+    let mut profile = profile(&[FILE]);
+    profile.lifecycle.user_services = vec!["x.service".into(), "y.service".into()];
+    let shared = Rc::new(RefCell::new(machine));
+    (Linux::new(Fake(shared.clone()), &profile), shared, profile)
 }
 /// O ciclo de verdade, com a confirmação já dada.
 fn run(command: Command, linux: &mut dyn Platform, profile: &Profile) -> Result<Finish, String> {
@@ -179,12 +219,13 @@ fn on_pause_e_off_so_mexem_no_que_e_do_perfil_e_repetir_nao_muda_nada() {
 }
 #[test]
 fn nenhum_comando_pede_administrador_nem_mexe_em_servico_do_sistema() {
-    let (mut linux, machine) = start(busy());
+    let (mut linux, machine, profile) = start_with_services(busy());
     for command in [Command::On, Command::Pause, Command::On, Command::Off] {
-        run(command, &mut linux, &profile(&[FILE])).unwrap();
+        run(command, &mut linux, &profile).unwrap();
     }
     for call in &machine.borrow().calls {
-        for word in ["sudo", "pkexec", "systemctl", "shutdown", "poweroff", "kill", "prune", " rm", " down", "wsl"] {
+        assert!(!call.contains("systemctl") || call.starts_with("systemctl --user "), "{call}");
+        for word in ["sudo", "pkexec", "shutdown", "poweroff", "kill", "prune", " rm", " down", "wsl"] {
             assert!(!call.contains(word), "{call}");
         }
     }
@@ -237,6 +278,44 @@ fn queda_em_qualquer_ponto_nao_atinge_o_que_e_de_outro_uso_e_repetir_conclui() {
             }
         }
     }
+}
+#[test]
+fn servicos_da_conta_on_liga_pause_nao_mexe_e_off_para() {
+    let (mut linux, machine, profile) = start_with_services(busy());
+    let mut after = |command| {
+        assert!(matches!(run(command, &mut linux, &profile), Ok(Finish::Done { .. })));
+        (linux.query().unwrap().state(&profile), machine.borrow().services.clone())
+    };
+    let both = vec!["x.service".to_string(), "y.service".to_string()];
+    assert_eq!(after(Command::On), (State::On, both.clone()));
+    assert_eq!(after(Command::Pause), (State::Paused, both.clone()));
+    assert_eq!(after(Command::On), (State::On, both));
+    assert_eq!(after(Command::Off), (State::Off, vec![]));
+}
+#[test]
+fn sem_servico_no_perfil_o_systemd_nem_e_chamado() {
+    let (mut linux, machine) = start(Machine { no_manager: true, ..busy() });
+    run(Command::Off, &mut linux, &profile(&[FILE])).unwrap();
+    assert!(!machine.borrow().calls.iter().any(|call| call.contains("systemctl")));
+}
+#[test]
+fn servico_que_nao_da_para_consultar_impede_o_off() {
+    let (mut linux, machine, profile) = start_with_services(Machine { no_manager: true, ..busy() });
+    let error = run(Command::Off, &mut linux, &profile).unwrap_err();
+    assert!(error.contains("serviços da sua conta: Failed to connect"), "{error}");
+    assert!(machine.borrow().containers.contains("servico|"), "nada foi parado");
+}
+#[test]
+fn servico_que_cai_ou_nao_para_e_informado() {
+    let (mut linux, _, profile) = start_with_services(Machine { broken: "x.service", ..busy() });
+    let Ok(Finish::Failed { error, .. }) = run(Command::On, &mut linux, &profile) else { panic!() };
+    assert!(error.contains("ligou e caiu") && error.contains("journalctl --user -u x.service"), "{error}");
+
+    let services = vec!["x.service".to_string()];
+    let (mut linux, machine, profile) = start_with_services(Machine { broken: "x.service", services, ..busy() });
+    let Ok(Finish::Failed { completed: 0, error }) = run(Command::Off, &mut linux, &profile) else { panic!() };
+    assert!(error.contains("continua rodando"), "{error}");
+    assert!(machine.borrow().containers.contains("servico|"), "as etapas seguintes não rodam");
 }
 #[test]
 fn a_consulta_automatica_da_bandeja_ja_vem_completa() {
@@ -325,4 +404,50 @@ fn ciclo_com_docker_real() {
     docker(&["rm", "-f", "-v", &database, &stubborn, &other]);
     docker(&["network", "rm", &format!("{id}_default")]);
     std::fs::remove_dir_all(&folder).unwrap();
+}
+
+/// Também só em máquina descartável. A unidade fica na pasta temporária da conta, que some ao sair.
+#[test]
+#[ignore = "precisa do systemd da conta"]
+fn servicos_com_systemd_real() {
+    let systemctl = |args: &[&str]| {
+        let output = std::process::Command::new("systemctl").arg("--user").args(args).output().unwrap();
+        assert!(output.status.success(), "{args:?}: {}", String::from_utf8_lossy(&output.stderr));
+    };
+    let id = format!("workmode-teste-{}", std::process::id());
+    let folder = std::path::PathBuf::from(std::env::var_os("XDG_RUNTIME_DIR").unwrap()).join("systemd/user");
+    std::fs::create_dir_all(&folder).unwrap();
+    let unit = |kind: &str, command: &str| {
+        let name = format!("{id}-{kind}.service");
+        std::fs::write(folder.join(&name), format!("[Service]\nExecStart={command}\n")).unwrap();
+        name
+    };
+    let (good, other, bad) = (unit("bom", "sleep 600"), unit("outro", "sleep 600"), unit("ruim", "/nao/existe"));
+    systemctl(&["daemon-reload"]);
+    systemctl(&["start", &other]);
+
+    let mut profile = profile(&[]);
+    (profile.ollama.port, profile.lifecycle.user_services) = (1, vec![good.clone()]);
+    let mut linux = Linux::new(crate::system::Real::new(), &profile);
+    for _ in 0..2 {
+        assert_eq!(linux.query().unwrap().state(&profile), State::Off);
+        run(Command::On, &mut linux, &profile).unwrap();
+        assert_eq!(linux.query().unwrap().services, profile.lifecycle.user_services);
+        assert!(Prepared::new(Command::Pause, &linux, &profile).unwrap().is_nothing());
+        run(Command::Off, &mut linux, &profile).unwrap();
+        systemctl(&["is-active", &other]);
+    }
+    for name in [bad.clone(), format!("{id}-inexistente.service")] {
+        profile.lifecycle.user_services = vec![name.clone()];
+        let mut linux = Linux::new(crate::system::Real::new(), &profile);
+        let Ok(Finish::Failed { error, .. }) = run(Command::On, &mut linux, &profile) else { panic!("{name}") };
+        assert!(error.contains("journalctl --user -u"), "{error}");
+    }
+
+    systemctl(&["stop", &other]);
+    systemctl(&["reset-failed", &bad]);
+    for kind in ["bom", "outro", "ruim"] {
+        std::fs::remove_file(folder.join(format!("{id}-{kind}.service"))).unwrap();
+    }
+    systemctl(&["daemon-reload"]);
 }

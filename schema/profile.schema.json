@@ -639,6 +639,14 @@
             "pattern": "^(/\\.?[A-Za-z0-9_][A-Za-z0-9._ -]*)+\\.ya?ml$"
           }
         },
+        "userServices": {
+          "type": "array",
+          "description": "Só no Linux nativo: serviços do systemd da própria conta. O on liga, o pause não mexe e o off para.",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.@:-]{0,199}\\.service$"
+          }
+        },
         "stopTimeoutSeconds": {
           "type": "integer",
           "description": "Prazo para cada contêiner parar. Padrão: 30.",

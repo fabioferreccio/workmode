@@ -32,12 +32,14 @@ pub struct Ollama {
 #[serde(rename_all = "camelCase", default)]
 pub struct Lifecycle {
     pub compose_files: Vec<String>,
+    /// Serviços do systemd da própria conta. Só o Linux nativo usa (decisão 0016).
+    pub user_services: Vec<String>,
     pub stop_timeout_seconds: u32,
 }
 
 impl Default for Lifecycle {
     fn default() -> Self {
-        Self { compose_files: vec![], stop_timeout_seconds: 30 }
+        Self { compose_files: vec![], user_services: vec![], stop_timeout_seconds: 30 }
     }
 }
 
@@ -197,7 +199,8 @@ mod tests {
         let mut value = base();
         value.as_object_mut().unwrap().remove("lifecycle");
         let profile = Profile::parse(&value.to_string()).unwrap();
-        assert_eq!(profile.lifecycle, Lifecycle { compose_files: vec![], stop_timeout_seconds: 30 });
+        assert_eq!(profile.lifecycle, Lifecycle::default());
+        assert_eq!(profile.lifecycle.stop_timeout_seconds, 30);
     }
     #[test]
     fn perfil_sem_wsl_e_valido_mas_o_windows_o_recusa() {

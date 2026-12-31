@@ -34,6 +34,16 @@ Opcional: sem serviços do Docker Compose para subir, pule este passo. No perfil
 }
 ```
 
+No Linux nativo, o que roda fora do Docker também pode entrar, se já for um serviço `systemd` da sua conta. O `on` o liga, o `pause`
+não mexe e o `off` o para:
+
+```json
+"lifecycle": {
+  "composeFiles": ["/home/usuario/projetos/infra/compose.yaml"],
+  "userServices": ["api.service"]
+}
+```
+
 ## 3. No dia a dia
 Em um PowerShell, na pasta em que está o executável:
 
@@ -48,7 +58,7 @@ Em um PowerShell, na pasta em que está o executável:
 **Antes de confirmar o `off`**, salve o que estiver aberto no Ubuntu, inclusive o que for pessoal. Ele fecha terminais,
 editores e agentes, mesmo os que não aparecem na lista. Volumes, imagens, contêineres e arquivos salvos ficam.
 
-**No Linux nativo** os comandos são os mesmos, com `workmode` no lugar de `.\workmode.exe`, e o `off` só para os serviços do perfil:
+**No Linux nativo** os comandos são os mesmos, com `workmode` no lugar de `.\workmode.exe`, e o `off` só para o que é do perfil:
 terminais, editores, agentes e outros contêineres continuam abertos. Detalhes na
 [referência](../referencia/cli.md#no-linux-nativo).
 
@@ -69,4 +79,6 @@ só faz o que falta.
 | `está rodando dentro da distro` | Use um terminal do Windows |
 | `aqui dentro do WSL` | O programa do Linux foi aberto no WSL. Use o `workmode.exe`, em um terminal do Windows |
 | `o Docker não está instalado` | No Linux nativo, instale o Docker Engine; o Workmode não o instala |
+| `não foi possível consultar os serviços da sua conta` | O `systemd` da conta não respondeu. Rode em um terminal da sua sessão, sem `sudo` |
+| `ele ligou e caiu`, `ele continua rodando` | Veja `journalctl --user -u <serviço>`, corrija e repita o comando |
 | `sua conta não tem acesso ao Docker` | Peça a quem administra a máquina. Entrar no grupo `docker` equivale a ter acesso de administrador |
