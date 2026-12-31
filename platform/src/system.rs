@@ -36,8 +36,11 @@ pub struct Real {
 
 impl Real {
     pub fn new() -> Self {
-        // Por conta do Windows: cada uma tem a própria VM do WSL
-        let base = std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, PathBuf::from);
+        // Por conta, em uma pasta só dela: no Windows, cada conta tem a própria VM do WSL
+        let folder = |name: &str| std::env::var_os(name).map(PathBuf::from);
+        let base =
+            if cfg!(windows) { folder("LOCALAPPDATA") } else { folder("HOME").map(|home| home.join(".local/state")) };
+        let base = base.unwrap_or_else(std::env::temp_dir);
         Self { start: Instant::now(), folder: base.join("workmode") }
     }
 }

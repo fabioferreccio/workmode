@@ -280,10 +280,35 @@ fn on_e_pause_nao_perguntam_e_repetir_nao_muda_nada() {
     assert_eq!(world.borrow().done.len(), 1);
 }
 #[test]
-#[cfg(not(windows))]
-fn fora_do_windows_recusa_sem_fingir() {
-    let args: Vec<String> = ["on", "--profile", PROFILE].map(String::from).to_vec();
-    let (mut out, mut err) = (Vec::new(), Vec::new());
-    let code = run(&args, &mut workmode_platform::open, &mut no_terminal, &mut out, &mut err);
-    assert!(code == 1 && out.is_empty() && String::from_utf8(err).unwrap().contains("rode o workmode.exe"));
+fn no_linux_off_diz_o_que_parou_e_o_que_continua() {
+    let world = busy();
+    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../config/primary.example.json");
+    let mut profile: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+    profile.as_object_mut().unwrap().remove("wsl");
+    profile["lifecycle"]["composeFiles"] = serde_json::json!(["/srv/a.yaml"]);
+    let path = std::env::temp_dir().join(format!("workmode-perfil-linux-{}.json", std::process::id()));
+    std::fs::write(&path, profile.to_string()).unwrap();
+    {
+        let snapshot = &mut world.borrow_mut().snapshot;
+        snapshot.distro = Distro::Native;
+        snapshot.sessions.clear();
+        snapshot.containers.push(Container { name: "api".into(), compose_file: Some("/srv/a.yaml".into()) });
+    }
+    let mut asked = false;
+    let args = format!("off --profile {}", path.display());
+    let (code, out, err) = cli(&world, &args, &mut |_| {
+        asked = true;
+        Some(true)
+    });
+    std::fs::remove_file(&path).unwrap();
+    if cfg!(windows) {
+        assert!(code == 1 && err.contains("perfil.wsl"), "{err}");
+        return;
+    }
+    assert!(code == 0 && asked && !out.contains("distro"), "{out}{err}");
+    for text in ["1 contêiner fora dos serviços do perfil", "Parou 1 contêiner do perfil", "continuam ligados"] {
+        assert!(out.contains(text), "{text}: {out}");
+    }
+    let left: Vec<_> = world.borrow().snapshot.containers.iter().map(|c| c.name.clone()).collect();
+    assert_eq!(left, ["db"]);
 }

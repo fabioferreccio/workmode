@@ -13,8 +13,12 @@ for lts in 24.04 26.04; do
     list > /tmp/antes; cat /etc/passwd /etc/group > /tmp/contas
     apt-get install -y -qq --no-install-recommends /pacote/workmode.deb > /tmp/apt 2>&1 || { cat /tmp/apt; fail instalar; }
     [ "$(workmode --version)" = "workmode $VERSION" ] || fail versao
-    code=0; workmode status --profile /usr/share/doc/workmode/examples/primary.example.json 2> /tmp/recusa || code=$?
-    [ "$code" = 1 ] && grep -q "nada foi alterado" /tmp/recusa || fail "deveria recusar fora do Windows"
+    code=0; workmode status --profile /usr/share/doc/workmode/examples/primary.example.json > /tmp/status 2>&1 || code=$?
+    if grep -qi microsoft /proc/sys/kernel/osrelease; then
+      [ "$code" = 1 ] && grep -q "nada foi alterado" /tmp/status || fail "deveria recusar dentro do WSL"
+    else
+      [ "$code" = 0 ] && grep -q "^Desligado | Linux" /tmp/status || { cat /tmp/status; fail status; }
+    fi
     zcat /usr/share/doc/workmode/LICENCAS-DE-TERCEIROS.txt.gz | grep -q crates.io || fail licencas
     apt-get install -y -qq --reinstall /pacote/workmode.deb > /dev/null 2>&1 || fail reinstalar
     cat /etc/passwd /etc/group | cmp - /tmp/contas || fail "criou conta ou grupo"

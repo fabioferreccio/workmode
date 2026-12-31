@@ -35,7 +35,7 @@ Version: $version
 Architecture: amd64
 Maintainer: $maintainer
 Installed-Size: $(du -sk --exclude=DEBIAN "$root" | cut -f1)
-Depends: $depends
+Depends: $depends, procps
 Section: utils
 Priority: optional
 Homepage: https://github.com/fabioferreccio/workmode

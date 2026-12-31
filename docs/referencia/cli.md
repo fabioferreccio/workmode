@@ -1,9 +1,12 @@
 # CLI `workmode`
 
-> **Ainda não provada em um Windows real.** Os quatro comandos estão implementados, mas só foram testados com um WSL simulado. As
-> provas que faltam estão na [Fase 2](../planos/fase-2-ciclo-na-cli.md).
+> **Ainda não provada em uso real.** No Windows, os quatro comandos só foram testados com um WSL simulado; as provas que faltam estão
+> na [Fase 2](../planos/fase-2-ciclo-na-cli.md). No Linux nativo, o ciclo passou com um Docker de verdade em um contêiner, mas não em
+> uma máquina em uso; o que falta está na [Fase 5](../planos/fase-5-linux.md).
 
-Roda no Windows. Em outro sistema, só `--version` e `--help` funcionam.
+Roda no Windows e no Linux nativo. **Dentro do WSL, recusa**: lá, quem controla o ambiente é o `workmode.exe`, no Windows.
+
+As seções abaixo descrevem o Windows. O que muda está em [No Linux nativo](#no-linux-nativo).
 
 ```
 workmode <status|on|pause|off> --profile <arquivo.json> [--dry-run] [--yes] [--json]
@@ -49,6 +52,24 @@ termina com o `off` ou ao sair da conta do Windows.
 
 Passou do prazo, o `on` para ali e diz o motivo. Rodar de novo continua de onde parou, sem duplicar nada. O `on` não espera
 cada serviço ficar saudável: só o `docker compose up -d` terminar.
+
+## No Linux nativo
+Não há distro nem VM, e o Docker é da máquina toda. Por isso os comandos alcançam menos coisa
+([decisão 0015](../decisoes/0015-perfil-e-desligar-no-linux.md)):
+
+| Comando | O que faz |
+|---|---|
+| `status` | Mostra os contêineres, os modelos, a memória disponível e a soma dos contêineres. Não lista terminais, editores nem agentes |
+| `on` | Espera o Docker e sobe os serviços do perfil. Se o Docker estiver parado, o próprio sistema costuma iniciá-lo |
+| `pause` | Para **só os contêineres dos serviços do perfil** e descarrega os modelos do Ollama |
+| `off` | O mesmo que `pause`, com confirmação. No fim, diz quantos parou |
+
+- O `off` **não desliga o computador**, nem encerra terminal, editor, agente ou o serviço do Docker.
+- Contêiner fora do perfil continua rodando, e o comando avisa quantos são. Um contêiner é do perfil quando foi criado por um arquivo
+  de `lifecycle.composeFiles`, com o mesmo caminho.
+- O estado é `on` com algum serviço do perfil de pé e `off` sem nenhum. Não há `paused`.
+- No JSON, `snapshot.distro` é `native`, e `usage.containersMb` traz a soma dos contêineres; os campos da VM ficam em zero.
+- Nenhum comando pede senha de administrador. A conta precisa ter acesso ao Docker.
 
 ## Códigos de saída
 
