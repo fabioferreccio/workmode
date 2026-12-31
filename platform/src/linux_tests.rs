@@ -330,10 +330,14 @@ fn medida_ilegivel_e_erro() {
     assert_eq!((parse_stats(""), parse_stats("0B / 0B\n"), parse_stats("abc")), (Some(0), Some(0), None));
 }
 
+/// A trava do Workmode é uma só por conta: os testes que usam o sistema de verdade rodam um de cada vez.
+static REAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// Roda em máquina descartável, no GitHub: `cargo test -p workmode-platform -- --ignored`. Só cria e só apaga o que é dele.
 #[test]
 #[ignore = "precisa de um Docker de verdade"]
 fn ciclo_com_docker_real() {
+    let _turn = REAL.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     const IMAGE: &str = "postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325";
     let docker = |args: &[&str]| {
         let output = std::process::Command::new("docker").args(args).output().unwrap();
@@ -384,7 +388,8 @@ fn ciclo_com_docker_real() {
     docker(&["run", "-d", "--name", &other, "--entrypoint", "sleep", IMAGE, "600"]);
     for cycle in 1..=3 {
         let command = if cycle == 2 { Command::Pause } else { Command::Off };
-        assert!(matches!(run(Command::On, &mut linux, &profile), Ok(Finish::Done { memory: Some(_) })));
+        let on = run(Command::On, &mut linux, &profile);
+        assert!(matches!(on, Ok(Finish::Done { memory: Some(_) })), "{on:?}");
         assert!(names(&linux).contains(&database));
         assert!(linux.measure().unwrap().containers_mb.unwrap() > 0);
         sql("create table if not exists linhas (n int)");
@@ -410,6 +415,7 @@ fn ciclo_com_docker_real() {
 #[test]
 #[ignore = "precisa do systemd da conta"]
 fn servicos_com_systemd_real() {
+    let _turn = REAL.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let systemctl = |args: &[&str]| {
         let output = std::process::Command::new("systemctl").arg("--user").args(args).output().unwrap();
         assert!(output.status.success(), "{args:?}: {}", String::from_utf8_lossy(&output.stderr));
