@@ -33,7 +33,7 @@ pub struct Windows<S> {
 
 impl<S: System> Windows<S> {
     pub fn new(system: S, profile: &Profile) -> Self {
-        Self { system, distro: profile.wsl.distro.clone(), ollama_port: profile.ollama.port }
+        Self { system, distro: profile.distro().to_string(), ollama_port: profile.ollama.port }
     }
 
     fn wsl(&self, args: &[&str]) -> Result<Output, String> {

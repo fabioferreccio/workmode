@@ -152,6 +152,9 @@ C
     [ "$status" -eq "$(jq 'if .valid then 0 else 1 end' <<< "$case")" ] || { echo "divergiu: $case: $output"; false; }
   done
 }
+@test "perfil: a seção wsl é opcional, porque o Linux nativo não a usa" {
+  edit 'del(.wsl)'; setup_sh --only codex-config; [ "$status" -eq 0 ]
+}
 @test "opções inválidas são recusadas" {
   setup_sh --only naoexiste; [ "$status" -eq 1 ]; setup_sh --prune; [ "$status" -eq 1 ]; setup_sh --only; [ "$status" -eq 1 ]
 }

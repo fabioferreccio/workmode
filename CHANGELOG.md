@@ -21,6 +21,7 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 - Guias para gerar e usar a CLI e a bandeja, com solução de problemas.
 - Campo opcional `lifecycle` no perfil: serviços que a CLI vai subir e prazo para parar contêineres. Perfis antigos continuam
   válidos.
+- A seção `wsl` do perfil passa a ser opcional, para o Linux nativo. No Windows ela continua obrigatória.
 - Guia e scripts da Fase 0: criar a VM temporária no Hyper-V, fazer as provas e remover tudo, com o espaço liberado medido.
 
 ### Alterado

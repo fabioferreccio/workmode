@@ -159,6 +159,7 @@ Describe 'Perfil' {
         @{ Why = 'porta como texto'; Edit = { param($p) $p.ollama.port = '1' } }
         @{ Why = 'campo desconhecido'; Edit = { param($p) $p | Add-Member senha x } }
         @{ Why = 'distro com comando'; Edit = { param($p) $p.wsl.distro = 'a;b' } }
+        @{ Why = 'sem a seção wsl, que só o Linux dispensa'; Edit = { param($p) $p.PSObject.Properties.Remove('wsl') } }
         @{ Why = 'quebra de linha no fim'; Edit = { param($p) $p.wsl.memory = "8GB`n" } }
         @{ Why = 'variável fora de OLLAMA_*'; Edit = { param($p) $p.ollama.env | Add-Member PATH x } }
         @{ Why = 'secundário na 11434'; Edit = { param($p) $p.mode = 'secondary' } }
