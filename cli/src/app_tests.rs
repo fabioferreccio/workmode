@@ -64,6 +64,8 @@ impl Platform for Fake {
                 world.snapshot.distro = Distro::Stopped;
                 world.available_mb += 2500;
             }
+            Action::StopService { name } => world.snapshot.services.retain(|s| s != name),
+            Action::StartService { name } => world.snapshot.services.push(name.clone()),
             Action::WaitDocker | Action::ComposeUp { .. } => {}
         }
         Ok(())
@@ -78,6 +80,7 @@ fn world(distro: Distro) -> Rc<RefCell<World>> {
         other_distros: vec![],
         containers: vec![],
         sessions: vec![],
+        services: vec![],
         models: vec![],
     };
     Rc::new(RefCell::new(World {

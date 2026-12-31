@@ -28,6 +28,13 @@ pub enum Action {
     UnloadModel {
         name: String,
     },
+    /// Serviço do systemd da própria conta, nunca do sistema.
+    StartService {
+        name: String,
+    },
+    StopService {
+        name: String,
+    },
     /// Encerra só esta distro. Não existe ação para encerrar o WSL inteiro.
     TerminateDistro {
         distro: String,
@@ -44,6 +51,8 @@ impl fmt::Display for Action {
                 write!(f, "parar o contêiner {name} (prazo de {timeout_seconds} s)")
             }
             Self::UnloadModel { name } => write!(f, "descarregar o modelo {name} do Ollama"),
+            Self::StartService { name } => write!(f, "ligar o serviço {name} da sua conta"),
+            Self::StopService { name } => write!(f, "parar o serviço {name} da sua conta"),
             Self::TerminateDistro { distro } => write!(f, "encerrar a distro {distro}"),
         }
     }
@@ -97,6 +106,11 @@ pub fn plan(command: Command, now: &Snapshot, profile: &Profile) -> Result<Plan,
         for file in &profile.lifecycle.compose_files {
             actions.push(Action::ComposeUp { file: file.clone() });
         }
+        // Depois dos contêineres, porque podem depender de um banco que está neles
+        if now.distro == Distro::Native {
+            let stopped = profile.lifecycle.user_services.iter().filter(|name| !now.services.contains(name));
+            actions.extend(stopped.map(|name| Action::StartService { name: name.clone() }));
+        }
         return Ok(Plan { actions, warnings, needs_confirmation: false });
     }
 
@@ -111,6 +125,10 @@ pub fn plan(command: Command, now: &Snapshot, profile: &Profile) -> Result<Plan,
             "nada muda em {} fora dos serviços do perfil",
             count(others.len(), "contêiner", "contêineres")
         ));
+    }
+    // Na ordem contrária à do "on". O "pause" não mexe neles (decisão 0016)
+    if native && command == Command::Off {
+        actions.extend(now.services.iter().rev().map(|name| Action::StopService { name: name.clone() }));
     }
     for container in ours {
         actions.push(Action::StopContainer {
@@ -165,6 +183,7 @@ mod tests {
             other_distros: vec![],
             containers: vec![],
             sessions: vec![],
+            services: vec![],
             models: vec![],
         }
     }
@@ -286,6 +305,31 @@ mod tests {
         }
         let idle = plan(Command::Off, &snapshot(Distro::Native), &profile(&["/a.yaml"])).unwrap();
         assert!(idle.actions.is_empty() && !idle.needs_confirmation);
+    }
+    #[test]
+    fn servicos_da_conta_ligam_por_ultimo_param_primeiro_e_o_pause_nao_mexe() {
+        let mut profile = profile(&["/a.yaml"]);
+        profile.lifecycle.user_services = vec!["x.service".into(), "y.service".into()];
+        let start = |name: &str| Action::StartService { name: name.into() };
+        let stopping = |name: &str| Action::StopService { name: name.into() };
+        let on = |now: &Snapshot| plan(Command::On, now, &profile).unwrap().actions;
+        let mut now = snapshot(Distro::Native);
+        let up = Action::ComposeUp { file: "/a.yaml".into() };
+        assert_eq!(on(&now), [Action::WaitDocker, up.clone(), start("x.service"), start("y.service")]);
+        now.services = vec!["x.service".into()];
+        assert_eq!(on(&now), [Action::WaitDocker, up, start("y.service")]);
+
+        now.services.push("y.service".into());
+        now.containers = busy().containers;
+        assert_eq!(plan(Command::Pause, &now, &profile).unwrap().actions, [stop("db")]);
+        let off = plan(Command::Off, &now, &profile).unwrap();
+        assert_eq!(off.actions, [stopping("y.service"), stopping("x.service"), stop("db")]);
+        assert!(off.needs_confirmation);
+
+        for (command, now) in [(Command::On, snapshot(Distro::Stopped)), (Command::Off, busy())] {
+            let text = format!("{:?}", plan(command, &now, &profile).unwrap().actions);
+            assert!(!text.contains("Service"), "o Windows ignora o campo: {text}");
+        }
     }
     #[test]
     fn no_linux_o_perfil_nao_precisa_da_secao_wsl() {

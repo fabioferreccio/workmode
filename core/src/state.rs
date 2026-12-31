@@ -56,17 +56,25 @@ pub struct Snapshot {
     /// Só os que estão rodando. No Linux nativo, inclui os que não são do perfil.
     pub containers: Vec<Container>,
     pub sessions: Vec<Session>,
+    /// Serviços da conta que o perfil declara e que estão ativos. Só no Linux nativo.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub services: Vec<String>,
     /// Modelos do Ollama carregados na memória.
     pub models: Vec<String>,
 }
 
 impl Snapshot {
     /// "Pausado" só existe quando o perfil tem serviços: sem eles, não há o que pausar.
-    /// No Linux nativo não há diferença a mostrar entre pausado e desligado: nos dois, os serviços do perfil pararam.
+    /// No Linux nativo, só os serviços da conta distinguem pausado de desligado: o `pause` não os para.
     pub fn state(&self, profile: &Profile) -> State {
         if self.distro == Distro::Native {
             let on = self.containers.iter().any(|container| profile.owns(container));
-            return if on { State::On } else { State::Off };
+            return match (on, self.services.is_empty()) {
+                (true, _) => State::On,
+                (false, true) => State::Off,
+                (false, false) if profile.lifecycle.compose_files.is_empty() => State::On,
+                (false, false) => State::Paused,
+            };
         }
         if self.distro != Distro::Running {
             State::Off
@@ -99,9 +107,17 @@ impl Snapshot {
                     notes.extend(self.missing_services(profile));
                 }
             }
-            // Sem nenhum serviço de pé, o estado já é "desligado"
-            Distro::Native if self.state(profile) == State::On => notes.extend(self.missing_services(profile)),
-            Distro::Native => {}
+            Distro::Native => {
+                // Pausado ou desligado, a falta de contêiner é esperada; desligado, a de serviço da conta também
+                let state = self.state(profile);
+                if state == State::On {
+                    notes.extend(self.missing_services(profile));
+                }
+                if state != State::Off {
+                    let missing = profile.lifecycle.user_services.iter().filter(|name| !self.services.contains(name));
+                    notes.extend(missing.map(|name| format!("o serviço {name} não está rodando; o \"on\" o liga")));
+                }
+            }
         }
         if self.state(profile) == State::Off {
             if !self.other_distros.is_empty() {
@@ -154,6 +170,7 @@ mod tests {
             other_distros: vec![],
             containers: vec![],
             sessions: vec![],
+            services: vec![],
             models: vec![],
         };
         change(&mut now);
@@ -191,6 +208,31 @@ mod tests {
             "{partial}"
         );
         assert!(native(vec![], vec!["m".into()]).contains("Ollama"));
+    }
+    #[test]
+    fn servicos_da_conta_distinguem_pausado_de_desligado() {
+        let mut profile = Profile::example();
+        profile.lifecycle.compose_files = vec!["/a.yaml".into()];
+        profile.lifecycle.user_services = vec!["x.service".into(), "y.service".into()];
+        let now = |containers: &[&str], services: &[&str]| Snapshot {
+            distro: Distro::Native,
+            held: false,
+            inside_distro: false,
+            other_distros: vec![],
+            containers: containers.iter().map(|file| up(file)).collect(),
+            sessions: vec![],
+            services: services.iter().map(|name| name.to_string()).collect(),
+            models: vec![],
+        };
+        let both = ["x.service", "y.service"];
+        let look = |now: Snapshot, profile: &Profile| (now.state(profile), now.notes(profile, &Usage::default()).len());
+        assert_eq!(look(now(&["/a.yaml"], &both), &profile), (State::On, 0));
+        assert_eq!(look(now(&["/a.yaml"], &[]), &profile), (State::On, 2));
+        assert_eq!(look(now(&[], &both), &profile), (State::Paused, 0));
+        assert_eq!(look(now(&[], &["x.service"]), &profile), (State::Paused, 1));
+        assert_eq!(look(now(&[], &[]), &profile), (State::Off, 0));
+        profile.lifecycle.compose_files.clear();
+        assert_eq!(look(now(&[], &both), &profile), (State::On, 0), "sem contêiner no perfil, não há o que pausar");
     }
     #[test]
     fn ambiente_pela_metade_e_explicado() {

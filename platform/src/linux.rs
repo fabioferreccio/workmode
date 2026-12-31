@@ -9,8 +9,12 @@ use workmode_core::{Action, Container, Distro, Glance, Lock, Platform, Profile, 
 /// "125.4MiB / 7.6GiB" por contêiner.
 const DOCKER_STATS: [&str; 5] = ["docker", "stats", "--no-stream", "--format", "{{.MemUsage}}"];
 
+/// O systemd dá 90 s, por padrão, para um serviço ligar ou parar.
+const SERVICE_LIMIT: Duration = Duration::from_secs(120);
+
 pub struct Linux<S> {
     system: S,
+    services: Vec<String>,
     ollama_port: u16,
 }
 
@@ -21,7 +25,7 @@ pub fn is_wsl(kernel: &str) -> bool {
 
 impl<S: System> Linux<S> {
     pub fn new(system: S, profile: &Profile) -> Self {
-        Self { system, ollama_port: profile.ollama.port }
+        Self { system, services: profile.lifecycle.user_services.clone(), ollama_port: profile.ollama.port }
     }
 
     fn exec(&self, args: &[&str], limit: Duration) -> Result<Output, String> {
@@ -46,6 +50,43 @@ impl<S: System> Linux<S> {
             return Ok(vec![]);
         }
         inventory::parse_containers(&self.text(&inventory::DOCKER_PS_ARGS, QUERY_LIMIT)?)
+    }
+
+    /// O estado de cada serviço, na ordem pedida. O código de saída só diz se algum está parado.
+    fn service_states(&self, names: &[String]) -> Result<Vec<String>, String> {
+        if names.is_empty() {
+            return Ok(vec![]);
+        }
+        let mut args = vec!["systemctl", "--user", "is-active"];
+        args.extend(names.iter().map(String::as_str));
+        let output = self.exec(&args, QUERY_LIMIT)?;
+        let states: Vec<_> = String::from_utf8_lossy(&output.stdout).lines().map(|line| line.trim().into()).collect();
+        // Sem resposta para todos, o "off" deixaria um deles rodando sem avisar
+        if states.len() != names.len() {
+            return Err(format!("não foi possível consultar os serviços da sua conta: {}", reason(&output)));
+        }
+        Ok(states)
+    }
+
+    fn active_services(&self) -> Result<Vec<String>, String> {
+        let states = self.service_states(&self.services)?;
+        Ok(self.services.iter().zip(states).filter(|(_, state)| is_up(state)).map(|(name, _)| name.clone()).collect())
+    }
+
+    /// Só com "--user": o gerenciador da conta não alcança serviço do sistema nem pede senha.
+    fn service(&self, verb: &str, name: &str) -> Result<(), String> {
+        let output = self.exec(&["systemctl", "--user", verb, name], SERVICE_LIMIT)?;
+        let hint = format!("veja o motivo com \"journalctl --user -u {name}\"");
+        if output.code != 0 {
+            return Err(format!("{}; {hint}", reason(&output)));
+        }
+        let state = self.service_states(&[name.to_string()])?.remove(0);
+        match verb {
+            "start" if state == "failed" => Err(format!("ele ligou e caiu; {hint}")),
+            "stop" if is_up(&state) => Err(format!("ele continua rodando; {hint}")),
+            // Serviço que faz uma tarefa e termina fica parado depois de ligar, e está certo
+            _ => Ok(()),
+        }
     }
 
     fn wait_docker(&self) -> Result<(), String> {
@@ -76,6 +117,7 @@ impl<S: System> Platform for Linux<S> {
             containers: self.containers()?,
             // Nada disso é encerrado aqui: listar só exporia o que está aberto e faria o "off" recusar por uma aba nova
             sessions: vec![],
+            services: self.active_services()?,
             models: common::models(&self.system, self.ollama_port)?,
         })
     }
@@ -109,6 +151,8 @@ impl<S: System> Platform for Linux<S> {
                 common::stop(name, *timeout_seconds, |args, limit| self.exec(args, limit))
             }
             Action::UnloadModel { name } => common::unload(&self.system, self.ollama_port, name),
+            Action::StartService { name } => self.service("start", name),
+            Action::StopService { name } => self.service("stop", name),
             Action::HoldDistro { .. } | Action::TerminateDistro { .. } => {
                 Err("não há distro para ligar nem encerrar no Linux nativo".into())
             }
@@ -118,6 +162,11 @@ impl<S: System> Platform for Linux<S> {
 
 /// O `timeout` sai com este código quando o programa não existe.
 const NOT_FOUND: i32 = 127;
+
+/// Ligando, recarregando e parando contam como de pé.
+fn is_up(state: &str) -> bool {
+    !["inactive", "failed", "unknown"].contains(&state)
+}
 
 fn denied(output: &Output) -> bool {
     String::from_utf8_lossy(&output.stderr).to_ascii_lowercase().contains("permission denied")

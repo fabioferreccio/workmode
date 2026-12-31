@@ -41,9 +41,17 @@ pub fn status(now: &Snapshot, profile: &Profile, usage: &Usage, limit: Limit) ->
 pub fn inventory(now: &Snapshot, limit: Limit) -> Vec<String> {
     let containers: Vec<_> = now.containers.iter().map(|c| c.name.as_str()).collect();
     let sessions: Vec<_> = now.sessions.iter().map(|s| s.name.as_str()).collect();
+    let services: Vec<_> = now.services.iter().map(String::as_str).collect();
     let models: Vec<_> = now.models.iter().map(String::as_str).collect();
     let distros: Vec<_> = now.other_distros.iter().map(String::as_str).collect();
-    [("Contêineres", containers), ("Sessões", sessions), ("Modelos", models), ("Outras distros", distros)]
+    let lists = [
+        ("Contêineres", containers),
+        ("Sessões", sessions),
+        ("Serviços da conta", services),
+        ("Modelos", models),
+        ("Outras distros", distros),
+    ];
+    lists
         .into_iter()
         .filter(|(_, items)| !items.is_empty())
         .map(|(title, items)| {
@@ -96,10 +104,18 @@ pub fn left_open(prepared: &Prepared) -> Option<String> {
     if prepared.command != Command::Off || prepared.now.distro != Distro::Native {
         return None;
     }
-    let stopped = prepared.plan.actions.iter().filter(|action| matches!(action, Action::StopContainer { .. })).count();
-    let what = match stopped {
-        0 => "Nenhum contêiner do perfil estava rodando".into(),
-        _ => format!("Parou {} do perfil", count(stopped, "contêiner", "contêineres")),
+    let total = |kind: fn(&Action) -> bool| prepared.plan.actions.iter().filter(|action| kind(action)).count();
+    let containers = total(|action| matches!(action, Action::StopContainer { .. }));
+    let services = total(|action| matches!(action, Action::StopService { .. }));
+    let what = match (containers, services) {
+        (0, 0) => "Nenhum contêiner nem serviço do perfil estava rodando".into(),
+        (_, 0) => format!("Parou {} do perfil", count(containers, "contêiner", "contêineres")),
+        (0, _) => format!("Parou {} do perfil", count(services, "serviço da conta", "serviços da conta")),
+        _ => format!(
+            "Parou {} e {} do perfil",
+            count(containers, "contêiner", "contêineres"),
+            count(services, "serviço da conta", "serviços da conta")
+        ),
     };
     Some(format!("{what}. O computador, os terminais, os editores, os agentes e o Docker continuam ligados."))
 }
@@ -132,6 +148,7 @@ mod tests {
             other_distros: vec![],
             containers: (1..=containers).map(|i| Container { name: format!("c{i}"), compose_file: None }).collect(),
             sessions: vec![],
+            services: vec![],
             models: vec![],
         };
         let plan = make_plan(Command::Off, &now, &Profile::example()).unwrap();
@@ -156,8 +173,12 @@ mod tests {
         let of = |command| Prepared { command, plan: make_plan(command, &now, &profile).unwrap(), now: now.clone() };
         assert!(left_open(&of(Command::Off)).unwrap().starts_with("Parou 1 contêiner do perfil."));
         let nothing = Prepared { plan: Plan { actions: vec![], ..of(Command::Off).plan }, ..of(Command::Off) };
-        assert!(left_open(&nothing).unwrap().starts_with("Nenhum contêiner do perfil estava rodando."));
+        assert!(left_open(&nothing).unwrap().starts_with("Nenhum contêiner nem serviço do perfil estava rodando."));
         assert_eq!((left_open(&of(Command::Pause)), left_open(&prepared(1))), (None, None));
+        now.services = vec!["x.service".into(), "y.service".into()];
+        let of = Prepared { command: Command::Off, plan: make_plan(Command::Off, &now, &profile).unwrap(), now };
+        assert!(left_open(&of).unwrap().starts_with("Parou 1 contêiner e 2 serviços da conta do perfil."));
+        assert!(plan(&of, Limit::NONE).contains(&"Serviços da conta: x.service, y.service".to_string()));
     }
     #[test]
     fn lista_que_cabe_aparece_inteira() {

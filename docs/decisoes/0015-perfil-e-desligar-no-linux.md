@@ -1,6 +1,6 @@
 # 0015: perfil e desligar no Linux nativo
 
-- **Situação:** aceita
+- **Situação:** aceita; item 3 definido pela [0016](0016-servicos-da-conta-no-linux.md)
 - **Data:** 2026-12-31
 - **Quem decidiu:** o responsável pelo projeto (DEM-014)
 

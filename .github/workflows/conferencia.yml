@@ -43,8 +43,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      # A máquina é descartável e não é WSL: aqui o Docker é de verdade
-      - run: cargo test --locked -p workmode-platform -- --ignored
+      # A máquina é descartável e não é WSL: aqui o Docker e o systemd da conta são de verdade
+      - run: |
+          sudo loginctl enable-linger "$USER"
+          XDG_RUNTIME_DIR="/run/user/$(id -u)" cargo test --locked -p workmode-platform -- --ignored
       - name: Usar o executável
         run: |
           cargo build --locked -p workmode

@@ -23,6 +23,8 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
   válidos.
 - `workmode` no Linux nativo, ainda sem prova em uma máquina real: `status`, `on`, `pause` e `off` controlam só os serviços do
   perfil e os modelos do Ollama. O `off` não encerra terminal, editor, agente nem o Docker. Dentro do WSL, recusa e aponta o Windows.
+- Campo opcional `lifecycle.userServices` no perfil, só para o Linux nativo: serviços `systemd` da própria conta que o `on` liga e o
+  `off` para. O `pause` não mexe neles.
 - Bandeja no Linux nativo, ainda sem prova em um GNOME real, com as mesmas ações do Windows. Se o ambiente gráfico não mostra
   ícones, ela explica o que fazer, mostra o estado e fecha.
 - A seção `wsl` do perfil passa a ser opcional, para o Linux nativo. No Windows ela continua obrigatória.

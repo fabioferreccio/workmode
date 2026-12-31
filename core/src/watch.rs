@@ -63,6 +63,7 @@ impl Watch {
             other_distros,
             containers: vec![],
             sessions: vec![],
+            services: vec![],
             models: vec![],
         };
         Ok(View { state: State::Off, usage, notes: stopped.notes(profile, &usage), snapshot: None })
