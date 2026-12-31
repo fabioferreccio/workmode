@@ -97,10 +97,11 @@ pub fn left_open(prepared: &Prepared) -> Option<String> {
         return None;
     }
     let stopped = prepared.plan.actions.iter().filter(|action| matches!(action, Action::StopContainer { .. })).count();
-    Some(format!(
-        "Parou {} do perfil. O computador, os terminais, os editores, os agentes e o Docker continuam ligados.",
-        count(stopped, "contêiner", "contêineres")
-    ))
+    let what = match stopped {
+        0 => "Nenhum contêiner do perfil estava rodando".into(),
+        _ => format!("Parou {} do perfil", count(stopped, "contêiner", "contêineres")),
+    };
+    Some(format!("{what}. O computador, os terminais, os editores, os agentes e o Docker continuam ligados."))
 }
 
 pub fn memory(memory: &Memory) -> Vec<String> {
@@ -121,7 +122,7 @@ fn attention(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Container, plan as make_plan};
+    use crate::{Container, Plan, plan as make_plan};
 
     fn prepared(containers: usize) -> Prepared {
         let now = Snapshot {
@@ -154,6 +155,8 @@ mod tests {
 
         let of = |command| Prepared { command, plan: make_plan(command, &now, &profile).unwrap(), now: now.clone() };
         assert!(left_open(&of(Command::Off)).unwrap().starts_with("Parou 1 contêiner do perfil."));
+        let nothing = Prepared { plan: Plan { actions: vec![], ..of(Command::Off).plan }, ..of(Command::Off) };
+        assert!(left_open(&nothing).unwrap().starts_with("Nenhum contêiner do perfil estava rodando."));
         assert_eq!((left_open(&of(Command::Pause)), left_open(&prepared(1))), (None, None));
     }
     #[test]
