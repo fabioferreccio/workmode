@@ -11,6 +11,7 @@ recusados. Os perfis reais ficam fora do Git.
 - `workspace`: nome da empresa, responsável pelo painel e pastas. Um `AGENTS.md` existente nunca é trocado.
 - `workspace.areas[].gitName/gitEmail`: identidade do Git só para aquela pasta.
 - `linux.codexDangerFullAccess`: `true` remove o sandbox do Codex. Ligue só se precisar do Maestri dentro dele.
+- `wsl`: obrigatória no Windows. No Linux nativo é opcional e ignorada ([decisão 0015](../decisoes/0015-perfil-e-desligar-no-linux.md)).
 - `lifecycle`: opcional, usado só pela [CLI](cli.md).
   - `composeFiles`: arquivos `.yml`/`.yaml` do Docker Compose que o `on` sobe, com o caminho completo dentro da distro. Padrão: nenhum.
   - `stopTimeoutSeconds`: prazo para cada contêiner parar, de 1 a 600. Padrão: 30. Quem passa do prazo não é morto; o comando

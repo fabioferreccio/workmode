@@ -10,7 +10,9 @@ use workmode_core::{Platform, Profile};
 pub fn load_profile(path: &Path) -> Result<Profile, String> {
     let text =
         std::fs::read_to_string(path).map_err(|e| format!("não foi possível ler o perfil {}: {e}", path.display()))?;
-    Profile::parse(&text).map_err(|errors| format!("perfil inválido:\n{}", errors.join("\n")))
+    let invalid = |errors: Vec<String>| format!("perfil inválido:\n{}", errors.join("\n"));
+    let profile = Profile::parse(&text).map_err(invalid)?;
+    if cfg!(windows) { profile.require_wsl().map_err(|error| invalid(vec![error])) } else { Ok(profile) }
 }
 
 /// Fora do Windows recusa, em vez de fingir que fez.

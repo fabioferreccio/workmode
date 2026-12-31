@@ -73,7 +73,7 @@ impl Snapshot {
     /// O que o estado sozinho não diz: ambiente pela metade, por falha ou uso manual, e o que fazer.
     pub fn notes(&self, profile: &Profile, usage: &Usage) -> Vec<String> {
         let mut notes = Vec::new();
-        let distro = &profile.wsl.distro;
+        let distro = profile.distro();
         match self.distro {
             Distro::Missing => notes.push(format!("a distro {distro} não está instalada; rode antes o setup")),
             Distro::Stopped if usage.vm_resident_mb > 0 && self.other_distros.is_empty() => notes.push(format!(

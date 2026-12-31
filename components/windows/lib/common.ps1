@@ -94,6 +94,8 @@ function Read-SetupProfile {
     param([string]$Path, [string]$SchemaPath)
     try { $data = Read-Json $Path } catch { throw "Perfil ilegível: $Path ($($_.Exception.Message))" }
     $errors = @(Test-Schema $data (Read-Json $SchemaPath))
+    # O formato aceita um perfil sem ela para o Linux nativo; este setup é do Windows
+    if (-not $errors -and -not $data.PSObject.Properties['wsl']) { $errors = @('perfil.wsl: campo obrigatório no Windows') }
     if (-not $errors -and $data.mode -eq 'secondary' -and $data.ollama.port -eq 11434) {
         $errors = @('perfil.ollama.port: a conta secundária não pode usar a 11434, que é da principal')
     }

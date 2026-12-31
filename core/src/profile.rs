@@ -10,7 +10,8 @@ const SCHEMA: &str = include_str!("../../schema/profile.schema.json");
 /// Só os campos que o núcleo usa; o esquema confere os demais.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Profile {
-    pub wsl: Wsl,
+    /// Só o Windows usa, e lá é obrigatória: veja [`Profile::require_wsl`].
+    pub wsl: Option<Wsl>,
     pub ollama: Ollama,
     #[serde(default)]
     pub lifecycle: Lifecycle,
@@ -54,6 +55,16 @@ impl Profile {
             return Err(errors);
         }
         serde_json::from_value(value).map_err(unreadable)
+    }
+
+    /// O formato aceita um perfil sem `wsl`, para o Linux nativo. No Windows ela é obrigatória (decisão 0015).
+    pub fn require_wsl(self) -> Result<Self, String> {
+        if self.wsl.is_some() { Ok(self) } else { Err("perfil.wsl: campo obrigatório no Windows".into()) }
+    }
+
+    /// Nome da distro do perfil. Vazio só sem `wsl`, o que [`Profile::require_wsl`] impede no Windows.
+    pub fn distro(&self) -> &str {
+        self.wsl.as_ref().map_or("", |wsl| &wsl.distro)
     }
 
     #[cfg(test)]
@@ -181,6 +192,17 @@ mod tests {
         value.as_object_mut().unwrap().remove("lifecycle");
         let profile = Profile::parse(&value.to_string()).unwrap();
         assert_eq!(profile.lifecycle, Lifecycle { compose_files: vec![], stop_timeout_seconds: 30 });
+    }
+    #[test]
+    fn perfil_sem_wsl_e_valido_mas_o_windows_o_recusa() {
+        let with = Profile::parse(&base().to_string()).unwrap();
+        assert_eq!((with.distro(), with.clone().require_wsl()), ("Ubuntu", Ok(with.clone())));
+        let mut value = base();
+        value.as_object_mut().unwrap().remove("wsl");
+        let without = Profile::parse(&value.to_string()).unwrap();
+        assert!(without.require_wsl().unwrap_err().contains("perfil.wsl"));
+        value["wsl"] = json!({});
+        assert!(!errors(&value).is_empty(), "se a seção existe, ela é conferida");
     }
     #[test]
     fn casos_de_lifecycle_iguais_aos_dos_outros_validadores() {

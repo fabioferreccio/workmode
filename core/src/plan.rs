@@ -79,7 +79,7 @@ impl fmt::Display for Refusal {
 }
 
 pub fn plan(command: Command, now: &Snapshot, profile: &Profile) -> Result<Plan, Refusal> {
-    let distro = profile.wsl.distro.clone();
+    let distro = profile.distro().to_string();
     let mut actions = Vec::new();
     let mut warnings = Vec::new();
 
@@ -218,7 +218,7 @@ mod tests {
     #[test]
     fn off_usa_a_distro_e_o_prazo_do_perfil() {
         let mut profile = profile(&[]);
-        profile.wsl.distro = "Outra".into();
+        profile.wsl.as_mut().unwrap().distro = "Outra".into();
         profile.lifecycle.stop_timeout_seconds = 5;
         let plan = plan(Command::Off, &busy(), &profile).unwrap();
         assert_eq!(plan.actions[0], Action::StopContainer { name: "db".into(), timeout_seconds: 5 });

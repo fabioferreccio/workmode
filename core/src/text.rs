@@ -24,7 +24,7 @@ pub fn state(state: State) -> &'static str {
 
 pub fn status(now: &Snapshot, profile: &Profile, usage: &Usage, limit: Limit) -> Vec<String> {
     let mut lines = vec![
-        format!("{} | distro {}", state(now.state(profile)), profile.wsl.distro),
+        format!("{} | distro {}", state(now.state(profile)), profile.distro()),
         format!("Memória: VM {} MB, disponível no sistema {} MB", usage.vm_resident_mb, usage.available_mb),
     ];
     lines.extend(inventory(now, limit));

@@ -8,7 +8,6 @@
     "windowsUser",
     "versions",
     "machine",
-    "wsl",
     "ollama",
     "linux",
     "git",
@@ -395,6 +394,7 @@
     },
     "wsl": {
       "type": "object",
+      "description": "Obrigatório no Windows. Ignorado no Linux nativo.",
       "additionalProperties": false,
       "required": [
         "distro",
