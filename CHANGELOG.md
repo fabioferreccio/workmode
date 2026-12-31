@@ -26,7 +26,7 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 - Campo opcional `lifecycle.userServices` no perfil, só para o Linux nativo: serviços `systemd` da própria conta que o `on` liga e o
   `off` para. O `pause` não mexe neles.
 - Bandeja no Linux nativo, ainda sem prova em um GNOME real, com as mesmas ações do Windows. Se o ambiente gráfico não mostra
-  ícones, ela explica o que fazer, mostra o estado e fecha.
+  ícones, ela explica o que fazer, mostra o estado e fecha. Dentro do WSL, recusa e aponta o Windows.
 - A seção `wsl` do perfil passa a ser opcional, para o Linux nativo. No Windows ela continua obrigatória.
 - Guia e scripts da Fase 0: criar a VM temporária no Hyper-V, fazer as provas e remover tudo, com o espaço liberado medido.
 

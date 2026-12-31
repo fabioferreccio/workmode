@@ -46,13 +46,18 @@ pub fn run() {
                 let app = tray.app.clone();
                 let mut desk = Desk::new(tray, Box::new(workmode_platform::open), settings);
                 #[cfg(target_os = "linux")]
-                if !icons::wait(std::env::args().any(|arg| arg == AT_LOGIN)) {
-                    // Sem ícone não há menu: ficar aberto só gastaria memória
-                    if !std::env::args().any(|arg| arg == AT_LOGIN) {
-                        app.dialog().message(desk.without_icon()).title(TITLE).blocking_show();
+                {
+                    let at_login = std::env::args().any(|arg| arg == AT_LOGIN);
+                    let refusal = workmode_platform::supported().err();
+                    if refusal.is_some() || !icons::wait(at_login) {
+                        // Sem suporte ou sem ícone não há menu: ficar aberto só gastaria memória
+                        if !at_login {
+                            let text = refusal.unwrap_or_else(|| desk.without_icon());
+                            app.dialog().message(text).title(TITLE).blocking_show();
+                        }
+                        app.exit(0);
+                        return;
                     }
-                    app.exit(0);
-                    return;
                 }
                 desk.run(&clicks, REFRESH);
             });

@@ -19,8 +19,17 @@ pub fn load_profile(path: &Path) -> Result<Profile, String> {
 
 /// Onde não há suporte recusa, em vez de fingir que fez.
 pub fn open(profile: &Profile) -> Result<Box<dyn Platform>, String> {
+    supported()?;
     if cfg!(windows) {
         return Ok(Box::new(windows::Windows::new(system::Real::new(), profile)));
+    }
+    Ok(Box::new(linux::Linux::new(system::Real::new(), profile)))
+}
+
+/// O motivo de o Workmode não funcionar neste sistema, com qualquer perfil.
+pub fn supported() -> Result<(), String> {
+    if cfg!(windows) {
+        return Ok(());
     }
     if !cfg!(target_os = "linux") {
         return Err("o Workmode ainda não controla este sistema; nada foi alterado".into());
@@ -34,5 +43,5 @@ pub fn open(profile: &Profile) -> Result<Box<dyn Platform>, String> {
                 .into(),
         );
     }
-    Ok(Box::new(linux::Linux::new(system::Real::new(), profile)))
+    Ok(())
 }
