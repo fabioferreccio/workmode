@@ -1,8 +1,8 @@
 # Arquitetura da bandeja
 
-> Desenho da [Fase 3](../planos/fase-3-bandeja.md), em implementação e **sem prova em um Windows real**. Parte das decisões
-> [0004](../decisoes/0004-tauri-e-rust.md), [0011](../decisoes/0011-bandeja-sem-janela.md) e
-> [0014](../decisoes/0014-validacao-real-em-bloco.md).
+> Desenho das Fases [3](../planos/fase-3-bandeja.md) e [5](../planos/fase-5-linux.md), em implementação e **sem prova em um Windows nem
+> em um GNOME real**. Parte das decisões [0004](../decisoes/0004-tauri-e-rust.md), [0011](../decisoes/0011-bandeja-sem-janela.md),
+> [0014](../decisoes/0014-validacao-real-em-bloco.md) e [0015](../decisoes/0015-perfil-e-desligar-no-linux.md).
 
 ## Ideia central
 A bandeja é **outra porta para o mesmo ciclo da CLI**. Ela mostra, pergunta e avisa. Quem decide o que fazer, em que ordem e o
@@ -12,7 +12,7 @@ que recusar é o `core/`. Se a bandeja precisar de uma regra, a regra entra no `
  cli/  argumentos, texto, JSON        app/  ícone, menu, diálogos, avisos (Tauri 2)
    └──────────────┬────────────────────┘
                   ├──► core/      perfil, estado, plano, ciclo e textos. Não toca no sistema
-                  └──► platform/  implementa Platform: wsl.exe, PowerShell, Ollama e trava
+                  └──► platform/  implementa Platform: wsl.exe, PowerShell, Docker, Ollama e trava
 ```
 
 As setas só descem: `app/` e `cli/` não se conhecem, e `core/` não conhece ninguém.

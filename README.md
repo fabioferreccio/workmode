@@ -27,7 +27,7 @@ feitas [em bloco](docs/decisoes/0014-validacao-real-em-bloco.md), antes de qualq
 provado em um Windows real nem publicado.
 
 **Em preparação (Fase 5):** o [Linux nativo](docs/planos/fase-5-linux.md). A CLI e a bandeja já funcionam em contêiner, com Docker de
-verdade, mas não foram provadas em uma máquina em uso nem publicadas.
+verdade, mas não foram provadas em uma máquina em uso, nem em um GNOME real, nem publicadas.
 
 **Ainda não existe:** macOS. O quanto de memória volta ao desligar ainda precisa ser provado na [Fase 0](docs/planos/fase-0-checklist.md).
 

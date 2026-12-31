@@ -3,8 +3,8 @@
 Para ligar, pausar e desligar o ambiente já instalado pelo [setup](instalar.md). Opções, prazos e JSON:
 [referência da CLI](../referencia/cli.md).
 
-> **Ainda não provada em um Windows real**, só com simulação. Até as provas da [Fase 2](../planos/fase-2-ciclo-na-cli.md)
-> passarem, use em uma máquina de teste.
+> **Ainda não provada em uso real.** No Windows, só passou em simulação ([Fase 2](../planos/fase-2-ciclo-na-cli.md)); no Linux nativo,
+> só em contêiner ([Fase 5](../planos/fase-5-linux.md)). Até as provas passarem, use em uma máquina de teste.
 
 ## 1. Gerar o `workmode.exe`
 Ainda não há instalador. No Ubuntu, na pasta do projeto:
