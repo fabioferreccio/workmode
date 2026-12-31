@@ -56,7 +56,7 @@ duplicar o bloco em máquinas já configuradas.
 
 Desenho proposto da bandeja: [arquitetura da bandeja](bandeja.md).
 
-As pastas `app/`, `installers/` e `components/macos/` serão criadas quando tiverem conteúdo.
+As pastas `installers/` e `components/macos/` serão criadas quando tiverem conteúdo.
 
 ## Limites que orientam o desenho
 - Todas as distros WSL2 da conta dividem uma VM. A RAM só volta quando **todas** param.

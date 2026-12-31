@@ -3,8 +3,8 @@
 Um ícone ao lado do relógio para ligar, pausar e desligar o ambiente já instalado pelo [setup](instalar.md). Faz o mesmo que a
 [CLI](usar-a-cli.md), com as mesmas proteções.
 
-> **Nunca foi aberta em um Windows real.** Está compilada e testada só com simulação. Até as
-> [provas da Fase 3](../planos/fase-3-bandeja.md#provas-na-vm) passarem, use em uma máquina de teste.
+> **Ainda não foi provada em uso real.** Nunca abriu em um Windows real ([Fase 3](../planos/fase-3-bandeja.md#provas-na-vm)) nem em um
+> GNOME real ([Fase 5](../planos/fase-5-linux.md#provas-na-vm)). Até as provas passarem, use em uma máquina de teste.
 
 ## 1. Gerar os arquivos
 Ainda não há instalador. No Ubuntu, na pasta do projeto:
@@ -55,8 +55,9 @@ contêineres e arquivos salvos ficam.
 Não há pacote com a bandeja. Para gerar, em um Ubuntu com o Rust, `libwebkit2gtk-4.1-dev` e `libayatana-appindicator3-dev`, rode
 `cargo build --locked --release -p workmode-bandeja` e abra o `target/release/workmode-bandeja`. **Não foi provada em um GNOME real.**
 
-- **Desligar ambiente…** para só os contêineres dos serviços do perfil e descarrega os modelos. Terminais, editores, agentes e o
-  computador continuam ligados.
+- **Ligar ambiente** espera o Docker e sobe os serviços do perfil: não há distro.
+- **Pausar** e **Desligar ambiente…** param só os contêineres dos serviços do perfil e descarregam os modelos. Terminais, editores,
+  agentes, o Docker e o computador continuam ligados.
 - **Abrir ao entrar na conta** faz o papel do "Abrir com o Windows".
 - **O ícone não aparece?** A bandeja explica e mostra o estado em uma janela. No GNOME, ative a extensão de ícones
   ("Ubuntu AppIndicators") e abra de novo. Enquanto isso, a [CLI](usar-a-cli.md) faz tudo.
@@ -68,7 +69,7 @@ Para remover, desmarque **Abrir ao entrar na conta**, saia e apague o programa e
 | Situação | O que fazer |
 |---|---|
 | "Escolha um perfil" no menu | O arquivo foi movido, apagado ou está inválido. Coloque-o de volta ou use **Trocar perfil…** |
-| "Não foi possível consultar" | O WSL não respondeu. A bandeja tenta de novo a cada minuto |
+| "Não foi possível consultar" | O WSL, no Windows, ou o Docker, no Linux, não respondeu; o motivo está na linha de baixo do menu. A bandeja tenta de novo a cada minuto |
 | "outra operação do Workmode está em andamento" | Espere a CLI ou a outra janela terminar |
 | "O ambiente mudou" | Algo abriu ou fechou enquanto você lia a pergunta. Nada foi feito: peça de novo |
 | O menu está todo cinza | Não travou: há uma operação em andamento, e a primeira linha mostra a etapa. Espere terminar; até lá, o **Sair** também fica desabilitado |

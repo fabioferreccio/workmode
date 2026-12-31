@@ -21,7 +21,7 @@ Docker, os terminais e os editores são da própria máquina, e podem ter outros
 ## Consequências
 - Perfis atuais continuam válidos, sem mudança.
 - O mesmo perfil pode servir nos dois sistemas: no Linux, a seção `wsl` é ignorada.
-- Contêiner fora do perfil continua rodando, e o `off` avisa quantos são.
+- Contêiner fora do perfil continua rodando, e o `pause` e o `off` avisam quantos são.
 - O `off` só devolve a memória do que ele para: a meta da [0006](0006-meta-de-recuperacao.md) vale para os serviços do perfil.
 - **Falta definir** como declarar os serviços opcionais do item 3. Até lá não há campo para eles, e o `off` para o mesmo que o `pause`.
 - Os outros campos próprios do Windows, como `windowsUser`, `machine` e `ollama.modelsDir`, continuam obrigatórios e são

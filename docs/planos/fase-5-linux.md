@@ -91,7 +91,7 @@ física com GPU, com autorização.
 |---|---|
 | Regras do Linux contaminarem o `off` do Windows | Tarefa 2 separada e só com testes do Windows inalterados |
 | "Desligar" prometer mais do que entrega | Texto próprio: diz quantos serviços parou e que o resto continua aberto |
-| Ícone não aparecer no GNOME | Tudo funciona sem ele, pela CLI e pelo lançador; [decisão 0004](../decisoes/0004-tauri-e-rust.md) |
+| Ícone não aparecer no GNOME | Abrir pelo lançador explica como ativar a extensão e mostra o estado; para operar, a CLI faz tudo ([decisão 0004](../decisoes/0004-tauri-e-rust.md)) |
 | Pacote não abrir em Ubuntu mais antigo, por causa da `glibc` | Gerar na LTS mais antiga suportada; testar nas duas |
 | Parar contêiner de outro uso da mesma máquina | Só os serviços do perfil são parados ([0015](../decisoes/0015-perfil-e-desligar-no-linux.md)); os demais são contados no aviso |
 | Sem repositório apt, a pessoa fica em versão velha | Aceito nesta fase; o guia mostra como conferir a versão |
