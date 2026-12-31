@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Workmode
+GenericName=Ambiente de desenvolvimento
+Comment=Liga, pausa e desliga o ambiente de desenvolvimento e IA
+Exec=workmode-bandeja
+TryExec=workmode-bandeja
+Icon=workmode
+Terminal=false
+StartupNotify=false
+Categories=Development;
+Keywords=docker;ollama;ia;

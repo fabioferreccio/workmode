@@ -37,6 +37,17 @@ lancar() { run python3 -B packaging/lancar.py "$@"; echo "$output"; }
   printf 'x\0C:\\Users\\fulano\\a.rs' > a; printf '/home/fulano/a.rs' > b; printf 'x C:\\Users\\fulano' | iconv -t UTF-16LE > c
   for file in a b c; do lancar limpo "$file"; [ "$status" -eq 1 ]; [[ "$output" != *fulano* ]]; done
 }
+@test "ícones: cada tamanho vira um PNG na pasta do tema, e outro formato é recusado" {
+  lancar icones "$ROOT/app/icons/icon.ico" tema; [ "$status" -eq 0 ]
+  [ "$(cd tema && find . -type f | sort -V | xargs)" = "$(printf './%s/apps/workmode.png ' 16x16 24x24 32x32 48x48 256x256 | xargs)" ]
+  python3 - <<'PY'
+import pathlib, struct
+for file in pathlib.Path("tema").rglob("*.png"):
+    assert "%dx%d" % struct.unpack(">II", file.read_bytes()[16:24]) == file.parts[1], file
+PY
+  python3 -c 'import struct; open("bmp.ico", "wb").write(struct.pack("<3H4B2H2I", 0, 1, 1, 16, 16, 0, 0, 1, 32, 4, 22) + b"BMP ")'
+  lancar icones bmp.ico outro; [ "$status" -eq 1 ]; [[ "$output" == *"não é PNG"* ]]
+}
 rascunho() {
   printf '#!/bin/sh\necho "$@" >> pedidos\n[ "$1" = api ] || exit 0\n%s\n' "$1" > bin/gh; chmod +x bin/gh; : > pedidos
   mkdir -p saida; touch saida/a.zip notas
