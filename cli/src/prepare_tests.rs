@@ -256,3 +256,18 @@ fn setup_sem_perfil_cria_um_antes_e_no_linux_so_confere() {
     assert!(scene.profile().exists() && out.contains("Ainda não há perfil"), "{out}");
     assert!(code == 1 && err.contains("não instala no Linux") && scene.did().is_empty(), "{err}");
 }
+
+#[test]
+fn setup_mostra_cada_pendencia_do_ubuntu() {
+    let needs = [("distro", Found::Ok), ("linux", Found::Absent), ("git", Found::Different)];
+    let mut scene = Scene::new("ubuntu", System::Windows).needs(&needs).types(&["n", "s", ""]);
+    scene.cli(&["init", "--yes"]);
+    let out = scene.cli(&["setup", "--dry-run"]).1;
+    assert!(out.contains("Ubuntu: Nome e e-mail do Git (git): x") && !out.contains("Programas dentro"), "{out}");
+    // No JSON, o resumo fica: é por ele que se sabe do conjunto
+    let report: Value = serde_json::from_str(&scene.cli(&["setup", "--dry-run", "--json"]).1).unwrap();
+    assert_eq!(report["items"].as_array().unwrap().len(), 3);
+    let out = scene.cli(&["setup"]).1;
+    assert!(scene.asked[0].contains("Ubuntu: Nome e e-mail do Git"), "{:?}", scene.asked);
+    assert!(out.contains("Ficou como estava") && !out.contains("Programas dentro"), "{out}");
+}

@@ -5,6 +5,11 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 
 ## [Unreleased]
 
+### Corrigido
+- **Pendências do Ubuntu na preparação:** a janela e o `workmode setup` agora listam cada item que falta ou difere dentro do Ubuntu, com o motivo (por exemplo, `Ubuntu: Nome e e-mail do Git: diferente do perfil: user.name` ou `Ubuntu: Acesso ao Ollama: faltam modelos: bge-m3`), em vez de mostrar apenas "Programas dentro do Ubuntu: há pendências no WSL". O `setup.ps1` rodado à mão também lista cada pendência.
+- Manter uma diferença do Ubuntu como está não faz mais a preparação abrir o terminal para perguntar de novo.
+- O motivo de uma pendência não expõe mais o caminho da pasta pessoal (que traz o nome do usuário do Ubuntu).
+
 ## [0.3.0] - 2027-01-01
 
 Preparação guiada do computador pela janela da bandeja ou pelo terminal (`workmode init` e `workmode setup`), sem precisar editar JSON nem rodar o `setup.ps1` à mão, além de tudo o que veio na v0.2.0 para ligar, pausar e desligar o ambiente no Windows 11 e no Ubuntu 24.04/26.04.

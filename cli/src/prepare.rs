@@ -281,8 +281,7 @@ impl Talk for Person<'_> {
             return Some(agreed);
         }
         let different = |item: &&setup::Item| item.state == Found::Different && !agreed.contains(&item.name);
-        let mut questions: Vec<(Option<String>, String)> = report
-            .items
+        let mut questions: Vec<(Option<String>, String)> = setup::shown(&report.items)
             .iter()
             .filter(different)
             .map(|item| (Some(item.name.clone()), format!("Trocar {}? Há backup. [s/N]", text::setup_item(item))))

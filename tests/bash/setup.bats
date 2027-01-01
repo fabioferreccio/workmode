@@ -120,6 +120,11 @@ C
   fake 20.1.0; setup_sh --only node; [[ "$output" == *"[divergente]"*"abaixo da mínima"* ]]
   fake 99.0.0; setup_sh --only node; [ "$status" -eq 0 ]; [[ "$output" == *"99.0.0 (testada"* ]]
 }
+@test "o motivo não mostra a pasta pessoal, que tem o nome do usuário" {
+  mkdir -p "$HOME/.local/bin"; printf '#!/bin/sh\n' > "$HOME/.local/bin/node"; chmod +x "$HOME/.local/bin/node"
+  setup_sh --only node; [ "$status" -eq 2 ]
+  [[ "$output" == *"[divergente]"*"~/.local/bin/node existe"* && "$output" != *"$HOME"* ]]
+}
 @test "download com SHA-256 errado não é instalado" {
   cat > "$T/bin/curl" <<'C'
 #!/bin/bash

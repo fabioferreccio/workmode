@@ -273,7 +273,7 @@ impl<P: Page, G: Ground> Talk for Wizard<P, G> {
     }
 
     fn review(&mut self, report: &Report) -> Option<Vec<String>> {
-        self.page.show(&json!({ "kind": "review", "items": report.items, "manual": report.manual }));
+        self.page.show(&json!({ "kind": "review", "items": setup::shown(&report.items), "manual": report.manual }));
         let answer = self.wait(&["apply", "back"]).ok()?;
         if answer["kind"] == "back" {
             return None;
@@ -289,7 +289,7 @@ impl<P: Page, G: Ground> Talk for Wizard<P, G> {
 }
 
 fn end(title: &str, tone: &str, lines: &[String], left: &[setup::Item], buttons: &[&str]) -> Value {
-    json!({ "kind": "end", "title": title, "tone": tone, "lines": lines, "items": left, "buttons": buttons })
+    json!({ "kind": "end", "title": title, "tone": tone, "lines": lines, "items": setup::shown(left), "buttons": buttons })
 }
 
 #[cfg(test)]
