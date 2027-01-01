@@ -14,6 +14,18 @@ pub const PREPARE: &str = "--preparar";
 /// O mesmo, já com o perfil escolhido. É o que o Windows usa depois de reiniciar.
 pub const RESUME: &str = "--continuar";
 
+/// Direto nas perguntas de um perfil novo.
+pub const CREATE: &str = "--criar";
+
+/// Por onde começar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Start {
+    Welcome,
+    Create,
+    /// Com o perfil já escolhido, depois de reiniciar.
+    Resume,
+}
+
 /// O computador.
 pub trait Ground {
     fn computer(&self) -> Result<Computer, String>;
@@ -55,22 +67,22 @@ impl<P: Page, G: Ground> Wizard<P, G> {
         Self { pane, ground, settings }
     }
 
-    /// `resume`: continua com o perfil já escolhido, depois de reiniciar.
-    pub fn run(mut self, resume: bool) {
-        _ = self.screens(resume);
+    pub fn run(mut self, start: Start) {
+        _ = self.screens(start);
         self.pane.close();
     }
 
-    fn screens(&mut self, resume: bool) -> Result<(), Closed> {
+    fn screens(&mut self, start: Start) -> Result<(), Closed> {
         // A página avisa quando pode receber a primeira tela
         self.pane.wait(&["ready"])?;
         // O que ficou agendado era da tentativa anterior: quem fecha agora desiste dela
         let mut problem = self.ground.cancel_resume().err();
-        let mut path = self.saved().filter(|_| resume && problem.is_none());
+        let mut path = self.saved().filter(|_| start == Start::Resume && problem.is_none());
+        let mut create = start == Start::Create;
         loop {
             let chosen = match path.take() {
                 Some(path) => path,
-                None => self.choose(problem.take())?,
+                None => self.choose(problem.take(), std::mem::take(&mut create))?,
             };
             loop {
                 let (screen, scheduled) = self.prepare(&chosen);
@@ -100,21 +112,26 @@ impl<P: Page, G: Ground> Wizard<P, G> {
     }
 
     /// Usar um perfil que existe ou criar um. Só devolve um perfil que abre.
-    fn choose(&self, mut problem: Option<String>) -> Result<PathBuf, Closed> {
+    /// `create`: já começa nas perguntas.
+    fn choose(&self, mut problem: Option<String>, mut create: bool) -> Result<PathBuf, Closed> {
         let standard = self.ground.default_profile().ok().filter(|path| path.is_file());
         let existing = self.saved().or(standard);
         loop {
-            self.pane.show(&json!({
-                "kind": "welcome",
-                "existing": existing.as_ref().map(|path| path.display().to_string()),
-                "windows": cfg!(windows),
-                "error": problem.take(),
-            }));
-            let answer = self.pane.wait(&["use", "pick", "new"])?;
-            let path = match answer["kind"].as_str() {
-                Some("use") => existing.clone(),
-                Some("pick") => self.pane.pick_profile(),
-                _ => self.create()?,
+            let path = if std::mem::take(&mut create) {
+                self.create()?
+            } else {
+                self.pane.show(&json!({
+                    "kind": "welcome",
+                    "existing": existing.as_ref().map(|path| path.display().to_string()),
+                    "windows": cfg!(windows),
+                    "error": problem.take(),
+                }));
+                let answer = self.pane.wait(&["use", "pick", "new"])?;
+                match answer["kind"].as_str() {
+                    Some("use") => existing.clone(),
+                    Some("pick") => self.pane.pick_profile(),
+                    _ => self.create()?,
+                }
             };
             let Some(path) = path else { continue };
             let checked = workmode_platform::load_profile(&path)

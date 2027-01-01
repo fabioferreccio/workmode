@@ -80,11 +80,11 @@ footer {
 footer:empty, nav:empty { display: none; }
 /* Empurra os demais para a direita */
 footer > .esquerda { margin-right: auto; }
-h1 + .card { margin-top: 14px; }
+h1 + .card, h1 + div { margin-top: 14px; }
 h1 { margin: 0 0 6px; font-size: 20px; line-height: 1.3; font-weight: 600; }
 h2 { margin: 0; font-size: 14px; line-height: 1.4; font-weight: 600; }
 p { margin: 0 0 12px; overflow-wrap: anywhere; white-space: pre-line; }
-small { color: var(--text-secondary); font-size: 12.5px; line-height: 1.45; }
+small { color: var(--text-secondary); font-weight: 400; font-size: 12.5px; line-height: 1.45; }
 ul { margin: 0; padding: 0; list-style: none; }
 .fraco { color: var(--text-secondary); }
 
@@ -205,6 +205,17 @@ input[type="text"], select {
   color: inherit;
   font: inherit;
 }
+select {
+  appearance: none;
+  padding-right: 34px;
+  text-overflow: ellipsis;
+  background: var(--bg-canvas) no-repeat;
+  /* A setinha */
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-secondary) 50%), linear-gradient(-45deg, transparent 50%, var(--text-secondary) 50%);
+  background-position: right 19px center, right 14px center;
+  background-size: 5px 5px;
+}
+option { background: var(--bg-surface); color: var(--text-primary); }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-line); flex: none; }
 .escolhas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0 0; padding: 0; border: 0; }
 .escolhas > label {
@@ -220,6 +231,38 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-line); 
 .escolhas > label:has(:focus-visible) { outline: 2px solid var(--accent-line); outline-offset: 2px; }
 .escolhas strong { font-weight: 600; }
 .escolhas small { display: block; margin-top: 2px; }
+
+/* Configurações */
+.chaveada { display: flex; align-items: center; justify-content: space-between; gap: 16px; cursor: pointer; }
+.interruptor {
+  appearance: none;
+  width: 40px;
+  height: 22px;
+  margin: 0;
+  border-radius: var(--radius-pill);
+  background: var(--state-off);
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+.interruptor::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: 3px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 150ms ease;
+}
+.interruptor:checked { background: var(--state-on); }
+.interruptor:checked::before { transform: translateX(18px); }
+fieldset:disabled { opacity: 0.55; }
+fieldset:disabled label { cursor: default; }
+.motivo { margin-top: 6px; color: var(--state-error-text); white-space: pre-line; }
+.botoes { display: flex; flex-wrap: wrap; gap: 10px; }
+.card > .campo { margin-bottom: 12px; }
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+[hidden] { display: none !important; }
 
 /* Etapas da preparação */
 nav { display: flex; justify-content: center; align-items: center; gap: 10px; padding: 14px 24px; border-bottom: 1px solid var(--border-subtle); background: var(--bg-surface); }

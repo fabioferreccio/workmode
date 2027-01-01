@@ -28,3 +28,11 @@ A marca traduz a proposta central do Workmode em um símbolo geométrico único:
 | [`assets/logo.svg`](assets/logo.svg) | Logo completa, em vetor |
 | [`assets/logo-pequena.svg`](assets/logo-pequena.svg) | Logo simplificada, para 24 e 32 pixels |
 | [`assets/tray-*.svg`](assets/) | Matrizes vetoriais 16×16 (`ligado`, `pausado`, `desligado`, `erro`) para rasterização nítida em `.ico` e `.png` |
+
+## Como ficou
+Capturas do programa em execução no Linux, em tela virtual, com dados de exemplo. No Windows, a de detalhes mostra a memória da VM com o
+limite do perfil e as sessões abertas.
+
+| Detalhes | Configurações | Preparar este computador |
+|---|---|---|
+| ![Janela de detalhes com o ambiente ligado](capturas/detalhes.png) | ![Janela de configurações](capturas/configuracoes.png) | ![Perguntas de um perfil novo](capturas/preparar.png) |

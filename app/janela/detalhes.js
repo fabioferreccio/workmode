@@ -45,7 +45,7 @@ telas.details = (dados) => {
     if (dados.calm) conteudo.push(criar("div", { className: "card calmo" }, criar("span", { className: "chave" }), criar("p", {}, dados.calm)));
     conteudo.push(...dados.lists.map(lista));
   }
-  const rodape = [];
+  const rodape = [botao("Abrir configurações", () => enviar("settings"), "sutil esquerda")];
   if (dados.noProfile) rodape.push(botao("Preparar este computador", () => enviar("prepare"), "principal"));
   for (const nome of dados.offers ?? []) rodape.push(acao(nome, { on: "principal", off: "perigo" }[nome]));
   trocar(titulo, conteudo, rodape, resumo);

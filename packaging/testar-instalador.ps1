@@ -77,7 +77,8 @@ function Close-Window([string]$What) {
 }
 $windows = @(
     @('--preparar', 'preparar', 'Preparar este computador'),
-    @('--detalhes', 'detalhes', "Workmode $([char]0x2014) Detalhes")
+    @('--detalhes', 'detalhes', "Workmode $([char]0x2014) Detalhes"),
+    @('--configuracoes', 'configuracoes', "Workmode $([char]0x2014) Configurações")
 )
 foreach ($item in $windows) {
     $argument, $name, $title = $item

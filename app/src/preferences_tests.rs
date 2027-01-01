@@ -1,0 +1,186 @@
+//! A janela de configurações com uma página e um sistema falsos.
+
+use super::*;
+use crate::settings::Settings;
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+use std::sync::mpsc::{Sender, channel};
+
+const EXAMPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../config/primary.example.json");
+
+#[derive(Default)]
+struct World {
+    screens: RefCell<Vec<Value>>,
+    answers: RefCell<VecDeque<Value>>,
+    pick: RefCell<Option<PathBuf>>,
+    started: RefCell<Vec<String>>,
+    at_login: Cell<bool>,
+    entries: Cell<usize>,
+    fails: Cell<bool>,
+}
+struct FakePage(Rc<World>, Sender<Value>);
+impl FakePage {
+    fn answer(&self) {
+        let answer = self.0.answers.borrow_mut().pop_front().unwrap_or_else(|| json!({ "kind": "close" }));
+        // Voltar para a janela pode não redesenhar nada: a resposta seguinte já vai junto
+        let quiet = ["focus", "new"].contains(&answer["kind"].as_str().unwrap());
+        self.1.send(answer).unwrap();
+        if quiet {
+            self.answer();
+        }
+    }
+}
+impl Page for FakePage {
+    fn show(&self, screen: &Value) {
+        self.0.screens.borrow_mut().push(screen.clone());
+        self.answer();
+    }
+    fn pick_profile(&self) -> Option<PathBuf> {
+        self.0.pick.take()
+    }
+    fn close(&self) {}
+}
+struct FakeSystem(Rc<World>, PathBuf);
+impl System for FakeSystem {
+    fn opens_at_login(&self) -> bool {
+        self.0.at_login.get()
+    }
+    fn open_at_login(&self, on: bool) -> Result<(), String> {
+        if self.0.fails.get() {
+            return Err("acesso negado".into());
+        }
+        self.0.entries.set(self.0.entries.get() + 1);
+        self.0.at_login.set(on);
+        Ok(())
+    }
+    fn profiles(&self) -> Option<PathBuf> {
+        Some(self.1.clone())
+    }
+    fn start(&self, argument: &str) {
+        self.0.started.borrow_mut().push(argument.into());
+    }
+}
+
+/// Uma pasta com "perfil.json", já escolhido, "outro.json" e um JSON que não é perfil.
+struct Scene(Rc<World>, PathBuf);
+impl Drop for Scene {
+    fn drop(&mut self) {
+        fs::remove_dir_all(&self.1).ok();
+    }
+}
+impl Scene {
+    fn new(name: &str) -> Self {
+        let folder = std::env::temp_dir().join(format!("workmode-config-{name}-{}", std::process::id()));
+        fs::create_dir_all(folder.join("perfis")).unwrap();
+        for name in ["perfil", "outro"] {
+            fs::copy(EXAMPLE, folder.join(format!("perfis/{name}.json"))).unwrap();
+        }
+        fs::write(folder.join("perfis/nada.json"), "{}").unwrap();
+        settings::save(&folder.join("bandeja.json"), &folder.join("perfis/perfil.json")).unwrap();
+        Self(Rc::default(), folder)
+    }
+    fn profile(&self, name: &str) -> String {
+        self.1.join("perfis").join(format!("{name}.json")).to_string_lossy().into_owned()
+    }
+    fn saved(&self) -> Settings {
+        settings::read(&self.1.join("bandeja.json"))
+    }
+    fn run(&self, answers: &[Value]) -> Vec<Value> {
+        *self.0.answers.borrow_mut() = answers.iter().cloned().collect();
+        let (send, messages) = channel();
+        send.send(json!({ "kind": "ready" })).unwrap();
+        let pane = Pane::new(FakePage(self.0.clone(), send), messages, Arc::new(AtomicBool::new(false)));
+        let system = FakeSystem(self.0.clone(), self.1.join("perfis"));
+        Preferences::new(pane, system, self.1.join("bandeja.json")).run();
+        self.0.screens.take()
+    }
+}
+fn save(draft: Value) -> Value {
+    json!({ "kind": "save", "draft": draft })
+}
+
+#[test]
+fn mostra_o_que_vale_hoje_e_os_perfis_conhecidos() {
+    let scene = Scene::new("mostra");
+    let screen = scene.run(&[]).remove(0);
+    assert_eq!(screen["saved"], json!({ "startup": false, "turnOn": false, "profile": scene.profile("perfil") }));
+    let names: Vec<_> = screen["profiles"].as_array().unwrap().iter().map(|item| item["name"].clone()).collect();
+    assert_eq!(names, ["outro", "perfil"], "outro JSON da pasta não entra");
+    assert!(scene.0.started.borrow().is_empty());
+}
+#[test]
+fn salva_so_o_que_mudou_e_avisa_a_bandeja() {
+    let scene = Scene::new("salva");
+    let screens = scene.run(&[save(json!({ "turnOn": true }))]);
+    assert_eq!(screens[1]["result"]["tone"], "ok");
+    assert_eq!(screens[1]["draft"], json!({}));
+    let saved = scene.saved();
+    assert!(saved.turn_on && saved.profile.unwrap() == Path::new(&scene.profile("perfil")));
+    assert_eq!((scene.0.entries.get(), scene.0.at_login.get()), (0, false), "não cria o que ninguém pediu");
+    assert_eq!(*scene.0.started.borrow(), [CHANGED]);
+
+    scene.run(&[save(json!({ "profile": scene.profile("outro"), "startup": true }))]);
+    let saved = scene.saved();
+    assert!(saved.turn_on && saved.profile.unwrap() == Path::new(&scene.profile("outro")));
+    assert!(scene.0.at_login.get());
+    // Com a entrada ligada, salvar qualquer coisa a refaz
+    scene.run(&[save(json!({ "turnOn": false }))]);
+    assert_eq!((scene.0.entries.get(), scene.0.at_login.get(), scene.saved().turn_on), (2, true, false));
+    scene.run(&[save(json!({ "startup": false }))]);
+    assert!(!scene.0.at_login.get());
+}
+#[test]
+fn fechar_ou_cancelar_nao_grava_nada() {
+    let scene = Scene::new("cancela");
+    let before = scene.saved();
+    scene.run(&[json!({ "kind": "focus", "draft": { "turnOn": true, "startup": true } })]);
+    assert_eq!(scene.saved(), before);
+    assert!(scene.0.started.borrow().is_empty() && scene.0.entries.get() == 0);
+}
+#[test]
+fn escolher_um_arquivo_mantem_o_que_ja_tinha_mudado_e_so_vale_ao_salvar() {
+    let scene = Scene::new("escolhe");
+    let other = scene.1.join("longe.json");
+    fs::copy(EXAMPLE, &other).unwrap();
+    *scene.0.pick.borrow_mut() = Some(other.clone());
+    let screens = scene.run(&[json!({ "kind": "pick", "draft": { "turnOn": true } })]);
+    assert_eq!(screens[1]["draft"], json!({ "turnOn": true, "profile": other.to_string_lossy() }));
+    assert!(screens[1]["profiles"].as_array().unwrap().iter().any(|item| item["name"] == "longe"));
+    assert_eq!(scene.saved().profile.unwrap(), Path::new(&scene.profile("perfil")));
+
+    *scene.0.pick.borrow_mut() = Some(scene.profile("nada").into());
+    let screens = scene.run(&[json!({ "kind": "pick", "draft": {} })]);
+    assert!(screens[1]["result"]["text"].as_str().unwrap().contains("perfil inválido"));
+    assert_eq!(screens[1]["draft"], json!({}));
+}
+#[test]
+fn falha_e_explicada_sem_perder_o_que_a_pessoa_mudou() {
+    let scene = Scene::new("falha");
+    scene.0.fails.set(true);
+    let screens = scene.run(&[save(json!({ "startup": true }))]);
+    assert!(screens[1]["result"]["text"].as_str().unwrap().contains("acesso negado"));
+    assert_eq!((&screens[1]["draft"], &screens[1]["saved"]["startup"]), (&json!({ "startup": true }), &json!(false)));
+    // O perfil sumiu entre mostrar e salvar
+    let screens = scene.run(&[save(json!({ "profile": scene.profile("sumiu") }))]);
+    assert_eq!(screens[1]["result"]["tone"], "error");
+    assert_eq!(scene.saved().profile.unwrap(), Path::new(&scene.profile("perfil")));
+}
+#[test]
+fn perfil_atual_com_problema_aparece_com_o_motivo() {
+    let scene = Scene::new("problema");
+    fs::write(scene.profile("perfil"), "{}").unwrap();
+    let screen = scene.run(&[]).remove(0);
+    let current = screen["profiles"].as_array().unwrap().iter().find(|item| item["name"] == "perfil").unwrap();
+    assert!(current["error"].as_str().unwrap().contains("perfil inválido"));
+}
+#[test]
+fn criar_abre_o_assistente_e_voltar_a_janela_so_redesenha_com_novidade() {
+    let scene = Scene::new("cria");
+    let focus = || json!({ "kind": "focus", "draft": {} });
+    let screens = scene.run(&[json!({ "kind": "new", "draft": {} }), focus(), focus()]);
+    assert_eq!(screens.len(), 1);
+    assert_eq!(*scene.0.started.borrow(), [CREATE]);
+}

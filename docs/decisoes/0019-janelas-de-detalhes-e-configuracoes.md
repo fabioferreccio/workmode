@@ -15,8 +15,9 @@ uma [identidade visual](../design/README.md) com três janelas.
 - **O menu mostra só o que cabe no estado:** ligado, "Pausar" e "Desligar ambiente…"; pausado, "Ligar ambiente" e "Desligar
   ambiente…"; desligado, "Ligar ambiente". A regra fica no `core/`, e as janelas usam a mesma. Substitui o "as três ações ficam sempre
   disponíveis" da Fase 3.
-- **Para saber se está pausado, a bandeja entra na distro uma vez** quando a vê ligada, e guarda o que viu. Não repete em laço: isso
-  manteria ligada uma distro que ia parar sozinha.
+- **Para saber se está pausado, a bandeja entra na distro uma vez** quando a vê ligada, e guarda o que viu. Se ela continuar ligada,
+  confere de novo a cada 10 minutos, para perceber o que mudou por fora. Não é o laço que a 0011 evita: uma distro sem uso para em
+  menos de um minuto, e entrar a cada 10 não a impede.
 - **Ligado, mas incompleto:** o menu segue a regra do ligado. Quem oferece ligar o que falta é a janela de detalhes, ao lado do aviso.
 - **Desligar sempre pergunta**, no menu ou na janela, com a mesma lista e a mesma conferência de que nada mudou. Enter, Esc e fechar
   nunca desligam.

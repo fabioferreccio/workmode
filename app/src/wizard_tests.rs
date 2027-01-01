@@ -160,7 +160,7 @@ impl Scene {
         fs::create_dir_all(&folder).unwrap();
         Self(Fake(Rc::new(RefCell::new(World { items: items.to_vec(), ..World::default() }))), folder)
     }
-    fn run(&self, resume: bool, answers: &[Value]) {
+    fn run(&self, start: Start, answers: &[Value]) {
         let (send, messages) = channel();
         send.send(json!({ "kind": "ready" })).unwrap();
         let closed = Arc::new(AtomicBool::new(false));
@@ -172,7 +172,7 @@ impl Scene {
         }
         let page = FakePage(self.0.clone(), send, closed.clone());
         let ground = FakeGround(self.0.clone(), self.1.clone());
-        Wizard::new(Pane::new(page, messages, closed), ground, self.1.join("bandeja.json")).run(resume);
+        Wizard::new(Pane::new(page, messages, closed), ground, self.1.join("bandeja.json")).run(start);
         assert_eq!(self.did().last().unwrap(), "fechou");
     }
     fn did(&self) -> Vec<String> {
@@ -202,7 +202,7 @@ fn says(kind: &str) -> Value {
 fn do_primeiro_uso_ao_ligado_sem_editar_nada() {
     let scene = Scene::new("novo", &[("distro", Found::Ok), ("vscode", Found::Absent), ("edge", Found::Different)]);
     let apply = json!({ "kind": "apply", "overwrite": ["edge", "inventado"] });
-    scene.run(false, &[says("new"), new_profile(), apply]);
+    scene.run(Start::Welcome, &[says("new"), new_profile(), apply]);
     assert_eq!(scene.kinds(), ["welcome", "form", "review", "end"]);
     assert_eq!(scene.did(), ["aplicou edge trocando edge", "aplicou vscode trocando edge", "ligou", "fechou"]);
     assert_eq!((&scene.last()["title"], &scene.last()["tone"]), (&"Tudo pronto".into(), &"ok".into()));
@@ -213,7 +213,7 @@ fn do_primeiro_uso_ao_ligado_sem_editar_nada() {
 fn resposta_ruim_volta_com_o_motivo_e_o_que_foi_digitado() {
     let scene = Scene::new("ruim", &[]);
     let bad = json!({ "kind": "save", "secondary": false, "answers": { "git-email": "ruim" } });
-    scene.run(false, &[says("new"), bad]);
+    scene.run(Start::Welcome, &[says("new"), bad]);
     let form = scene.last();
     assert!(form["errors"][0].as_str().unwrap().contains("formato inválido"));
     assert_eq!(form["answers"]["git-email"], "ruim");
@@ -223,7 +223,7 @@ fn resposta_ruim_volta_com_o_motivo_e_o_que_foi_digitado() {
 fn trocar_o_tipo_da_conta_troca_as_perguntas_e_mantem_o_que_vale() {
     let scene = Scene::new("tipo", &[]);
     let mode = json!({ "kind": "mode", "secondary": true, "answers": { "empresa": "Acme", "edge": "não" } });
-    scene.run(false, &[says("new"), mode]);
+    scene.run(Start::Welcome, &[says("new"), mode]);
     let form = scene.last();
     assert_eq!((&form["secondary"], &form["answers"]), (&true.into(), &json!({ "empresa": "Acme" })));
     assert!(form["questions"].as_array().unwrap().iter().all(|question| question["key"] != "edge"));
@@ -234,7 +234,7 @@ fn escolher_arquivo_invalido_explica_e_nao_grava() {
     let invalid = scene.1.join("x.json");
     fs::write(&invalid, "{}").unwrap();
     scene.0.0.borrow_mut().picks = Some(invalid);
-    scene.run(false, &[says("pick"), says("pick")]);
+    scene.run(Start::Welcome, &[says("pick"), says("pick")]);
     assert_eq!(scene.kinds(), ["welcome", "welcome", "welcome"]);
     assert!(scene.0.0.borrow().screens[1]["error"].as_str().unwrap().contains("perfil inválido"));
     assert_eq!(settings::load(&scene.1.join("bandeja.json")), None);
@@ -243,7 +243,7 @@ fn escolher_arquivo_invalido_explica_e_nao_grava() {
 fn reinicio_fica_agendado_ao_fechar_e_some_se_a_pessoa_nao_quiser() {
     for (answer, scheduled) in [("close", true), ("forget", false)] {
         let scene = Scene::new(answer, &[("wsl", Found::Absent), ("distro", Found::Ok)]);
-        scene.run(false, &[says("new"), new_profile(), says("apply"), says(answer)]);
+        scene.run(Start::Welcome, &[says("new"), new_profile(), says("apply"), says(answer)]);
         assert!(scene.screen("end")["title"].as_str().unwrap().contains(if scheduled {
             "reiniciar"
         } else {
@@ -251,7 +251,7 @@ fn reinicio_fica_agendado_ao_fechar_e_some_se_a_pessoa_nao_quiser() {
         }));
         assert_eq!(scene.0.0.borrow().scheduled, scheduled, "{answer}");
         // Depois de reiniciar, vai direto ao que falta. Abrir e desistir apaga o agendamento
-        scene.run(true, &[]);
+        scene.run(Start::Resume, &[]);
         assert!(!scene.kinds().contains(&"welcome".into()) && !scene.0.0.borrow().scheduled);
     }
 }
@@ -262,7 +262,7 @@ fn fechar_em_qualquer_tela_ou_etapa_nao_deixa_agendamento_nem_liga() {
     for count in 0..answers.len() {
         let scene = Scene::new(&format!("fecha{count}"), &items);
         scene.0.0.borrow_mut().scheduled = true;
-        scene.run(false, &answers[..count]);
+        scene.run(Start::Welcome, &answers[..count]);
         assert_eq!((scene.did(), scene.0.0.borrow().scheduled), (vec!["fechou".to_string()], false), "{count}");
     }
     for step in ["Conferindo o que", "permissão de administrador", "na outra janela", "Ligando"] {
@@ -271,7 +271,7 @@ fn fechar_em_qualquer_tela_ou_etapa_nao_deixa_agendamento_nem_liga() {
             scene.0.0.borrow_mut().items[0].1 = Found::Ok;
         }
         scene.0.0.borrow_mut().closes_during = step;
-        scene.run(false, &answers);
+        scene.run(Start::Welcome, &answers);
         assert!(!scene.0.0.borrow().scheduled, "{step}");
     }
 }
@@ -279,7 +279,7 @@ fn fechar_em_qualquer_tela_ou_etapa_nao_deixa_agendamento_nem_liga() {
 fn falha_ao_ligar_e_explicada_e_pode_ser_repetida() {
     let scene = Scene::new("falha", &[("distro", Found::Ok)]);
     scene.0.0.borrow_mut().fails_to_turn_on = true;
-    scene.run(false, &[says("new"), new_profile(), says("retry")]);
+    scene.run(Start::Welcome, &[says("new"), new_profile(), says("retry")]);
     assert_eq!(scene.kinds(), ["welcome", "form", "end", "end"]);
     assert!(scene.last()["lines"][0].as_str().unwrap().contains("sem resposta"));
 }
@@ -288,11 +288,20 @@ fn falha_ao_ligar_e_explicada_e_pode_ser_repetida() {
 fn pendencias_do_ubuntu_aparecem_na_lista_e_no_fim() {
     let items = [("distro", Found::Ok), ("linux", Found::Absent), ("git", Found::Different)];
     let scene = Scene::new("ubuntu", &items);
-    scene.run(false, &[says("new"), new_profile(), says("apply")]);
+    scene.run(Start::Welcome, &[says("new"), new_profile(), says("apply")]);
     for kind in ["review", "end"] {
         let screen = scene.screen(kind);
         let titles: Vec<_> = screen["items"].as_array().unwrap().iter().map(|item| &item["title"]).collect();
         assert!(titles.contains(&&"Ubuntu: Nome e e-mail do Git".into()), "{kind}: {titles:?}");
         assert!(!titles.contains(&&"Programas dentro do Ubuntu".into()), "{kind}: {titles:?}");
     }
+}
+
+#[test]
+fn criar_comeca_nas_perguntas_e_voltar_mostra_o_inicio() {
+    let scene = Scene::new("criar", &[("vscode", Found::Absent)]);
+    scene.run(Start::Create, &[new_profile()]);
+    assert_eq!(scene.kinds(), ["form", "review"]);
+    scene.run(Start::Create, &[says("back")]);
+    assert_eq!(scene.kinds(), ["form", "welcome"]);
 }

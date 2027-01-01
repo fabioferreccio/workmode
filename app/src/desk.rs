@@ -2,6 +2,7 @@
 
 use crate::details::DETAILS;
 use crate::operation::{self, Asker};
+use crate::preferences::SETTINGS;
 use crate::settings;
 use crate::wizard::PREPARE;
 use std::path::{Path, PathBuf};
@@ -9,9 +10,6 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Duration;
 use workmode_core::text::{self, Limit};
 use workmode_core::{Command, Look, Platform, Profile, State, Usage, Watch};
-
-/// O item que abre a bandeja junto com a conta, como aparece no menu.
-pub const OPEN_AT_LOGIN: &str = if cfg!(windows) { "Abrir com o Windows" } else { "Abrir ao entrar na conta" };
 
 const NO_ICON: &str = "\
 Este ambiente gráfico não está mostrando ícones na barra, e a bandeja do Workmode depende deles.
@@ -49,11 +47,12 @@ pub struct Menu {
     /// Primeira linha e dica do ícone.
     pub headline: String,
     pub notes: Vec<String>,
+    /// As ações que cabem no estado. Só elas aparecem.
+    pub offers: &'static [Command],
     /// Há um perfil válido: sem ele, não há o que consultar.
     pub ready: bool,
     /// Há uma operação em andamento: nada pode ser clicado, nem "Sair".
     pub busy: bool,
-    pub opens_with_windows: bool,
 }
 
 /// O que o sistema precisa oferecer à bandeja.
@@ -64,12 +63,8 @@ pub trait Screen {
     fn tell(&self, text: &str);
     /// Mostra o que será encerrado e espera a decisão. Só o botão "Desligar" é `true`; Enter, Esc e fechar são "não".
     fn confirm_off(&self, text: &str) -> bool;
-    fn pick_profile(&self) -> Option<PathBuf>;
     /// Abre uma janela do Workmode, pelo argumento dela, sem esperar por ela.
     fn open(&self, window: &str);
-    fn opens_with_windows(&self) -> bool;
-    /// Vale só para a conta atual.
-    fn open_with_windows(&self, on: bool) -> Result<(), String>;
     fn quit(&self);
 }
 
@@ -77,11 +72,10 @@ pub trait Screen {
 pub enum Click {
     Run(Command),
     Details,
-    ChooseProfile,
+    Settings,
     Prepare,
     /// Uma janela terminou algo: o perfil ou o estado podem ter mudado.
     Prepared,
-    ToggleOpenWithWindows,
     Quit,
 }
 
@@ -127,6 +121,16 @@ impl<S: Screen> Desk<S> {
         self.refresh();
     }
 
+    /// Aberta pelo sistema, ao entrar na conta. Só fala se algo der errado, uma vez, e não insiste.
+    pub fn turn_on_if_asked(&mut self) {
+        if !settings::read(&self.settings).turn_on {
+            return;
+        }
+        if let Err(error) = self.operate(Command::On) {
+            self.screen.tell(&format!("O ambiente não ligou sozinho ao iniciar o computador.\n\n{error}"));
+        }
+    }
+
     pub fn click(&mut self, click: Click) {
         match click {
             Click::Run(command) => {
@@ -138,22 +142,11 @@ impl<S: Screen> Desk<S> {
                 }
             }
             Click::Details => self.screen.open(DETAILS),
-            Click::ChooseProfile => {
-                self.choose_profile();
-                self.refresh();
-            }
+            Click::Settings => self.screen.open(SETTINGS),
             Click::Prepare => self.screen.open(PREPARE),
             Click::Prepared => {
                 self.watch = Watch::default();
                 self.refresh_fully();
-            }
-            Click::ToggleOpenWithWindows => {
-                if let Err(error) = self.screen.open_with_windows(!self.screen.opens_with_windows()) {
-                    self.screen.tell(&format!("Não foi possível mudar o \"{OPEN_AT_LOGIN}\": {error}"));
-                }
-                // O sistema já inverteu a marca ao clicar: redesenha para ela mostrar o que ficou valendo
-                self.shown = None;
-                self.refresh();
             }
             Click::Quit => self.screen.quit(),
         }
@@ -169,7 +162,6 @@ impl<S: Screen> Desk<S> {
     }
 
     fn refresh_with(&mut self, look: Look) {
-        let opens_with_windows = self.screen.opens_with_windows();
         let menu = match self.profile() {
             Err(problem) => {
                 self.watch = Watch::default();
@@ -178,9 +170,9 @@ impl<S: Screen> Desk<S> {
                     face: if problem.is_some() { Face::Problem } else { Face::Off },
                     headline: "Escolha um perfil".into(),
                     notes: problem.into_iter().collect(),
+                    offers: &[],
                     ready: false,
                     busy: false,
-                    opens_with_windows,
                 }
             }
             Ok(profile) => {
@@ -189,17 +181,18 @@ impl<S: Screen> Desk<S> {
                         face: view.state.into(),
                         headline: headline(text::state(view.state), &view.usage),
                         notes: view.notes,
+                        offers: view.state.offers(),
                         ready: true,
                         busy: false,
-                        opens_with_windows,
                     },
                     Err(error) => Menu {
                         face: Face::Problem,
                         headline: "Não foi possível consultar".into(),
                         notes: vec![first_line(&error)],
+                        // Sem saber o estado, nenhuma some: quem recusa o que não cabe é o `core`
+                        offers: &[Command::On, Command::Pause, Command::Off],
                         ready: true,
                         busy: false,
-                        opens_with_windows,
                     },
                 }
             }
@@ -222,9 +215,8 @@ impl<S: Screen> Desk<S> {
     }
 
     fn show_busy(&mut self, headline: String) {
-        let opens_with_windows = self.shown.as_ref().is_some_and(|menu| menu.opens_with_windows);
-        let face = self.shown.as_ref().map_or(Face::Off, |menu| menu.face);
-        self.show(Menu { face, headline, notes: vec![], ready: true, busy: true, opens_with_windows });
+        let (face, offers) = self.shown.as_ref().map_or((Face::Off, &[][..]), |menu| (menu.face, menu.offers));
+        self.show(Menu { face, headline, notes: vec![], offers, ready: true, busy: true });
     }
 
     /// Para quando não há onde mostrar o ícone: explica e, já que a pessoa abriu o Workmode, mostra o estado.
@@ -245,16 +237,6 @@ impl<S: Screen> Desk<S> {
             },
         );
         text.unwrap_or_else(|error| error)
-    }
-
-    /// Só troca por um perfil que funciona. Cancelar mantém o atual.
-    fn choose_profile(&mut self) {
-        let Some(path) = self.screen.pick_profile() else { return };
-        if let Err(error) = workmode_platform::load_profile(&path).and_then(|_| settings::save(&self.settings, &path)) {
-            self.screen.tell(&error);
-            return;
-        }
-        self.watch = Watch::default();
     }
 
     fn profile(&self) -> Result<Profile, Option<String>> {

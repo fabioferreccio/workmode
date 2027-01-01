@@ -8,22 +8,22 @@ use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
-use tauri::menu::{CheckMenuItem, IsMenuItem, Menu as TrayMenu, MenuItem, PredefinedMenuItem};
+use tauri::menu::{IsMenuItem, Menu as TrayMenu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
-use workmode_bandeja::desk::{Click, Desk, Face, Menu, OPEN_AT_LOGIN, Screen};
+use workmode_bandeja::desk::{Click, Desk, Face, Menu, Screen};
 use workmode_bandeja::details::{CHANGED, DETAILS, Details};
 use workmode_bandeja::pane::{Page, Pane};
+use workmode_bandeja::preferences::{Preferences, SETTINGS, System};
 use workmode_bandeja::settings;
-use workmode_bandeja::wizard::{self, PREPARE, RESUME, Wizard};
+use workmode_bandeja::wizard::{self, CREATE, PREPARE, RESUME, Start, Wizard};
 use workmode_core::Command;
 
 const TITLE: &str = "Workmode";
 const ASK_OFF: &str = "Desligar o ambiente?";
 const CONFIRM_OFF: &str = "Desligar";
-/// Argumento da abertura automática: ali ninguém pediu nada, então um problema não abre diálogo.
-#[cfg(target_os = "linux")]
+/// Argumento da abertura automática: ali ninguém pediu nada, então nada abre diálogo sem necessidade.
 const AT_LOGIN: &str = "--ao-entrar";
 const REFRESH: Duration = Duration::from_secs(60);
 
@@ -59,6 +59,13 @@ const DETAILS_WINDOW: Kind = Kind {
     smallest: (460.0, 480.0),
     instead: "workmode status",
 };
+const SETTINGS_WINDOW: Kind = Kind {
+    title: "Workmode — Configurações",
+    identifier: "dev.workmode.configuracoes",
+    size: (520.0, 600.0),
+    smallest: (460.0, 440.0),
+    instead: "workmode --help",
+};
 
 struct Tray {
     app: AppHandle,
@@ -73,9 +80,14 @@ struct Answers(Mutex<Sender<Value>>);
 
 pub fn run() {
     let asked = |argument: &str| std::env::args().any(|arg| arg == argument);
-    if asked(PREPARE) || asked(RESUME) {
+    if asked(PREPARE) || asked(RESUME) || asked(CREATE) {
+        let begin = match () {
+            () if asked(RESUME) => Start::Resume,
+            () if asked(CREATE) => Start::Create,
+            () => Start::Welcome,
+        };
         window(PREPARATION, move |app, pane, settings| {
-            Wizard::new(pane, wizard::Real, settings.clone()).run(asked(RESUME));
+            Wizard::new(pane, wizard::Real, settings.clone()).run(begin);
             // Mostra o que mudou na bandeja que está aberta ou, se não houver, abre uma
             if settings::load(&settings).is_some() {
                 start(app, PREPARED);
@@ -87,6 +99,8 @@ pub fn run() {
             let start = Box::new(move |argument: &str| start(&starter, argument));
             Details::new(pane, Box::new(workmode_platform::open), settings, start).run();
         });
+    } else if asked(SETTINGS) {
+        window(SETTINGS_WINDOW, |app, pane, settings| Preferences::new(pane, Account(app.clone()), settings).run());
     } else {
         tray();
     }
@@ -102,7 +116,7 @@ fn tray() {
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {
             if args.iter().any(|arg| arg == PREPARED || arg == CHANGED) {
                 app.state::<Clicks>().0.lock().expect("ninguém para no meio").send(Click::Prepared).ok();
-            } else {
+            } else if !args.iter().any(|arg| arg == AT_LOGIN) {
                 say(app, "O Workmode já está na bandeja do sistema.");
             }
         }))
@@ -128,9 +142,13 @@ fn tray() {
                 #[cfg(target_os = "linux")]
                 let app = tray.app.clone();
                 let mut desk = Desk::new(tray, Box::new(workmode_platform::open), settings.clone());
+                let at_login = std::env::args().any(|arg| arg == AT_LOGIN);
+                // Antes de procurar onde mostrar o ícone: quem escolheu ligar ao iniciar não depende dele
+                if at_login {
+                    desk.turn_on_if_asked();
+                }
                 #[cfg(target_os = "linux")]
                 {
-                    let at_login = std::env::args().any(|arg| arg == AT_LOGIN);
                     let refusal = workmode_platform::supported().err();
                     if refusal.is_some() || !icons::wait(at_login) {
                         // Sem suporte ou sem ícone não há menu: ficar aberto só gastaria memória
@@ -267,9 +285,8 @@ fn forward(id: &str, clicks: &Sender<Click>) {
         "pause" => Click::Run(Command::Pause),
         "off" => Click::Run(Command::Off),
         "details" => Click::Details,
-        "profile" => Click::ChooseProfile,
+        "settings" => Click::Settings,
         "prepare" => Click::Prepare,
-        "startup" => Click::ToggleOpenWithWindows,
         "quit" => Click::Quit,
         _ => return,
     };
@@ -280,12 +297,34 @@ fn say(app: &AppHandle, text: &str) {
     app.dialog().message(text).title(TITLE).kind(MessageDialogKind::Info).show(|_| {});
 }
 
+/// A conta, para a janela de configurações.
+struct Account(AppHandle);
+
+impl System for Account {
+    fn opens_at_login(&self) -> bool {
+        startup_entry().is_ok_and(|entry| entry.is_enabled().unwrap_or(false))
+    }
+
+    fn open_at_login(&self, on: bool) -> Result<(), String> {
+        let entry = startup_entry()?;
+        if on { entry.enable() } else { entry.disable() }.map_err(|e| e.to_string())
+    }
+
+    fn profiles(&self) -> Option<PathBuf> {
+        workmode_platform::default_profile().ok()?.parent().map(PathBuf::from)
+    }
+
+    fn start(&self, argument: &str) {
+        start(&self.0, argument);
+    }
+}
+
 /// Aponta para o executável que está aberto agora, em `HKCU\...\Run` ou em `~/.config/autostart`.
 fn startup_entry() -> Result<AutoLaunch, String> {
     let program = std::env::current_exe().map_err(|e| e.to_string())?;
     let program = program.to_string_lossy();
     #[cfg(windows)]
-    let entry = AutoLaunch::new(TITLE, &program, auto_launch::WindowsEnableMode::CurrentUser, &[] as &[&str]);
+    let entry = AutoLaunch::new(TITLE, &program, auto_launch::WindowsEnableMode::CurrentUser, &[AT_LOGIN]);
     #[cfg(target_os = "linux")]
     let entry = AutoLaunch::new(TITLE, &program, auto_launch::LinuxLaunchMode::XdgAutostart, &[AT_LOGIN]);
     Ok(entry)
@@ -328,21 +367,20 @@ impl Tray {
         let free = !menu.busy;
         let ready = menu.ready && free;
         items.push(Box::new(line()?));
-        items.push(Box::new(item("on", "Ligar ambiente", ready)?));
-        items.push(Box::new(item("pause", "Pausar", ready)?));
-        items.push(Box::new(item("off", "Desligar ambiente…", ready)?));
-        items.push(Box::new(line()?));
+        for command in menu.offers {
+            let (id, text) = match command {
+                Command::On => ("on", "Ligar ambiente"),
+                Command::Pause => ("pause", "Pausar"),
+                Command::Off => ("off", "Desligar ambiente…"),
+            };
+            items.push(Box::new(item(id, text, ready)?));
+        }
+        if !menu.offers.is_empty() {
+            items.push(Box::new(line()?));
+        }
         items.push(Box::new(item("details", "Ver detalhes…", ready)?));
-        items.push(Box::new(item("profile", "Trocar perfil…", free)?));
         items.push(Box::new(item("prepare", "Preparar este computador…", free)?));
-        items.push(Box::new(CheckMenuItem::with_id(
-            app,
-            "startup",
-            OPEN_AT_LOGIN,
-            free,
-            menu.opens_with_windows,
-            None::<&str>,
-        )?));
+        items.push(Box::new(item("settings", "Configurações…", free)?));
         items.push(Box::new(item("quit", "Sair (o ambiente continua como está)", free)?));
         let items: Vec<&dyn IsMenuItem<_>> = items.iter().map(AsRef::as_ref).collect();
         self.icon.set_menu(Some(TrayMenu::with_items(app, &items)?))?;
@@ -398,21 +436,8 @@ impl Screen for Tray {
         shown.is_ok() && answer.recv().unwrap_or(false)
     }
 
-    fn pick_profile(&self) -> Option<PathBuf> {
-        pick(&self.app)
-    }
-
     fn open(&self, window: &str) {
         start(&self.app, window);
-    }
-
-    fn opens_with_windows(&self) -> bool {
-        startup_entry().is_ok_and(|entry| entry.is_enabled().unwrap_or(false))
-    }
-
-    fn open_with_windows(&self, on: bool) -> Result<(), String> {
-        let entry = startup_entry()?;
-        if on { entry.enable() } else { entry.disable() }.map_err(|e| e.to_string())
     }
 
     fn quit(&self) {
