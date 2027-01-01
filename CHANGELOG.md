@@ -10,6 +10,9 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 - **Janela "Configurações":** reúne abrir com o Windows, trocar de perfil e criar outro, e traz uma opção nova, **Ao iniciar o computador**: começar desligado, como sempre foi, ou ligar o ambiente sozinho ao entrar na conta.
 - **CLI:** `usage` no `--json` traz `totalMb`, a memória total do computador.
 
+### Corrigido
+- Desinstalar no Windows apaga também os arquivos que o WebView2 guardava para desenhar as janelas.
+
 ### Alterado
 - **O menu da bandeja só mostra o que cabe no momento:** com o ambiente ligado, some "Ligar ambiente"; desligado, somem "Pausar" e "Desligar ambiente…"; pausado, some "Pausar". "Trocar perfil…" e "Abrir com o Windows" foram para "Configurações…".
 - **A bandeja distingue ligado de pausado sem depender de uma ação sua**, mesmo com o Ubuntu aberto só por um terminal.
