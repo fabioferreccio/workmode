@@ -22,7 +22,8 @@ situação da antiga.
 | [0015](0015-perfil-e-desligar-no-linux.md) | Perfil sem `wsl` e desligar só o do perfil no Linux nativo | Aceita; serviços opcionais definidos pela 0016 |
 | [0016](0016-servicos-da-conta-no-linux.md) | Serviços da conta (`systemd`) no perfil do Linux | Aceita |
 | [0017](0017-pre-lancamento-antes-das-provas.md) | Pré-lançamento `0.2.0` antes das provas reais | Aceita |
-| [0018](0018-janela-so-para-preparar.md) | Janela sob demanda, só para preparar o computador | Aceita |
+| [0018](0018-janela-so-para-preparar.md) | Janela sob demanda, só para preparar o computador | Aceita; janelas de detalhes e configurações definidas pela 0019 |
+| [0019](0019-janelas-de-detalhes-e-configuracoes.md) | Janelas sob demanda para detalhes e configurações | Aceita |
 
 ## Modelo
 

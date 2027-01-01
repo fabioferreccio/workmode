@@ -1,6 +1,6 @@
 # 0018: janela sob demanda, só para preparar o computador
 
-- **Situação:** aceita
+- **Situação:** aceita; janelas de detalhes e configurações definidas pela [0019](0019-janelas-de-detalhes-e-configuracoes.md)
 - **Data:** 2027-01-01
 - **Quem decidiu:** o responsável pelo projeto (DEM-018)
 
