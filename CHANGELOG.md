@@ -5,6 +5,12 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 
 ## [Unreleased]
 
+## [0.3.1] - 2027-01-01
+
+Correção na preparação do computador no Windows: agora cada pendência dentro do Ubuntu aparece na lista com o motivo, em vez de só avisar que "há pendências no WSL".
+
+**Versão de pré-lançamento.** Esta correção foi testada só com testes automatizados no Linux e no Windows do GitHub, com o WSL simulado — ainda **não** foi provada em um Windows 11 com WSL de verdade (onde o defeito foi encontrado). Os demais limites continuam os da v0.3.0, listados no [CHANGELOG](https://github.com/fabioferreccio/workmode/blob/v0.3.1/CHANGELOG.md#030---2027-01-01).
+
 ### Corrigido
 - **Pendências do Ubuntu na preparação:** a janela e o `workmode setup` agora listam cada item que falta ou difere dentro do Ubuntu, com o motivo (por exemplo, `Ubuntu: Nome e e-mail do Git: diferente do perfil: user.name` ou `Ubuntu: Acesso ao Ollama: faltam modelos: bge-m3`), em vez de mostrar apenas "Programas dentro do Ubuntu: há pendências no WSL". O `setup.ps1` rodado à mão também lista cada pendência.
 - Manter uma diferença do Ubuntu como está não faz mais a preparação abrir o terminal para perguntar de novo.
