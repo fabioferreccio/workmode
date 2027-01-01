@@ -5,48 +5,45 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-01
+
+Primeira versão do Workmode com programas para baixar: liga, pausa e desliga seu ambiente de desenvolvimento e IA (WSL, Docker, serviços e Ollama) pela bandeja do sistema ou pela linha de comando, no Windows 11 e no Ubuntu 24.04/26.04.
+
+**Versão de pré-lançamento.** Foi testada apenas com simulações, em contêineres e em máquinas descartáveis do GitHub. Ainda **não** foi provada em uso real no Windows 11 com WSL nem no Ubuntu com GNOME. Quanto de memória volta ao desligar ainda não foi medido. Antes de usar em uma máquina importante, salve seu trabalho e comece com `workmode off --dry-run`, que só mostra o que seria fechado.
+
+**Limites conhecidos:**
+- Os arquivos não têm assinatura paga: o Windows avisa que não reconhece o aplicativo. Siga o [guia para baixar e conferir](https://github.com/fabioferreccio/workmode/blob/v0.2.0/docs/guias/baixar-e-conferir.md) (soma SHA-256 e atestado do GitHub) antes de abrir.
+- No GNOME, o ícone depende da extensão AppIndicator ("Ubuntu AppIndicators"). Sem ela, a bandeja explica o que fazer, mostra o estado e fecha; a CLI continua completa.
+- No Ubuntu, o pacote não instala Docker nem Ollama e não coloca sua conta no grupo `docker`.
+- Não há atualização automática nem versão para macOS.
+
 ### Adicionado
-- CLI `workmode` para ligar, pausar, desligar e consultar o ambiente, com `--dry-run` e `--json`. Testada só com simulação.
-- `workmode status` mostra no Windows a distro, a memória, os contêineres, os agentes, os editores, os terminais e os modelos do
-  Ollama, sem ligar a VM.
-- `workmode on` liga a distro, a mantém ligada sem terminal aberto e sobe os serviços do perfil.
-- `workmode pause` para os contêineres, sem forçar, e descarrega os modelos do Ollama.
-- `workmode off` faz o mesmo, lista o que será fechado, pede confirmação, encerra só a distro do perfil e mostra quanto de
-  memória voltou.
-- `workmode status` explica um ambiente que ficou pela metade e diz o que fazer.
-- Bandeja do Windows, ainda sem prova em um Windows real: mostra o estado, a memória e o que está aberto, e
-  liga, pausa e desliga o ambiente. O desligar lista o que será fechado e sempre pergunta. Pode abrir com o Windows, só na sua conta; vem desmarcado.
-- Instalador do Windows, por conta e sem administrador, com a bandeja, a CLI e o setup. Ainda sem prova em um Windows real.
-- Uma operação por vez: `on`, `pause` e `off` se recusam a começar enquanto outra estiver em andamento.
-- Guias para gerar e usar a CLI e a bandeja, com solução de problemas.
-- Campo opcional `lifecycle` no perfil: serviços que a CLI vai subir e prazo para parar contêineres. Perfis antigos continuam
-  válidos.
-- `workmode` no Linux nativo, ainda sem prova em uma máquina real: `status`, `on`, `pause` e `off` controlam só os serviços do
-  perfil e os modelos do Ollama. O `off` não encerra terminal, editor, agente nem o Docker. Dentro do WSL, recusa e aponta o Windows.
-- Campo opcional `lifecycle.userServices` no perfil, só para o Linux nativo: serviços `systemd` da própria conta que o `on` liga e o
-  `off` para. O `pause` não mexe neles.
-- Bandeja no Linux nativo, ainda sem prova em um GNOME real, com as mesmas ações do Windows. Se o ambiente gráfico não mostra
-  ícones, ela explica o que fazer, mostra o estado e fecha. Dentro do WSL, recusa e aponta o Windows.
-- Pacote `.deb` para o Ubuntu 24.04 e 26.04, com a bandeja, a CLI e o atalho. Não cria serviço, conta nem grupo. Ainda sem prova em uma
-  máquina real.
-- A seção `wsl` do perfil passa a ser opcional, para o Linux nativo. No Windows ela continua obrigatória.
-- Guia e scripts da Fase 0: criar a VM temporária no Hyper-V, fazer as provas e remover tudo, com o espaço liberado medido.
+- **Ligar, pausar e desligar pela CLI (`workmode`).** `on` liga a distro no Windows (mantendo-a ligada mesmo sem terminal aberto) e sobe os serviços do perfil. `pause` para os contêineres sem forçar e descarrega os modelos do Ollama. `off` faz o mesmo, lista o que será fechado, pede confirmação, encerra só a distro do perfil no Windows e mostra a variação da memória disponível.
+- **Estado do ambiente.** `status` mostra memória, contêineres, modelos do Ollama e — no Windows, sem ligar a VM — distro, agentes, editores e terminais, além de explicar quando o ambiente ficou pela metade e o que fazer. Todos os comandos aceitam `--json`; `on`, `pause` e `off` aceitam `--dry-run`.
+- **Bandeja** no Windows e no Linux, com as mesmas ações, estado e memória no menu e confirmação obrigatória ao desligar. Pode abrir ao entrar na conta (só na sua conta; vem desmarcado).
+- **Instalador do Windows**, por conta e sem administrador, reunindo a bandeja, a CLI e o setup que já existia na v0.1.0. Há também um `.zip` só com a CLI.
+- **Pacote `.deb`** para o Ubuntu 24.04 e 26.04 de 64 bits instalado direto na máquina, com a bandeja, a CLI e o atalho no menu de aplicativos. Não cria serviço, conta nem grupo.
+- **Linux nativo.** Controla só os serviços do perfil e os modelos do Ollama. O `off` nunca desliga o computador nem encerra terminal, editor, agente ou o serviço do Docker. Dentro do WSL, tanto a CLI quanto a bandeja recusam rodar e apontam o Windows.
+- **Proteção contra concorrência:** `on`, `pause` e `off` se recusam a começar enquanto outra operação do Workmode estiver em andamento.
+- **Novos campos opcionais no perfil:** `lifecycle` (arquivos do Docker Compose a subir e prazo para parar contêineres) e `lifecycle.userServices` (só no Linux nativo: serviços `systemd` da própria conta que o `on` liga, o `pause` não mexe e o `off` para). Perfis antigos continuam válidos.
+- **Documentação e provas:** guias para [baixar e conferir](https://github.com/fabioferreccio/workmode/blob/v0.2.0/docs/guias/baixar-e-conferir.md), [usar a bandeja](https://github.com/fabioferreccio/workmode/blob/v0.2.0/docs/guias/usar-a-bandeja.md) e [usar a CLI](https://github.com/fabioferreccio/workmode/blob/v0.2.0/docs/guias/usar-a-cli.md), com solução de problemas, além de guia e scripts da Fase 0 para provas em uma VM temporária do Hyper-V.
 
 ### Alterado
 - O código passa a ter licença MIT.
-- A descrição do produto não promete mais modo nativo.
+- A seção `wsl` do perfil passa a ser opcional, para o Linux nativo. No Windows ela continua obrigatória.
+- A descrição do produto no README deixou de prometer escolha entre "modo nativo ou isolado".
 
 ### Corrigido
-- O componente `wsl` no Windows agora verifica e ativa o recurso `VirtualMachinePlatform` na etapa de administrador, evitando
-  falha por falta de elevação ao instalar a distribuição em contas secundárias.
+- O setup no Windows agora verifica e ativa o recurso `VirtualMachinePlatform` na etapa de administrador. Antes, instalar a distro em uma conta secundária podia falhar por falta de permissão.
 
 ## [0.1.0] - 2026-12-27
 
-Primeira versão, com a base que instala e confere o ambiente. Ainda não liga nem desliga. A parte Windows foi testada só com
-simulações.
+Primeira versão do Workmode: scripts para instalar e conferir um ambiente de desenvolvimento e IA no Windows 11 com WSL2.
+
+Esta versão traz **só o código-fonte do setup** — ainda não há executável nem instalador para baixar, e ainda não liga nem desliga o ambiente. A parte Windows foi testada só com simulações. Como usar: [guia de instalação](https://github.com/fabioferreccio/workmode/blob/v0.1.0/docs/guias/instalar.md).
 
 ### Adicionado
-- Instalação e conferência do ambiente no Windows 11 com WSL2: Docker com GPU, Ollama, Maestri, agentes, Git e `rag-local`.
+- Instalação e conferência do ambiente no Windows 11 com WSL2: Docker com GPU, Ollama, Maestri, agentes de IA, Git e `rag-local`.
 - Modos de conferir, simular e aplicar, com backup e sem mudanças na segunda execução.
 - Perfil em JSON validado, com conta principal e conta secundária.
 - Guias, arquitetura, decisões 0001 a 0010 e planos das Fases 0 e 2.

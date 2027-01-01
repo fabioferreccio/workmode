@@ -1,6 +1,6 @@
 # 0014: validação real em bloco, antes do lançamento
 
-- **Situação:** aceita
+- **Situação:** aceita; lançar antes das provas, só como pré-lançamento, definido pela [0017](0017-pre-lancamento-antes-das-provas.md)
 - **Data:** 2026-12-27
 - **Quem decidiu:** o responsável pelo projeto (DEM-012)
 

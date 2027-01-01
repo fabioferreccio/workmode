@@ -5,7 +5,7 @@
 
 **Sequência**, pela [decisão 0014](../decisoes/0014-validacao-real-em-bloco.md): parte das tarefas 4 a 8 da
 [Fase 2](fase-2-ciclo-na-cli.md), que **ainda não foram provadas em um Windows real**. As provas das Fases 0, 2 e 3 serão feitas
-em bloco, e nenhuma versão final sai da `main` antes disso.
+em bloco, e nenhuma versão final sai da `main` antes disso. A `0.2.0` sai como [pré-lançamento](../decisoes/0017-pre-lancamento-antes-das-provas.md).
 
 ## Escopo
 
