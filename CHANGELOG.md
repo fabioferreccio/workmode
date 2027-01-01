@@ -6,9 +6,12 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 ## [Unreleased]
 
 ### Adicionado
-- **Janela "Detalhes":** o cartão **Maior consumo de memória** mostra os 5 que mais ocupam no ambiente e os 5 do resto do computador, e o botão **Liberar memória** recupera uma parte sem fechar nada, com o antes e depois ([usar a bandeja](docs/guias/usar-a-bandeja.md#a-janela-de-detalhes)).
-- **CLI:** o `workmode reclaim` libera memória sem fechar nada: descarrega os modelos do Ollama, libera o cache do Linux e enxuga os aplicativos da sua conta do Windows, com a memória antes e depois. No Windows, as páginas dos aplicativos voltam quando eles as usam ([referência](docs/referencia/cli.md#o-que-o-reclaim-faz)).
-- **CLI:** o `status` mostra os 5 que mais ocupam memória no ambiente e os 5 do resto do computador, e quanto do cache do Linux pode ser liberado. Sai só o nome do programa e o tamanho ([referência](docs/referencia/cli.md)).
+- **Janela "Detalhes":** o cartão **Maior consumo de memória** mostra os 5 que mais ocupam no ambiente e os 5 do resto do computador, só com nome e tamanho, e o botão **Liberar memória** recupera uma parte sem fechar nada e mostra a memória antes e depois ([usar a bandeja](https://github.com/fabioferreccio/workmode/blob/v0.5.0/docs/guias/usar-a-bandeja.md#a-janela-de-detalhes)).
+- **CLI (`workmode reclaim`):** libera memória sem fechar nada: descarrega os modelos do Ollama, libera o cache do Linux e enxuga os aplicativos da sua conta do Windows. No Windows, as páginas dos aplicativos voltam quando eles as usam; no Linux nativo, o cache só é liberado se a conta puder usar o `sudo` sem senha ([referência](https://github.com/fabioferreccio/workmode/blob/v0.5.0/docs/referencia/cli.md#o-que-o-reclaim-faz)).
+- **CLI (`workmode status`):** mostra os 5 maiores consumos de memória no ambiente e os 5 do resto do computador, só com nome e tamanho, e quanto do cache do Linux pode ser liberado ([referência](https://github.com/fabioferreccio/workmode/blob/v0.5.0/docs/referencia/cli.md#o-que-o-status-consulta)).
+
+### Alterado
+- **Janela "Detalhes":** o botão "Abrir configurações" passa a se chamar "Configurações", como no menu.
 
 ## [0.4.0] - 2027-01-01
 

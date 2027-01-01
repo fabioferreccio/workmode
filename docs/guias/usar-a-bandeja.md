@@ -85,7 +85,8 @@ no momento.
 - **Maior consumo de memória:** os 5 que mais ocupam no ambiente e os 5 do resto do computador, só com o nome do programa ou do contêiner.
 - **Liberar memória** não fecha nada e, por isso, não pergunta. Descarrega os modelos do Ollama, libera o cache do Linux e enxuga os
   aplicativos da sua conta do Windows. No fim, mostra a memória antes e depois. Os dois primeiros devolvem memória de fato; as páginas
-  dos aplicativos só ficam em espera e voltam quando você os usa, o que pode deixá-los lentos por um instante
+  paradas dos aplicativos vão para a espera ou para o arquivo de paginação e voltam quando você os usa, o que pode deixá-los lentos por
+  um instante
   ([o que cada etapa faz](../referencia/cli.md#o-que-o-reclaim-faz)).
 - **A consulta é feita ao abrir, ao clicar em Atualizar e depois de cada ação.** Ela não se atualiza sozinha: isso impediria o Ubuntu de
   parar por ociosidade. A hora da consulta fica no topo.

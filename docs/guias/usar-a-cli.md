@@ -92,8 +92,9 @@ O `status` mostra quem mais ocupa memória no ambiente e no resto do computador.
 ```
 
 Ele descarrega os modelos do Ollama, libera o cache do Linux e enxuga os aplicativos da sua conta do Windows. Os dois primeiros devolvem
-memória de fato. O terceiro só tira da memória as páginas paradas: elas voltam quando você usa o aplicativo, que pode demorar um instante.
-Para recuperar tudo, use o `off`. Etapa por etapa: [referência](../referencia/cli.md#o-que-o-reclaim-faz).
+memória de fato. O terceiro só leva as páginas paradas para a espera ou para o arquivo de paginação: elas voltam quando você usa o
+aplicativo, que pode demorar um instante. No Linux nativo, o cache já conta como disponível, e o número quase não muda.
+Para liberar a memória do ambiente todo, use o `off`. Etapa por etapa: [referência](../referencia/cli.md#o-que-o-reclaim-faz).
 
 ## Se algo falhar
 Rode o `status`: ele mostra como o ambiente ficou e o que fazer. Repetir o comando é seguro, porque ele confere tudo de novo e
