@@ -5,6 +5,21 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 
 ## [Unreleased]
 
+## [0.4.0] - 2027-01-01
+
+Nova cara da bandeja e duas janelas sob demanda, **Detalhes** e **Configurações**, para ver o que está rodando, ligar ou desligar por lá, trocar de perfil e escolher se o ambiente liga sozinho ao entrar na conta, no Windows 11 e no Ubuntu 24.04/26.04.
+
+**Versão de pré-lançamento.** Foi testada com testes automatizados, com o programa em execução no Linux, em tela virtual e com um Docker simulado (menu em cada estado, as três janelas pelo teclado, desligar com confirmação, salvar, abertura automática ligando o ambiente e nenhum processo sobrando ao fechar), e instalando, abrindo e fechando as três janelas em um Windows descartável do GitHub. Ainda **não** foram provados em uso real: Windows 11 com WSL de verdade, GNOME real, a memória recuperada ao desligar, a permissão de administrador e o reinício com retomada.
+
+**Para quem atualiza:** quem já usava "Abrir com o Windows" continua com ele ativo. Ao salvar qualquer mudança em **Configurações…**, o Workmode refaz essa entrada, e é isso que permite usar a opção **Ligar sozinho**.
+
+**Limites conhecidos:**
+- Os arquivos não têm assinatura paga: o Windows avisa que não reconhece o aplicativo. Siga o [guia para baixar e conferir](https://github.com/fabioferreccio/workmode/blob/v0.4.0/docs/guias/baixar-e-conferir.md) antes de abrir.
+- No Windows, as três janelas usam o WebView2, que já vem com o Windows 11. Se faltar, a CLI `workmode` prepara, mostra o estado, liga, pausa e desliga pelo terminal.
+- No Linux nativo, a preparação só confere Docker, Ollama e a extensão do GNOME, sem instalar nada nem pedir senha. A janela **Detalhes** não lista sessões, porque o "Desligar" não as encerra.
+- No GNOME, o ícone da bandeja depende da extensão AppIndicator ("Ubuntu AppIndicators"). Sem ela, a bandeja explica o que fazer, mostra o estado e fecha; a CLI continua completa.
+- Não há atualização automática nem versão para macOS.
+
 ### Adicionado
 - **Janela "Detalhes":** no lugar do aviso de texto, "Ver detalhes…" abre uma janela com o estado, a memória usada e a livre, os contêineres, as sessões e agentes abertos e os modelos do Ollama, com o tamanho de cada um. Dali também dá para ligar, pausar e desligar, com a mesma confirmação de sempre, ou ligar só o que falta. Ao fechar, não fica nada na memória ([usar a bandeja](https://github.com/fabioferreccio/workmode/blob/v0.4.0/docs/guias/usar-a-bandeja.md#a-janela-de-detalhes)).
 - **Janela "Configurações":** reúne "Abrir com o Windows", a troca de perfil e a criação de outro, e traz a opção **Ao iniciar o computador**, para escolher entre começar desligado, o padrão, ou ligar o ambiente sozinho ao entrar na conta ([usar a bandeja](https://github.com/fabioferreccio/workmode/blob/v0.4.0/docs/guias/usar-a-bandeja.md#as-configurações)).
