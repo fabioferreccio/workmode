@@ -33,11 +33,30 @@ existir, crie-a antes.
 1. Abra o `workmode-bandeja.exe` pelo Explorador de Arquivos, não de dentro do Ubuntu.
 2. O Windows pode avisar que o aplicativo não é reconhecido, porque ele não tem assinatura. Se foi você quem gerou o arquivo,
    escolha **Mais informações → Executar assim mesmo**.
-3. Escolha o perfil. A bandeja lembra só o caminho dele.
+3. Na janela que se abre, crie o perfil ou escolha o que você já tem. A bandeja lembra só o caminho dele.
 
 Não viu o ícone? Procure na setinha **^** ao lado do relógio e arraste-o para fora.
 
-## 3. No dia a dia
+## 3. Preparar o computador
+A janela abre sozinha no primeiro uso. Depois, está em **Preparar este computador…**, no menu do ícone. Ela não pede comando nem edição
+de arquivo:
+
+1. **Seu perfil.** Algumas perguntas, quase todas já respondidas. O arquivo fica em `%USERPROFILE%\.workmode\perfil.json`.
+2. **O que foi encontrado.** O que está certo fica como está; o que falta será instalado. O que existe diferente do perfil só muda se
+   você marcar.
+3. **Permissão de administrador.** O Windows a pede só para a parte da máquina. Se nada aparecer, clique no escudo que pisca na barra
+   de tarefas.
+4. **Reiniciar**, se for a primeira vez do WSL. Faça isso pelo Menu Iniciar, quando puder. Ao entrar na mesma conta, a janela volta e
+   mostra de novo o que falta. Não quer continuar? Clique em **Não continuar depois**.
+5. **Senhas.** O usuário do Ubuntu e a senha da chave SSH são criados em uma janela de terminal, nunca na página.
+6. **Tudo pronto.** O ambiente termina ligado.
+
+Fechar a janela em qualquer ponto cancela: nada fica agendado. Um instalador que já começou termina sozinho na janela dele, e o que foi
+instalado continua. Abrir de novo é seguro.
+
+O mesmo pelo terminal: [`workmode setup`](instalar.md#o-caminho-curto).
+
+## 4. No dia a dia
 Clique no ícone. A primeira linha traz o estado e a memória, atualizados a cada minuto.
 
 | Item | O que faz |
@@ -47,6 +66,7 @@ Clique no ícone. A primeira linha traz o estado e a memória, atualizados a cad
 | Desligar ambiente… | Mostra o que será fechado, **pergunta** e encerra a distro |
 | Ver detalhes… | Lista contêineres, sessões e modelos |
 | Trocar perfil… | Escolhe outro arquivo de perfil |
+| Preparar este computador… | Abre a [preparação](#3-preparar-o-computador) |
 | Abrir com o Windows | Abre a bandeja quando você entra na conta. Vem desmarcado e vale só para a sua conta |
 | Sair | Fecha só o ícone. **O ambiente continua como está** |
 
@@ -65,6 +85,8 @@ sudo apt install ./target/saida/workmode_*_amd64.deb
 Vêm a bandeja, a CLI e o atalho **Workmode** no menu de aplicativos. **Não foi provada em um GNOME real.** Não instale dentro do WSL:
 ali ela só explica que quem controla é o Windows.
 
+- **Preparar este computador…** cria o perfil, em `~/.config/workmode/perfil.json`, e confere Docker, Ollama e a extensão de ícones.
+  **Não instala nada** nem pede senha. Sem o ícone, abra-a pelo botão direito no atalho **Workmode**.
 - **Ligar ambiente** espera o Docker, sobe os contêineres do perfil e liga os serviços da conta, se houver: não há distro.
 - **Pausar** para só os contêineres do perfil e descarrega os modelos. Não mexe nos serviços da conta.
 - **Desligar ambiente…** faz o mesmo e para também os [serviços da conta](../referencia/cli.md#no-linux-nativo). Terminais, editores,
@@ -84,6 +106,8 @@ modelos, o perfil e a preferência da bandeja, em `~/.config/dev.workmode.bandej
 | "Não foi possível consultar" | O WSL, no Windows, ou o Docker, no Linux, não respondeu; o motivo está na linha de baixo do menu. A bandeja tenta de novo a cada minuto |
 | "outra operação do Workmode está em andamento" | Espere a CLI ou a outra janela terminar |
 | "O ambiente mudou" | Algo abriu ou fechou enquanto você lia a pergunta. Nada foi feito: peça de novo |
+| A janela de preparação não abre | Falta o WebView2, que vem com o Windows 11. Em um terminal, `workmode setup` faz o mesmo |
+| A preparação parou | Leia o motivo na janela, resolva e clique em **Tentar de novo**. O que já foi feito não é refeito |
 | O menu está todo cinza | Não travou: há uma operação em andamento, e a primeira linha mostra a etapa. Espere terminar; até lá, o **Sair** também fica desabilitado |
 | Mudou os arquivos de pasta | Desmarque e marque de novo **Abrir com o Windows** |
 

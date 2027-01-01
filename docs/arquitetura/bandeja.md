@@ -61,6 +61,7 @@ andamento.
  ─────────
  Ver detalhes…                            inventário completo
  Trocar perfil…
+ Preparar este computador…                abre a única janela
  ☐ Abrir com o Windows
  Sair (o ambiente continua como está)
 ```
@@ -106,12 +107,38 @@ leve: entrar na distro enquanto ela é encerrada poderia ligá-la de novo.
 
 ## Dados e permissões
 - Roda como usuário comum, sem porta de rede, sem serviço e sem telemetria.
-- **Primeiro uso:** sem perfil salvo, a bandeja abre o seletor de arquivo. Se a pessoa cancelar, o ícone fica, a primeira linha diz
-  "Escolha um perfil", e só "Trocar perfil…", "Abrir com o Windows" e "Sair" ficam ativos. O mesmo vale para perfil apagado
+- **Primeiro uso:** sem perfil salvo, a bandeja abre a janela de preparação. Se a pessoa fechá-la, o ícone fica, a primeira linha diz
+  "Escolha um perfil", e só "Trocar perfil…", "Preparar este computador…", "Abrir com o Windows" e "Sair" ficam ativos. O mesmo vale para perfil apagado
   ou inválido.
 - Guarda só o caminho do perfil, na pasta de configuração da conta. O perfil é relido a cada operação.
 - Sem log. Se um dia houver, vale a regra atual: sem nome, e-mail, caminho ou argumento.
-- Sem janela não há página web, nem comandos expostos a JavaScript. As permissões do Tauri para janelas ficam vazias.
+- A bandeja não tem página web. A única que existe é a da [preparação](#a-janela-de-preparação), em outro processo.
+
+## A janela de preparação
+[Decisão 0018](../decisoes/0018-janela-so-para-preparar.md). O fluxo é do `core/`, e a CLI usa o mesmo em `workmode init` e `workmode setup`:
+
+```
+ core/draft.rs    perguntas, padrões e perfil conferido
+ core/setup.rs    lê a simulação, decide a próxima etapa e quando parar   ◄── Talk: mostrar e perguntar
+       │ Host
+ platform/setup.rs   setup.ps1, permissão de administrador, RunOnce; no Linux, só consultas
+```
+
+| Assunto | Como é |
+|---|---|
+| **Processo** | O mesmo executável, com `--preparar` ou, depois de reiniciar, `--continuar`. Ao fechar, termina inteiro. Dentro da bandeja, a página deixava cerca de 80 MB para trás |
+| **Página** | `app/janela/`, embutida no programa. Só desenha: recebe a tela pronta e devolve o que a pessoa fez, por um único comando. Sem rede, pela política de conteúdo, e sem permissão do Tauri |
+| **Textos do computador** | Entram sempre como texto, nunca como HTML |
+| **Simulação** | A saída do `setup.ps1 -DryRun`. Sem a linha de resumo, é erro, não lista vazia |
+| **Administrador** | Uma só vez, para os componentes de máquina que faltam. O resultado vem do log que o setup grava na conta. Sem log novo, ele não rodou nesta conta |
+| **Senhas** | Digitadas no terminal que o setup abre. Não passam pelo Workmode |
+| **Retomada** | `RunOnce` da conta, criado só quando falta reiniciar. Toda abertura, desistência ou falha o apaga, e desinstalar também |
+| **Fechar no meio** | A etapa em andamento termina sozinha na janela dela, e nenhuma outra começa. O processo espera por ela, para manter a trava |
+| **Ao terminar** | Abre a bandeja ou, se ela já estiver aberta, a atualiza |
+
+Conferido em 01/01/2027, em contêiner, com tela virtual: criar o perfil, lista, fechar pelo botão e pelo X, segunda abertura e abertura sem bandeja.
+Aberta, a janela ocupou cerca de 280 MB em um executável sem otimização; fechada, nada. **Falta o Windows de verdade**: provas L3 e L4 da
+[Fase 4](../planos/fase-4-lancamentos-e-instalador-windows.md#provas-na-vm).
 
 ## No Linux nativo
 O menu, o `core/` e as proteções são os mesmos. O que muda:

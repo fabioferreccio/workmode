@@ -8,7 +8,11 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 ### Adicionado
 - `workmode init` cria o perfil por perguntas ou opções, sem editar JSON, e o confere antes de gravar.
 - `workmode setup` prepara o computador: mostra o que está certo, falta ou difere do perfil, pede confirmação, instala no Windows e liga o ambiente. Pede administrador só na etapa da máquina e continua sozinho depois de reiniciar; desistir ou falhar não deixa nada agendado. No Linux nativo, só confere Docker, Ollama e a extensão do GNOME.
+- **"Preparar este computador…" na bandeja:** o mesmo em uma janela, com as perguntas em um formulário e a lista do que falta. Abre também no primeiro uso. Roda à parte e some da memória ao fechar.
 - O `.zip` do Windows passa a trazer a pasta `setup`, usada pelo `workmode setup`.
+
+### Alterado
+- No primeiro uso, a bandeja abre a preparação em vez do seletor de arquivo. Quem já tem um perfil pode escolhê-lo nela.
 
 ## [0.2.0] - 2027-01-01
 

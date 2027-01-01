@@ -18,6 +18,8 @@ struct Seen {
     /// O que a pessoa escolhe em cada diálogo de arquivo. Vazio é cancelar.
     picks: VecDeque<PathBuf>,
     asked_file: usize,
+    /// Vezes que a janela de preparação foi aberta.
+    prepared: usize,
     /// Textos do pedido de confirmação do "off".
     asked_off: Vec<String>,
     /// A pessoa clica em "Desligar". Enter, Esc e fechar chegam como "não".
@@ -54,6 +56,9 @@ impl Screen for FakeScreen {
         let mut seen = self.0.borrow_mut();
         seen.asked_file += 1;
         seen.picks.pop_front()
+    }
+    fn prepare(&self) {
+        self.0.borrow_mut().prepared += 1;
     }
     fn opens_with_windows(&self) -> bool {
         self.0.borrow().opens_with_windows
@@ -241,12 +246,23 @@ fn detalhes_mostram_o_inventario_com_o_texto_da_cli() {
     }
 }
 #[test]
-fn primeiro_uso_pede_o_perfil_e_lembra_a_escolha() {
+fn primeiro_uso_abre_a_preparacao_e_usa_o_perfil_que_ela_gravou() {
     let mut tray = setup(Distro::Running);
-    tray.seen.borrow_mut().picks.push_back(PROFILE.into());
     tray.desk.start();
+    assert!(!tray.menu().ready && tray.seen.borrow().prepared == 1);
+    settings::save(&tray.settings(), Path::new(PROFILE)).unwrap();
+    tray.desk.click(Click::Prepared);
     assert!(tray.menu().ready);
     assert_eq!(settings::load(&tray.settings()).unwrap(), Path::new(PROFILE));
+}
+#[test]
+fn preparar_abre_a_janela_sem_consultar_nem_alterar_nada() {
+    let mut tray = with_profile(Distro::Running);
+    tray.desk.start();
+    assert_eq!(tray.seen.borrow().prepared, 0);
+    tray.desk.click(Click::Prepare);
+    assert_eq!((tray.seen.borrow().prepared, tray.done().len()), (1, 0));
+    assert_eq!((tray.world.lock().unwrap().entered, tray.seen.borrow().asked_file), (0, 0));
 }
 #[test]
 fn cancelar_no_primeiro_uso_deixa_a_bandeja_esperando_um_perfil() {
@@ -263,7 +279,7 @@ fn cancelar_no_primeiro_uso_deixa_a_bandeja_esperando_um_perfil() {
         }
     );
     tray.desk.refresh();
-    assert_eq!((tray.seen.borrow().asked_file, tray.world.lock().unwrap().entered), (1, 0));
+    assert_eq!((tray.seen.borrow().prepared, tray.world.lock().unwrap().entered), (1, 0), "não insiste");
 }
 #[test]
 fn perfil_invalido_e_explicado_e_nao_substitui_o_atual() {
@@ -570,5 +586,5 @@ fn sem_onde_mostrar_o_icone_explica_e_mostra_o_estado() {
 
     let mut first = setup(Distro::Native);
     let text = first.desk.without_icon();
-    assert!(text.contains("Escolha um perfil") && first.seen.borrow().asked_file == 1, "{text}");
+    assert!(text.contains("Escolha um perfil") && first.seen.borrow().asked_file == 0, "{text}");
 }

@@ -10,3 +10,8 @@ Terminal=false
 StartupNotify=false
 Categories=Development;
 Keywords=docker;ollama;ia;
+Actions=preparar;
+
+[Desktop Action preparar]
+Name=Preparar este computador
+Exec=workmode-bandeja --preparar

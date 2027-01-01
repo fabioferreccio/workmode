@@ -15,7 +15,7 @@ const SIMULATE_LIMIT: Duration = Duration::from_secs(15 * 60);
 const APPLY_LIMIT: Duration = Duration::from_secs(4 * 60 * 60);
 const OLLAMA_LIMIT: Duration = Duration::from_secs(60);
 
-const RUN_ONCE: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\RunOnce";
+pub const RUN_ONCE: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\RunOnce";
 /// O Windows ignora uma entrada maior do que isto.
 const RUN_ONCE_MAX: usize = 260;
 /// Saída do nosso comando quando o Windows não abre o setup como administrador.
@@ -59,10 +59,6 @@ impl<S: System> WindowsSetup<S> {
     fn logs(&self) -> BTreeSet<PathBuf> {
         let files = std::fs::read_dir(self.local.join("setup-dev-ia").join("logs"));
         files.into_iter().flatten().flatten().map(|file| file.path()).collect()
-    }
-
-    fn reg(&self, args: &[&str]) -> Result<crate::system::Output, String> {
-        self.system.run("reg.exe", args, QUERY_LIMIT)
     }
 }
 
@@ -144,21 +140,27 @@ impl<S: System> Host for WindowsSetup<S> {
         if self.resume.encode_utf16().count() > RUN_ONCE_MAX {
             return Err("o caminho do Workmode ou do perfil é longo demais para o Windows".into());
         }
-        let output = self.reg(&["add", RUN_ONCE, "/v", &self.entry, "/t", "REG_SZ", "/d", &self.resume, "/f"])?;
+        let arguments = ["add", RUN_ONCE, "/v", &self.entry, "/t", "REG_SZ", "/d", &self.resume, "/f"];
+        let output = self.system.run("reg.exe", &arguments, QUERY_LIMIT)?;
         if output.code == 0 { Ok(()) } else { Err(reason(&output)) }
     }
 
     fn unschedule(&mut self) -> Result<(), String> {
-        let exists = |this: &Self| Ok::<_, String>(this.reg(&["query", RUN_ONCE, "/v", &this.entry])?.code == 0);
-        if !exists(self)? {
-            return Ok(());
-        }
-        let output = self.reg(&["delete", RUN_ONCE, "/v", &self.entry, "/f"])?;
-        if output.code != 0 && exists(self)? {
-            return Err(format!("não foi possível cancelar a continuação agendada: {}", reason(&output)));
-        }
-        Ok(())
+        unschedule(&self.system, &self.entry)
     }
+}
+
+/// Não precisa de perfil: quem desiste logo na primeira tela também cancela.
+pub fn unschedule(system: &impl System, entry: &str) -> Result<(), String> {
+    let exists = || Ok::<_, String>(system.run("reg.exe", &["query", RUN_ONCE, "/v", entry], QUERY_LIMIT)?.code == 0);
+    if !exists()? {
+        return Ok(());
+    }
+    let output = system.run("reg.exe", &["delete", RUN_ONCE, "/v", entry, "/f"], QUERY_LIMIT)?;
+    if output.code != 0 && exists()? {
+        return Err(format!("não foi possível cancelar a continuação agendada: {}", reason(&output)));
+    }
+    Ok(())
 }
 
 /// Texto literal do PowerShell. Ele também aceita as aspas curvas como fim de texto.
