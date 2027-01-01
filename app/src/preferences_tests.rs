@@ -79,7 +79,7 @@ impl Scene {
             fs::copy(EXAMPLE, folder.join(format!("perfis/{name}.json"))).unwrap();
         }
         fs::write(folder.join("perfis/nada.json"), "{}").unwrap();
-        settings::save(&folder.join("bandeja.json"), &folder.join("perfis/perfil.json")).unwrap();
+        settings::save(&folder.join("bandeja.json"), &folder.join("perfis").join("perfil.json")).unwrap();
         Self(Rc::default(), folder)
     }
     fn profile(&self, name: &str) -> String {
