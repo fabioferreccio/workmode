@@ -1,12 +1,13 @@
 ; O que o instalador do Tauri não faz: esperar uma operação do Workmode e pôr a CLI no PATH da conta.
 ; A lógica está em instalacao.ps1: o NSIS corta textos longos, e um PATH cortado estragaria os outros programas da pessoa.
 
-; Guardado aqui porque, dentro da macro, apontaria para a pasta de quem a usa
+; Guardado aqui porque, dentro da macro, apontaria para a pasta de quem a usa. Abaixo, a barra precisa ser \: no Windows, o NSIS não acha
+; o arquivo com a outra
 !define WORKMODE_PASTA "${__FILEDIR__}"
 
 !macro WORKMODE_RODAR ACAO
   InitPluginsDir
-  File "/oname=$PLUGINSDIR\instalacao.ps1" "${WORKMODE_PASTA}/instalacao.ps1"
+  File "/oname=$PLUGINSDIR\instalacao.ps1" "${WORKMODE_PASTA}\instalacao.ps1"
   nsExec::Exec 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\instalacao.ps1" ${ACAO} "$INSTDIR"'
   Pop $0
 !macroend
