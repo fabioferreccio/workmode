@@ -1,6 +1,6 @@
 # Usar a CLI
 
-Para ligar, pausar e desligar o ambiente já instalado pelo [setup](instalar.md). Opções, prazos e JSON:
+Para preparar o computador e ligar, pausar e desligar o ambiente. Opções, prazos e JSON:
 [referência da CLI](../referencia/cli.md).
 
 > **Ainda não provada em uso real.** No Windows, só passou em simulação ([Fase 2](../planos/fase-2-ciclo-na-cli.md)); no Linux nativo,
@@ -26,7 +26,26 @@ pode escapar dessa conferência.
 
 No Linux nativo, a CLI vem com a bandeja no [pacote `.deb`](usar-a-bandeja.md#no-linux-nativo). O perfil é o mesmo, e a seção `wsl` pode ficar de fora.
 
-## 2. Dizer quais serviços subir
+## 2. Criar o perfil e preparar o computador
+Já tem um perfil e o ambiente instalado? Siga para o passo 3.
+
+```powershell
+workmode init               # só cria o perfil, por perguntas
+workmode setup --dry-run    # mostra o que falta, sem alterar nada
+workmode setup              # mostra, pergunta, instala no Windows e liga
+```
+
+No Linux nativo, `workmode setup` só confere Docker, Ollama e a extensão do GNOME, sem instalar nada, e liga o ambiente. O passo a passo está
+em [instalar](instalar.md#o-caminho-curto). Para rodar sem perguntas, responda por opções:
+
+```powershell
+workmode init --yes --empresa "Minha Empresa" --areas "pessoal,trabalho" --gpu não
+workmode setup --yes
+```
+
+O `--yes` não dispensa a permissão de administrador do Windows nem as senhas do Ubuntu e da chave SSH.
+
+## 3. Dizer quais serviços subir
 Opcional: sem serviços do Docker Compose para subir, pule este passo. No perfil, com o caminho completo dentro do Ubuntu:
 
 ```json
@@ -46,7 +65,7 @@ não mexe e o `off` o para:
 }
 ```
 
-## 3. No dia a dia
+## 4. No dia a dia
 Em um PowerShell, na pasta em que está o executável:
 
 ```powershell
