@@ -1,6 +1,6 @@
 # Baixar e conferir
 
-> Vale a partir da `v0.2.0`, a primeira com programas: a `v0.1.0` traz só o código do setup. A `v0.2.0`, a `v0.3.0` e a `v0.3.1` são **pré-lançamentos**, ainda
+> Vale a partir da `v0.2.0`, a primeira com programas: a `v0.1.0` traz só o código do setup. A `v0.2.0`, a `v0.3.0`, a `v0.3.1` e a `v0.4.0` são **pré-lançamentos**, ainda
 > [sem prova em uso real](../decisoes/0017-pre-lancamento-antes-das-provas.md). Até lá, use em uma máquina de teste.
 
 ## 1. Baixar
