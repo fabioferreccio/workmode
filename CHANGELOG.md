@@ -5,14 +5,28 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-01
+
+Preparação guiada do computador pela janela da bandeja ou pelo terminal (`workmode init` e `workmode setup`), sem precisar editar JSON nem rodar o `setup.ps1` à mão, além de tudo o que veio na v0.2.0 para ligar, pausar e desligar o ambiente no Windows 11 e no Ubuntu 24.04/26.04.
+
+**Versão de pré-lançamento.** Foi testada com simulação completa (`workmode setup --dry-run`, PowerShell 5.1 e `setup.ps1` reais, sem administrador, mais agendar e cancelar a retomada no registro) em um Windows descartável do GitHub, com `init`, `setup` e `off` com Docker real no Linux do GitHub, e com a janela em tela virtual no Linux (onde fechá-la não deixa processo nem memória). Ainda **não** foram provados em máquina real: instalar de verdade no Windows pela preparação, a permissão de administrador, o reinício com retomada, criar o usuário do Ubuntu, abrir a janela em um Windows em uso ou em um GNOME real, nem a memória recuperada ao desligar. Use em uma máquina de teste e comece com `workmode init` e `workmode setup --dry-run`, que só cria o perfil e mostra o que falta.
+
+**Limites conhecidos:**
+- Os arquivos não têm assinatura paga: o Windows avisa que não reconhece o aplicativo. Siga o [guia para baixar e conferir](https://github.com/fabioferreccio/workmode/blob/v0.3.0/docs/guias/baixar-e-conferir.md) antes de abrir.
+- No Linux nativo, a preparação só confere Docker, Ollama e a extensão do GNOME: não instala nada nem pede senha de administrador.
+- No Windows, a janela de preparação usa o WebView2, que já vem com o Windows 11. Se faltar, `workmode setup` no terminal faz o mesmo.
+- As senhas (usuário do Ubuntu, chave SSH e conta secundária) são digitadas em uma janela de terminal, nunca na janela da preparação.
+- No GNOME, o ícone da bandeja depende da extensão AppIndicator ("Ubuntu AppIndicators"). Sem ela, a bandeja explica o que fazer, mostra o estado e fecha; a CLI continua completa.
+- Não há atualização automática nem versão para macOS.
+
 ### Adicionado
-- `workmode init` cria o perfil por perguntas ou opções, sem editar JSON, e o confere antes de gravar.
-- `workmode setup` prepara o computador: mostra o que está certo, falta ou difere do perfil, pede confirmação, instala no Windows e liga o ambiente. Pede administrador só na etapa da máquina e continua sozinho depois de reiniciar; desistir ou falhar não deixa nada agendado. No Linux nativo, só confere Docker, Ollama e a extensão do GNOME.
-- **"Preparar este computador…" na bandeja:** o mesmo em uma janela, com as perguntas em um formulário e a lista do que falta. Abre também no primeiro uso. Roda à parte e some da memória ao fechar.
+- **`workmode init`:** cria o perfil por perguntas ou por opções, sem editar JSON, e confere o conteúdo antes de gravar ([usar a CLI](https://github.com/fabioferreccio/workmode/blob/v0.3.0/docs/guias/usar-a-cli.md#2-criar-o-perfil-e-preparar-o-computador)).
+- **`workmode setup`:** mostra o que está certo, o que falta e o que difere do perfil, pede confirmação, instala no Windows e liga o ambiente. Pede administrador só na etapa da máquina e agenda a retomada após reiniciar; desistir ou falhar não deixa nada agendado. No Linux nativo, só confere Docker, Ollama e a extensão do GNOME ([instalar](https://github.com/fabioferreccio/workmode/blob/v0.3.0/docs/guias/instalar.md#o-caminho-curto)).
+- **"Preparar este computador…" na bandeja:** o mesmo fluxo em uma janela sob demanda, com formulário e lista do que falta. Abre também no primeiro uso e roda em um processo à parte, que sai da memória ao fechar ([usar a bandeja](https://github.com/fabioferreccio/workmode/blob/v0.3.0/docs/guias/usar-a-bandeja.md#3-preparar-o-computador)).
 - O `.zip` do Windows passa a trazer a pasta `setup`, usada pelo `workmode setup`.
 
 ### Alterado
-- No primeiro uso, a bandeja abre a preparação em vez do seletor de arquivo. Quem já tem um perfil pode escolhê-lo nela.
+- No primeiro uso, a bandeja abre a janela de preparação em vez do seletor de arquivo. Quem já tem um perfil pode escolhê-lo nela.
 
 ## [0.2.0] - 2027-01-01
 
