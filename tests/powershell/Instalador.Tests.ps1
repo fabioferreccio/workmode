@@ -12,6 +12,7 @@ Describe 'PATH da conta' {
         Get-NewPath 'C:\W2;C:\W\;D:\W' 'C:\W' $false | Should -Be 'C:\W2;D:\W'
         Get-NewPath 'C:\W' 'C:\W' $false | Should -Be ''
         Get-NewPath '' 'C:\W' $true | Should -Be 'C:\W'
+        Get-NewPath 'C:\A;' 'C:\W' $true | Should -Be 'C:\A;C:\W' -Because 'o PATH padrão termina em ponto e vírgula'
     }
     It 'não corta um PATH longo' {
         $long = (1..400 | ForEach-Object { "C:\Programas\Pasta$_" }) -join ';'
