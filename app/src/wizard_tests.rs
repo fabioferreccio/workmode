@@ -5,6 +5,8 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::fs;
 use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use workmode_core::setup::{Elevated, Found, Item};
 use workmode_core::{Action, Distro, Glance, Lock, Snapshot, Usage};
@@ -170,7 +172,7 @@ impl Scene {
         }
         let page = FakePage(self.0.clone(), send, closed.clone());
         let ground = FakeGround(self.0.clone(), self.1.clone());
-        Wizard::new(page, ground, self.1.join("bandeja.json"), messages, closed).run(resume);
+        Wizard::new(Pane::new(page, messages, closed), ground, self.1.join("bandeja.json")).run(resume);
         assert_eq!(self.did().last().unwrap(), "fechou");
     }
     fn did(&self) -> Vec<String> {
