@@ -38,7 +38,13 @@ impl Platform for Fake {
         if world.measure_fails {
             return Err("contador indisponível".into());
         }
-        Ok(Usage { available_mb: world.available_mb, vm_resident_mb: 2200, vm_private_mb: 3000, containers_mb: None })
+        Ok(Usage {
+            available_mb: world.available_mb,
+            total_mb: 32000,
+            vm_resident_mb: 2200,
+            vm_private_mb: 3000,
+            containers_mb: None,
+        })
     }
     fn measure_after_off(&self) -> Result<Usage, String> {
         let vm_resident_mb = self.0.borrow().vm_left_mb;

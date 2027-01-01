@@ -19,7 +19,7 @@ Projeto **Workmode**: prepara e, a partir da Fase 2, liga e desliga um ambiente 
 | `core/` | Regras em Rust: perfil, estado, planos, ciclo de uma ação, textos e preparação do computador (`draft.rs`, `setup.rs`). Não toca no sistema |
 | `platform/` | Acesso ao sistema, usado pela CLI e pela bandeja. `windows.rs` e `linux.rs` trazem as regras de cada sistema; `common.rs`, o que é igual; `system.rs`, o contato direto |
 | `cli/` | Comando `workmode`: argumentos, pergunta no terminal e JSON. `prepare.rs` traz o `init` e o `setup` |
-| `app/` | Bandeja do Windows e do Linux. `desk.rs` decide o que mostrar e é testado sem o Tauri; `wizard.rs`, as telas da janela de preparação; `shell.rs` liga os dois ao Tauri; `janela/` é a página, que só desenha; `instalador/`, o que vai no instalador do Windows e o atalho do `.deb` |
+| `app/` | Bandeja do Windows e do Linux. `desk.rs` decide o que mostrar e é testado sem o Tauri; `wizard.rs` e `details.rs`, as telas de cada janela; `operation.rs`, a ação pedida em qualquer um deles; `shell.rs` liga tudo ao Tauri; `janela/` são as páginas, que só desenham; `instalador/`, o que vai no instalador do Windows e o atalho do `.deb` |
 | `schema/profile.schema.json` | Formato do perfil, lido por Bash, PowerShell e Rust |
 | `config/*.example.json` | Perfis de exemplo; os reais ficam fora do Git |
 | `tests/` | Testes rápidos e E2E |

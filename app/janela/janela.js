@@ -44,10 +44,11 @@ function espera() {
   return criar("div", { className: "espera", role: "progressbar", "aria-label": "Em andamento" });
 }
 
-function trocar(cabeca, conteudo, rodape) {
+/** `topo`: onde o título fica, se não for sozinho. */
+function trocar(cabeca, conteudo, rodape, topo) {
   const titulo = typeof cabeca === "string" ? criar("h1", {}, cabeca) : cabeca;
   titulo.tabIndex = -1;
-  tela.replaceChildren(titulo, ...conteudo);
+  tela.replaceChildren(topo ?? titulo, ...conteudo);
   botoes.replaceChildren(...rodape);
   tela.scrollTop = 0;
   titulo.focus();

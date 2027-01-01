@@ -59,9 +59,9 @@ andamento.
  Pausar
  Desligar ambiente…
  ─────────
- Ver detalhes…                            inventário completo
+ Ver detalhes…                            abre a janela de detalhes
  Trocar perfil…
- Preparar este computador…                abre a única janela
+ Preparar este computador…                abre a janela de preparação
  ☐ Abrir com o Windows
  Sair (o ambiente continua como está)
 ```
@@ -80,7 +80,7 @@ laço manteria ligada, para sempre, uma distro que ia parar sozinha.
 | Consulta | O que lê | Quando |
 |---|---|---|
 | **Leve** | Distros ligadas e memória, só pelo Windows | A cada 60 s |
-| **Completa** | A leve, mais contêineres, sessões e modelos | Ao preparar uma ação, em "Ver detalhes…" ou no lugar da leve, se a última completa mostrou que o Workmode já mantém a distro ligada |
+| **Completa** | A leve, mais contêineres, sessões e modelos | Ao preparar uma ação, na janela de detalhes ou no lugar da leve, se a última completa mostrou que o Workmode já mantém a distro ligada |
 
 Quem escolhe entre as duas é uma função do `core/`, com teste. Sem consulta completa recente, a bandeja mostra "Ligado", sem
 afirmar se está pausado. Não há consultas durante uma operação da bandeja nem duas ao mesmo tempo. Se a operação for da CLI, a bandeja só faz a
@@ -112,7 +112,27 @@ leve: entrar na distro enquanto ela é encerrada poderia ligá-la de novo.
   ou inválido.
 - Guarda só o caminho do perfil, na pasta de configuração da conta. O perfil é relido a cada operação.
 - Sem log. Se um dia houver, vale a regra atual: sem nome, e-mail, caminho ou argumento.
-- A bandeja não tem página web. A única que existe é a da [preparação](#a-janela-de-preparação), em outro processo.
+- A bandeja não tem página web. As que existem são as das [janelas](#as-janelas), cada uma em outro processo.
+
+## As janelas
+[Decisão 0019](../decisoes/0019-janelas-de-detalhes-e-configuracoes.md). Cada uma é o mesmo executável com um argumento, tem identificador próprio e
+termina inteira ao fechar.
+
+```
+ menu ──► workmode-bandeja --detalhes ──► details.rs ──► operation.rs ──► ciclo do core ──► platform/
+   │            pane.rs: mostrar, esperar, perceber que fechou                ▲
+   └───────────────────────── a mesma operation.rs ───────────────────────────┘
+```
+
+| Assunto | Como é |
+|---|---|
+| **Uma operação, duas portas** | `operation.rs` pergunta e executa, para o menu e para a janela. Só muda quem mostra a pergunta |
+| **Sem laço** | A janela de detalhes consulta ao abrir, ao atualizar e depois de uma ação. Com outra operação em andamento, não entra na distro |
+| **Avisar a bandeja** | Depois de uma ação, a janela abre o programa com `--mudou`. A bandeja aberta se atualiza; sem bandeja, ele sai na hora |
+| **Página** | `app/janela/`: `janela.js` e `janela.css` são comuns, e cada janela tem o arquivo das telas dela |
+
+Conferido em 01/01/2027, em contêiner, com tela virtual e um Docker simulado, só pelo teclado: abrir, segunda abertura, Esc e Enter na
+pergunta, desligar, ligar e fechar sem deixar processo.
 
 ## A janela de preparação
 [Decisão 0018](../decisoes/0018-janela-so-para-preparar.md). O fluxo é do `core/`, e a CLI usa o mesmo em `workmode init` e `workmode setup`:
