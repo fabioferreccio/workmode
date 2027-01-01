@@ -1,6 +1,6 @@
 # 0011: primeira bandeja sem janela
 
-- **Situação:** aceita
+- **Situação:** aceita; janela só para preparar o computador definida pela [0018](0018-janela-so-para-preparar.md)
 - **Data:** 2026-12-27
 - **Quem decidiu:** o responsável pelo projeto (DEM-010)
 

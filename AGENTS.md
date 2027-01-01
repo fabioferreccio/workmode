@@ -16,9 +16,9 @@ Projeto **Workmode**: prepara e, a partir da Fase 2, liga e desliga um ambiente 
 | `components/windows/lib/` | Funções comuns e laço `check → apply → check` |
 | `components/linux/setup.sh` | Entrada no Linux |
 | `components/linux/steps/` | Um arquivo por componente |
-| `core/` | Regras em Rust: perfil, estado, planos, ciclo de uma ação e textos. Não toca no sistema |
+| `core/` | Regras em Rust: perfil, estado, planos, ciclo de uma ação, textos e preparação do computador (`draft.rs`, `setup.rs`). Não toca no sistema |
 | `platform/` | Acesso ao sistema, usado pela CLI e pela bandeja. `windows.rs` e `linux.rs` trazem as regras de cada sistema; `common.rs`, o que é igual; `system.rs`, o contato direto |
-| `cli/` | Comando `workmode`: argumentos, pergunta no terminal e JSON |
+| `cli/` | Comando `workmode`: argumentos, pergunta no terminal e JSON. `prepare.rs` traz o `init` e o `setup` |
 | `app/` | Bandeja do Windows e do Linux. `desk.rs` decide o que mostrar e é testado sem o Tauri; `shell.rs` liga isso ao Tauri; `instalador/`, o que vai no instalador do Windows e o atalho do `.deb` |
 | `schema/profile.schema.json` | Formato do perfil, lido por Bash, PowerShell e Rust |
 | `config/*.example.json` | Perfis de exemplo; os reais ficam fora do Git |
@@ -92,7 +92,7 @@ Se quebra: `!` depois do tipo **e** rodapé `BREAKING CHANGE: o que quebra e com
 - Rodar `setup.ps1 -Apply` ou `setup.sh --apply` na máquina real para testar. Use os contêineres.
 - Rodar `wsl --shutdown`, `--terminate` ou `--unregister` sem pedido explícito: encerra terminais e agentes em uso,
   inclusive quem executou o comando.
-- Alterar o sistema fora de `Invoke-Change` (PowerShell), `change` (Bash) ou `Platform::execute` (Rust).
+- Alterar o sistema fora de `Invoke-Change` (PowerShell), `change` (Bash) ou, em Rust, de `Platform::execute` e de `Host` (preparação do computador).
 - Remover contêiner, volume ou imagem que o projeto não criou, ou usar `docker system prune`.
 - Gravar nome, e-mail, senha ou token em log, teste ou commit.
 - Renomear os identificadores `setup-dev-ia` (marcadores do `~/.bashrc`, pastas de log e backup): máquinas já
