@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Duration;
 use workmode_core::text::{self, Limit};
-use workmode_core::{Command, Consent, Finish, Look, Platform, Prepared, Profile, Usage, Watch};
+use workmode_core::{Command, Consent, Finish, Look, Platform, Prepared, Profile, State, Usage, Watch};
 
 /// O item que abre a bandeja junto com a conta, como aparece no menu.
 pub const OPEN_AT_LOGIN: &str = if cfg!(windows) { "Abrir com o Windows" } else { "Abrir ao entrar na conta" };
@@ -19,9 +19,30 @@ Workmode de novo. Sem o ícone, use o comando workmode em um terminal: ele faz t
 /// Quantos itens de cada lista cabem em um diálogo do sistema.
 const LIMIT: Limit = Limit(15);
 
+/// O desenho do ícone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Face {
+    On,
+    Paused,
+    Off,
+    /// O perfil ou a consulta falhou; o motivo está no menu.
+    Problem,
+}
+
+impl From<State> for Face {
+    fn from(state: State) -> Self {
+        match state {
+            State::On => Self::On,
+            State::Paused => Self::Paused,
+            State::Off => Self::Off,
+        }
+    }
+}
+
 /// O que o menu mostra. Itens fixos, como "Sair", não estão aqui.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Menu {
+    pub face: Face,
     /// Primeira linha e dica do ícone.
     pub headline: String,
     pub notes: Vec<String>,
@@ -147,6 +168,8 @@ impl<S: Screen> Desk<S> {
             Err(problem) => {
                 self.watch = Watch::default();
                 Menu {
+                    // Nunca ter escolhido não é um problema
+                    face: if problem.is_some() { Face::Problem } else { Face::Off },
                     headline: "Escolha um perfil".into(),
                     notes: problem.into_iter().collect(),
                     ready: false,
@@ -157,6 +180,7 @@ impl<S: Screen> Desk<S> {
             Ok(profile) => {
                 match self.platform(&profile).and_then(|platform| self.watch.look(look, platform.as_ref(), &profile)) {
                     Ok(view) => Menu {
+                        face: view.state.into(),
                         headline: headline(text::state(view.state), &view.usage),
                         notes: view.notes,
                         ready: true,
@@ -164,6 +188,7 @@ impl<S: Screen> Desk<S> {
                         opens_with_windows,
                     },
                     Err(error) => Menu {
+                        face: Face::Problem,
                         headline: "Não foi possível consultar".into(),
                         notes: vec![first_line(&error)],
                         ready: true,
@@ -221,7 +246,8 @@ impl<S: Screen> Desk<S> {
     fn show_busy(&mut self, command: Command, step: &str) {
         let headline = format!("{}: {step}", doing(command));
         let opens_with_windows = self.shown.as_ref().is_some_and(|menu| menu.opens_with_windows);
-        self.show(Menu { headline, notes: vec![], ready: true, busy: true, opens_with_windows });
+        let face = self.shown.as_ref().map_or(Face::Off, |menu| menu.face);
+        self.show(Menu { face, headline, notes: vec![], ready: true, busy: true, opens_with_windows });
     }
 
     fn details(&mut self) {

@@ -5,6 +5,9 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 
 ## [Unreleased]
 
+### Alterado
+- **Nova identidade visual:** o ícone da bandeja muda de cor e de desenho conforme o ambiente está ligado, pausado, desligado ou com problema, e o aplicativo, o instalador e o atalho ganham a nova logo.
+
 ## [0.3.1] - 2027-01-01
 
 Correção na preparação do computador no Windows: agora cada pendência dentro do Ubuntu aparece na lista com o motivo, em vez de só avisar que "há pendências no WSL".

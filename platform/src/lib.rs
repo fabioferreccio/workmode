@@ -112,6 +112,17 @@ pub fn cancel_resume() -> Result<(), String> {
     if cfg!(windows) { setup::unschedule(&system::Real::new(), RESUME) } else { Ok(()) }
 }
 
+/// A barra de tarefas do Windows está no tema claro. Sem resposta, vale o padrão, que é o escuro.
+pub fn light_taskbar() -> bool {
+    const THEME: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+    let arguments = ["query", THEME, "/v", "SystemUsesLightTheme"];
+    cfg!(windows) && is_light(system::Real::new().run("reg.exe", &arguments, Duration::from_secs(5)))
+}
+
+fn is_light(answer: Result<system::Output, String>) -> bool {
+    answer.is_ok_and(|output| output.code == 0 && String::from_utf8_lossy(&output.stdout).trim_end().ends_with("0x1"))
+}
+
 /// O que dá para saber deste computador sem perguntar.
 pub fn computer() -> Result<Computer, String> {
     let limit = Duration::from_secs(30);
@@ -178,6 +189,13 @@ mod tests {
         assert!(
             hooks.contains(&format!("DeleteRegValue HKCU \"{}\" \"{RESUME}\"", &setup::RUN_ONCE["HKCU\\".len()..]))
         );
+    }
+    #[test]
+    fn so_a_resposta_clara_muda_o_icone() {
+        let answer = |code, text: &str| Ok(system::Output { code, stdout: text.into(), stderr: vec![] });
+        assert!(is_light(answer(0, "\r\n    SystemUsesLightTheme    REG_DWORD    0x1\r\n\r\n")));
+        assert!(!is_light(answer(0, "    SystemUsesLightTheme    REG_DWORD    0x0\r\n")));
+        assert!(!is_light(answer(1, "")) && !is_light(Err("sem resposta".into())));
     }
     #[test]
     fn perfil_novo_nao_troca_o_que_existe() {
