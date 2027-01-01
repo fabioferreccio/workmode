@@ -70,6 +70,16 @@ impl System for Fake {
                     machine.running.push("Ubuntu"); // é o que o wsl.exe de verdade faz
                 }
                 match command {
+                    ["ps", .., columns] if columns.contains("rss") => ok(format!(
+                        "9 1 {} {:<200} {:<20} claude --resume segredo\n",
+                        700 * 1024,
+                        "0::/non-systemd",
+                        "claude"
+                    )),
+                    ["cat", "/proc/meminfo"] => {
+                        ok("Buffers: 0 kB\nCached: 2048000 kB\nSReclaimable: 0 kB\nShmem: 1024000 kB\n")
+                    }
+                    ["docker", "stats", ..] => ok("db|1.5GiB / 15GiB\n"),
                     ["ps", ..] if machine.clock < machine.held_at => ok(IDLE),
                     ["ps", ..] => ok(machine.processes.clone()),
                     ["docker", "ps", ..] => ok(machine.containers.clone()),
@@ -112,6 +122,9 @@ impl System for Fake {
                 let hold = format!("20 19 ? {}\n5 1 ? /usr/bin/dockerd\n", inventory::HOLD_ARGS.join(" "));
                 machine.processes.push_str(&hold);
                 ok("")
+            }
+            ("powershell.exe", [.., command]) if command.contains("WorkingSetPrivate") => {
+                ok("900000000 vmmemWSL\r\n629145600 Code\r\n104857600 Code#1\r\n")
             }
             ("powershell.exe", _) if machine.clock < machine.vm_stops_at => ok("6000 2200 3000 32000"),
             ("powershell.exe", _) => ok(machine.memory),
@@ -216,6 +229,38 @@ fn sem_docker_rodando_nao_chama_o_docker_que_o_ligaria() {
     let (windows, machine) = start(Machine { running: vec!["Ubuntu"], ..machine() });
     assert!(windows.query().unwrap().containers.is_empty());
     assert!(!machine.borrow().calls.iter().any(|call| call.contains("docker")));
+}
+#[test]
+fn ranking_mostra_o_ambiente_e_os_aplicativos_sem_repetir_a_vm() {
+    let (windows, shared) = start(Machine {
+        running: vec!["Ubuntu"],
+        processes: BUSY.into(),
+        containers: "db|/srv/compose.yaml\n".into(),
+        ..machine()
+    });
+    let all = windows.ranking();
+    let list =
+        |items: &[workmode_core::Heavy]| items.iter().map(|h| format!("{} {}", h.name, h.mb)).collect::<Vec<_>>();
+    assert_eq!(list(&all.environment), ["db 1536", "claude 700"]);
+    assert_eq!(list(&all.computer), ["Code 700"]);
+    assert_eq!((all.cache_mb, all.problems.len()), (Some(1000), 0));
+    // Uma parte que falha não esconde a outra
+    for (fails_on, environment, computer) in [("rss=", 0, 1), ("WorkingSetPrivate", 2, 0)] {
+        shared.borrow_mut().fails_on = fails_on;
+        let all = windows.ranking();
+        assert_eq!(
+            (all.environment.len(), all.computer.len(), all.problems.len()),
+            (environment, computer, 1),
+            "{fails_on}"
+        );
+    }
+}
+#[test]
+fn ranking_com_a_distro_parada_nao_a_liga() {
+    let (windows, shared) = start(machine());
+    let all = windows.ranking();
+    assert_eq!((all.environment.len(), all.cache_mb, all.computer.len()), (0, None, 1));
+    assert!(shared.borrow().running.is_empty());
 }
 #[test]
 fn o_que_nao_pode_ser_lido_e_erro_e_nunca_lista_vazia() {

@@ -5,6 +5,7 @@ pub mod draft;
 pub mod inventory;
 pub mod plan;
 pub mod profile;
+pub mod ranking;
 pub mod setup;
 pub mod state;
 pub mod text;
@@ -13,6 +14,7 @@ pub mod watch;
 pub use cycle::{Consent, Finish, Memory, Prepared, Step};
 pub use plan::{Action, Command, Plan, Refusal, plan};
 pub use profile::{Mode, Profile};
+pub use ranking::{Heavy, Ranking};
 pub use state::{Container, Distro, Session, SessionKind, Snapshot, State, Usage};
 pub use watch::{Glance, Look, View, Watch};
 
@@ -33,6 +35,10 @@ pub trait Platform {
     /// Quanto cada modelo carregado ocupa, em MB. Só informa: sem resposta, a lista vem vazia.
     fn model_sizes(&self) -> Vec<(String, u64)> {
         vec![]
+    }
+    /// Quem mais ocupa memória, sem ligar o ambiente. Só informa: o que não der para medir vira aviso.
+    fn ranking(&self) -> Ranking {
+        Ranking::default()
     }
     /// Reserva o ambiente para uma operação. É erro se outro programa, ou outra janela, já estiver em uma.
     fn lock(&self) -> Result<Lock, String>;

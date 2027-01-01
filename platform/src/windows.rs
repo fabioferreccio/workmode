@@ -4,7 +4,8 @@ use crate::common::{self, COMPOSE_LIMIT, DOCKER_LIMIT, DOCKER_VERSION, QUERY_LIM
 use crate::system::{Output, System};
 use std::time::Duration;
 use workmode_core::inventory::{self, Processes};
-use workmode_core::{Action, Container, Distro, Glance, Lock, Platform, Profile, Snapshot, Usage};
+use workmode_core::ranking;
+use workmode_core::{Action, Container, Distro, Glance, Lock, Platform, Profile, Ranking, Snapshot, Usage};
 
 /// Para a distro ficar pronta.
 const BOOT_LIMIT: Duration = Duration::from_secs(60);
@@ -19,6 +20,13 @@ const MEASURE: &str = "$ErrorActionPreference = 'Stop'; \
     $sum = { param($name) ($vm | Measure-Object $name -Sum).Sum / 1MB }; \
     '{0} {1} {2} {3}' -f [int]($system.FreePhysicalMemory / 1KB), [int](& $sum WorkingSet64), [int](& $sum PrivateMemorySize64), \
     [int]($system.TotalVisibleMemorySize / 1KB)";
+
+/// Memória privada, em bytes, e nome de cada processo: a mesma medida do Gerenciador de Tarefas. Somar a memória inteira contaria várias
+/// vezes o que os processos de um navegador compartilham; ela só entra se o contador do Windows não responder.
+const APPS: &str = "$ErrorActionPreference = 'Stop'; \
+    try { Get-CimInstance Win32_PerfRawData_PerfProc_Process -Property Name, WorkingSetPrivate | \
+    ForEach-Object { '{0} {1}' -f $_.WorkingSetPrivate, $_.Name } } \
+    catch { Get-Process | ForEach-Object { '{0} {1}' -f $_.WorkingSet64, $_.Name } }";
 
 pub struct Windows<S> {
     system: S,
@@ -75,6 +83,26 @@ impl<S: System> Windows<S> {
             return Ok(vec![]);
         }
         inventory::parse_containers(&self.in_distro(&inventory::DOCKER_PS_ARGS, QUERY_LIMIT)?)
+    }
+
+    /// Só com a distro ligada.
+    fn heavy_inside(&self) -> Result<Ranking, String> {
+        let residents = ranking::parse_residents(&self.in_distro(&ranking::PS_ARGS, QUERY_LIMIT)?)?;
+        let cache_mb = ranking::cache_mb(&self.in_distro(&["cat", "/proc/meminfo"], QUERY_LIMIT)?);
+        let mut items: Vec<_> = residents.into_iter().map(|item| (item.name, item.kilobytes)).collect();
+        if !self.containers(&self.processes()?)?.is_empty() {
+            let stats = self.in_distro(&ranking::DOCKER_STATS_ARGS, QUERY_LIMIT)?;
+            items.extend(ranking::parse_stats(&stats).ok_or("resposta inesperada do docker stats")?);
+        }
+        Ok(Ranking { environment: ranking::top(items), cache_mb, ..Ranking::default() })
+    }
+
+    fn heavy_apps(&self) -> Result<Vec<(String, u64)>, String> {
+        let output = self.powershell(APPS)?;
+        if output.code != 0 {
+            return Err(reason(&output));
+        }
+        ranking::parse_apps(&String::from_utf8_lossy(&output.stdout))
     }
 
     fn terminate(&self) -> Result<(), String> {
@@ -163,6 +191,23 @@ impl<S: System> Platform for Windows<S> {
             }
             _ => Err(format!("não foi possível medir a memória: {}", reason(&output))),
         }
+    }
+
+    fn ranking(&self) -> Ranking {
+        let inside = match self.is_running() {
+            Ok(true) => self.heavy_inside(),
+            Ok(false) => Ok(Ranking::default()),
+            Err(error) => Err(error),
+        };
+        let mut all = inside.unwrap_or_else(|error| Ranking {
+            problems: vec![format!("não foi possível ver o consumo dentro do ambiente: {error}")],
+            ..Ranking::default()
+        });
+        match self.heavy_apps() {
+            Ok(apps) => all.computer = ranking::top(apps),
+            Err(error) => all.problems.push(format!("não foi possível ver o consumo dos aplicativos: {error}")),
+        }
+        all
     }
 
     fn model_sizes(&self) -> Vec<(String, u64)> {

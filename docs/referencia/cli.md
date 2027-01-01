@@ -14,7 +14,7 @@ workmode <status|on|pause|off> --profile <arquivo.json> [--dry-run] [--yes] [--j
 
 | Comando | O que faz | Pede confirmação |
 |---|---|---|
-| `status` | Mostra estado, consumo e o que está aberto. Não liga nada | — |
+| `status` | Mostra estado, consumo, o que está aberto e quem mais ocupa memória. Não liga nada | — |
 | `on` | Liga a distro, a mantém ligada e sobe os serviços do perfil | Não |
 | `pause` | Para os contêineres e descarrega os modelos do Ollama | Não |
 | `off` | Faz o mesmo que `pause` e encerra a distro do perfil | **Sim** |
@@ -77,6 +77,14 @@ editados depois.
 - **Contêineres e sessões:** só com a distro já ligada, porque é preciso entrar nela. Entrar reinicia a contagem de
   ociosidade; por isso, não rode o `status` em laço se quiser que ela pare sozinha.
 
+- **Maior consumo de memória:** contador do Windows, para os aplicativos; `ps` e `docker stats`, para o que está na distro, também só
+  se ela já estiver ligada.
+
+O ranking traz os 5 maiores do ambiente e os 5 maiores do resto do computador, somados por nome. Sai **só o nome** do programa ou do
+contêiner e quanto ele ocupa: argumento, pasta, usuário e título de janela nunca aparecem. A VM do WSL não entra na lista do Windows,
+porque o que há dentro dela já está na do ambiente. No Windows, o valor é a memória privada, a mesma do Gerenciador de Tarefas. Na
+distro, a soma dos processos é aproximada, porque eles compartilham partes. Se algo não puder ser medido, o resto do `status` continua.
+
 As sessões aparecem só com nomes fixos, como `claude`, `nvim` ou `terminal (2)`: sem usuário, pasta ou argumento. São
 reconhecidos os agentes, editores e terminais listados em `core/src/inventory.rs`; outro programa aberto não aparece, mas o
 `off` também o encerra. Nome de contêiner e caminho do Compose aparecem como estão. A CLI não grava log.
@@ -106,6 +114,8 @@ Não há distro nem VM, e o Docker é da máquina toda. Por isso os comandos alc
 | `pause` | Para **só os contêineres dos serviços do perfil** e descarrega os modelos do Ollama. Não mexe nos serviços da conta |
 | `off` | Para os serviços da conta e faz o mesmo que `pause`, com confirmação. No fim, diz quantos parou |
 
+- No ranking do `status`, o ambiente é o que o perfil declara, mais o Docker, o Ollama e os agentes. O resto, inclusive contêiner de outro
+  uso, fica na lista do computador.
 - O `off` **não desliga o computador**, nem encerra terminal, editor, agente ou o serviço do Docker.
 - Contêiner fora do perfil continua rodando, e o comando avisa quantos são. Um contêiner é do perfil quando foi criado por um arquivo
   de `lifecycle.composeFiles`, com o mesmo caminho.
@@ -153,6 +163,7 @@ espera, porque a VM não vai parar.
 |---|---|
 | `result` | `done`, `nothing`, `planned`, `needsConfirmation`, `cancelled`, `changed`, `restart` ou `failed` |
 | `state`, `snapshot`, `usage` | Estado, inventário e consumo, em MB. `usage.totalMb` é a memória total do computador |
+| `ranking` | No `status`: `environment` e `computer`, com `name` e `mb`; `cacheMb`, o cache do Linux que pode ser liberado; e `problems`, o que não deu para medir |
 | `notes` | No `status`: o que explica um ambiente pela metade e o que fazer |
 | `plan` | `actions`, `warnings` e `needsConfirmation` |
 | `completed` | Quantas ações terminaram |

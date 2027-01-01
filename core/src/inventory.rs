@@ -71,10 +71,10 @@ pub fn parse_containers(output: &str) -> Result<Vec<Container>, String> {
     Ok(containers)
 }
 
-struct Process<'a> {
-    parent: u32,
-    tty: Option<&'a str>,
-    args: &'a str,
+pub(crate) struct Process<'a> {
+    pub(crate) parent: u32,
+    pub(crate) tty: Option<&'a str>,
+    pub(crate) args: &'a str,
 }
 
 impl<'a> Process<'a> {
@@ -142,17 +142,19 @@ pub fn parse_processes(output: &str) -> Result<Processes, String> {
     Ok(found)
 }
 
+/// Tira a próxima palavra do começo do texto.
+pub(crate) fn word<'a>(rest: &mut &'a str) -> Option<&'a str> {
+    let text = rest.trim_start();
+    let (word, tail) = text.split_at(text.find(char::is_whitespace).unwrap_or(text.len()));
+    *rest = tail;
+    (!word.is_empty()).then_some(word)
+}
+
 fn parse_line(line: &str) -> Option<(u32, Process<'_>)> {
-    fn next<'a>(rest: &mut &'a str) -> Option<&'a str> {
-        let text = rest.trim_start();
-        let (word, tail) = text.split_at(text.find(char::is_whitespace).unwrap_or(text.len()));
-        *rest = tail;
-        (!word.is_empty()).then_some(word)
-    }
     let mut rest = line;
-    let pid = next(&mut rest)?.parse().ok()?;
-    let parent = next(&mut rest)?.parse().ok()?;
-    let tty = Some(next(&mut rest)?).filter(|tty| *tty != "?");
+    let pid = word(&mut rest)?.parse().ok()?;
+    let parent = word(&mut rest)?.parse().ok()?;
+    let tty = Some(word(&mut rest)?).filter(|tty| *tty != "?");
     Some((pid, Process { parent, tty, args: rest.trim() }))
 }
 
@@ -165,7 +167,7 @@ fn known(name: &str, list: &[&'static str]) -> Option<&'static str> {
 }
 
 /// O agente pode ser o programa ou o script que um interpretador está rodando.
-fn agent(process: &Process) -> Option<&'static str> {
+pub(crate) fn agent(process: &Process) -> Option<&'static str> {
     let program = process.program();
     known(program, &AGENTS).or_else(|| {
         known(program, &INTERPRETERS)?;
@@ -174,8 +176,13 @@ fn agent(process: &Process) -> Option<&'static str> {
     })
 }
 
+/// Um interpretador dá outro nome à própria thread, como "MainThread".
+pub(crate) fn interpreter(process: &Process) -> Option<&'static str> {
+    known(process.program(), &INTERPRETERS)
+}
+
 /// Só o programa e o script contam: um arquivo dessa pasta aberto em outro programa não é o editor.
-fn remote_editor(args: &str) -> Option<&'static str> {
+pub(crate) fn remote_editor(args: &str) -> Option<&'static str> {
     let mut start = args.split_whitespace().take(2);
     let program = start.next()?;
     let script = start.next().filter(|_| {

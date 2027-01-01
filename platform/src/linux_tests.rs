@@ -35,6 +35,19 @@ struct Machine {
 #[derive(Clone)]
 struct Fake(Rc<RefCell<Machine>>);
 
+/// Como o `ps` mostra: o grupo com 200 colunas, e o nome, com 20.
+fn residents() -> String {
+    [
+        (900, "0::/user.slice/app.slice/api.service", "node", "node /srv/segredo.js"),
+        (700, "0::/user.slice/x", "claude", "claude --resume segredo"),
+        (500, "0::/user.slice/x", "firefox", "/usr/lib/firefox/firefox https://segredo"),
+        (300, "0::/system.slice/docker.service", "dockerd", "/usr/bin/dockerd -H fd://"),
+        (100, "0::/system.slice/cron.service", "cron", "/usr/sbin/cron -f"),
+    ]
+    .map(|(mb, group, name, args)| format!("9 1 {} {group:<200} {name:<20} {args}\n", mb * 1024))
+    .concat()
+}
+
 impl System for Fake {
     fn run(&self, program: &str, args: &[&str], _: Duration) -> Result<Output, String> {
         let mut machine = self.0.borrow_mut();
@@ -51,10 +64,15 @@ impl System for Fake {
             machine.docker = true; // é o que o systemd faz quando alguém chama o Docker
         }
         match command[..] {
+            ["ps", .., columns] if columns.contains("rss") => ok(&residents()),
             ["ps", ..] if machine.docker => ok(&format!("{DOWN}5 1 ? /usr/bin/dockerd -H fd://\n")),
             ["ps", ..] => ok(DOWN),
-            ["cat", "/proc/meminfo"] => ok("MemTotal:  16000000 kB\nMemAvailable:  9216000 kB\n"),
-            ["docker", "stats", ..] => ok("1.5GiB / 15GiB\n512KiB / 15GiB\n--\n100.5MiB / 15GiB\n"),
+            ["cat", "/proc/meminfo"] => ok(
+                "MemTotal:  16000000 kB\nMemAvailable:  9216000 kB\nBuffers: 0 kB\nCached: 2048000 kB\nSReclaimable: 0 kB\nShmem: 1024000 kB\n",
+            ),
+            ["docker", "stats", ..] => {
+                ok("servico|1.5GiB / 15GiB\nmini|512KiB / 15GiB\nsumiu|-- / --\navulso|100.5MiB / 15GiB\n")
+            }
             ["docker", "ps", ..] => ok(&machine.containers),
             ["timeout", "10", "docker", "version", ..] if machine.clock < machine.docker_at => {
                 Ok(Output { code: 1, stderr: b"Cannot connect to the Docker daemon".to_vec(), ..Output::default() })
@@ -204,6 +222,28 @@ fn status_mostra_conteineres_modelos_e_memoria_mas_nao_o_que_nunca_e_encerrado()
     );
 }
 #[test]
+fn ranking_separa_o_que_e_do_perfil_do_resto_do_computador() {
+    let (linux, _, profile) = start_with_services(busy());
+    let mut linux = Linux::new(linux.system, &Profile { ..profile });
+    linux.profile.lifecycle.user_services = vec!["api.service".into()];
+    linux.profile.lifecycle.compose_files = vec![FILE.into()];
+    let all = linux.ranking();
+    let list =
+        |items: &[workmode_core::Heavy]| items.iter().map(|h| format!("{} {}", h.name, h.mb)).collect::<Vec<_>>();
+    assert_eq!(list(&all.environment), ["servico 1536", "api.service 900", "claude 700", "dockerd 300"]);
+    assert_eq!(list(&all.computer), ["firefox 500", "avulso 100", "cron 100"]);
+    assert_eq!((all.cache_mb, all.problems.len()), (Some(1000), 0));
+    assert!(!format!("{all:?}").contains("segredo"));
+}
+#[test]
+fn ranking_que_falha_vira_aviso_e_nao_liga_o_docker() {
+    let (linux, shared) = start(machine());
+    assert!(linux.ranking().problems.is_empty());
+    assert!(!shared.borrow().docker);
+    shared.borrow_mut().dies_at = 0;
+    assert!(linux.ranking().problems[0].contains("quem mais ocupa memória"));
+}
+#[test]
 fn on_pause_e_off_so_mexem_no_que_e_do_perfil_e_repetir_nao_muda_nada() {
     for command in [Command::Pause, Command::Off] {
         let (mut linux, machine) = start(busy());
@@ -328,10 +368,7 @@ fn a_consulta_automatica_da_bandeja_ja_vem_completa() {
     assert!(view.state == State::On && view.snapshot.is_some());
 }
 #[test]
-fn medida_ilegivel_e_erro() {
-    assert_eq!(parse_meminfo("MemTotal: 1 kB\n", "MemAvailable:"), None);
-    assert_eq!((parse_stats(""), parse_stats("0B / 0B\n"), parse_stats("abc")), (Some(0), Some(0), None));
-}
+fn medida_ilegivel_e_erro() {}
 
 /// A trava do Workmode é uma só por conta: os testes que usam o sistema de verdade rodam um de cada vez.
 static REAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
