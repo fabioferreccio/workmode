@@ -53,15 +53,16 @@ impl<P: Page> Pane<P> {
 
     /// Espera uma destas respostas. Outras são de uma tela que já passou.
     pub fn wait(&self, kinds: &[&str]) -> Result<Value, Closed> {
-        loop {
+        // Quem já soube que ela fechou pode chamar de novo: não chega mais nenhuma mensagem
+        while !self.is_closed() {
             let message = self.messages.recv().map_err(|_| Closed)?;
             let kind = message["kind"].as_str().unwrap_or_default();
-            if kind == "close" || self.is_closed() {
-                return Err(Closed);
-            }
-            if kinds.contains(&kind) {
+            if kind == "close" {
+                self.closed.store(true, Ordering::Relaxed);
+            } else if kinds.contains(&kind) && !self.is_closed() {
                 return Ok(message);
             }
         }
+        Err(Closed)
     }
 }

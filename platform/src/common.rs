@@ -64,6 +64,14 @@ pub fn models(system: &impl System, port: u16) -> Result<Vec<String>, String> {
     list.iter().map(|model| model["name"].as_str().map(String::from).ok_or_else(unexpected)).collect()
 }
 
+/// Em MB. É só informação: qualquer falha vira lista vazia, e quem precisa da lista certa usa [`models`].
+pub fn model_sizes(system: &impl System, port: u16) -> Vec<(String, u64)> {
+    let text = system.ollama(port, "GET", "/api/ps", "").ok().flatten().unwrap_or_default();
+    let value: Value = serde_json::from_str(&text).unwrap_or_default();
+    let list = value["models"].as_array().into_iter().flatten();
+    list.filter_map(|model| Some((model["name"].as_str()?.into(), model["size"].as_u64()? / 1024 / 1024))).collect()
+}
+
 pub fn unload(system: &impl System, port: u16, name: &str) -> Result<(), String> {
     let body = serde_json::json!({ "model": name, "keep_alive": 0 }).to_string();
     system.ollama(port, "POST", "/api/generate", &body)?;

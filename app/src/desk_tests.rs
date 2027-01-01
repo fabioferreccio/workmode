@@ -18,8 +18,8 @@ struct Seen {
     /// O que a pessoa escolhe em cada diálogo de arquivo. Vazio é cancelar.
     picks: VecDeque<PathBuf>,
     asked_file: usize,
-    /// Vezes que a janela de preparação foi aberta.
-    prepared: usize,
+    /// Janelas abertas, pelo argumento.
+    opened: Vec<String>,
     /// Textos do pedido de confirmação do "off".
     asked_off: Vec<String>,
     /// A pessoa clica em "Desligar". Enter, Esc e fechar chegam como "não".
@@ -57,8 +57,8 @@ impl Screen for FakeScreen {
         seen.asked_file += 1;
         seen.picks.pop_front()
     }
-    fn prepare(&self) {
-        self.0.borrow_mut().prepared += 1;
+    fn open(&self, window: &str) {
+        self.0.borrow_mut().opened.push(window.into());
     }
     fn opens_with_windows(&self) -> bool {
         self.0.borrow().opens_with_windows
@@ -183,7 +183,7 @@ fn setup(distro: Distro) -> Setup {
         services: vec![],
         models: vec![],
     };
-    let usage = Usage { available_mb: 10035, vm_resident_mb: 2253, vm_private_mb: 3000, containers_mb: None };
+    let usage = Usage { available_mb: 10035, vm_resident_mb: 2253, vm_private_mb: 3000, ..Usage::default() };
     let world = Arc::new(Mutex::new(World {
         snapshot,
         usage,
@@ -238,19 +238,28 @@ fn so_redesenha_quando_algo_muda() {
     assert_eq!(tray.seen.borrow().menus.len(), 2);
 }
 #[test]
-fn detalhes_mostram_o_inventario_com_o_texto_da_cli() {
+fn detalhes_abrem_a_janela_sem_consultar_nada() {
     let mut tray = with_profile(Distro::Running);
     tray.desk.click(Click::Details);
-    let text = tray.seen.borrow().told[0].clone();
-    for part in ["Ligado | distro Ubuntu", "Contêineres: db", "Sessões: nvim", "Atenção: nada mantém"] {
-        assert!(text.contains(part), "{part}: {text}");
+    assert_eq!(tray.seen.borrow().opened, [DETAILS]);
+    assert!(tray.seen.borrow().told.is_empty() && tray.world.lock().unwrap().entered == 0);
+}
+#[test]
+fn aviso_de_outra_janela_nao_se_perde_entre_os_cliques() {
+    let mut tray = with_profile(Distro::Running);
+    let (send, clicks) = mpsc::channel();
+    for click in [Click::Details, Click::Prepared, Click::Details] {
+        send.send(click).unwrap();
     }
+    drop(send);
+    tray.desk.run(&clicks, Duration::from_secs(60));
+    assert_eq!((tray.seen.borrow().opened.len(), tray.world.lock().unwrap().entered), (1, 1));
 }
 #[test]
 fn primeiro_uso_abre_a_preparacao_e_usa_o_perfil_que_ela_gravou() {
     let mut tray = setup(Distro::Running);
     tray.desk.start();
-    assert!(!tray.menu().ready && tray.seen.borrow().prepared == 1);
+    assert!(!tray.menu().ready && tray.seen.borrow().opened == [PREPARE]);
     settings::save(&tray.settings(), Path::new(PROFILE)).unwrap();
     tray.desk.click(Click::Prepared);
     assert!(tray.menu().ready);
@@ -260,9 +269,9 @@ fn primeiro_uso_abre_a_preparacao_e_usa_o_perfil_que_ela_gravou() {
 fn preparar_abre_a_janela_sem_consultar_nem_alterar_nada() {
     let mut tray = with_profile(Distro::Running);
     tray.desk.start();
-    assert_eq!(tray.seen.borrow().prepared, 0);
+    assert!(tray.seen.borrow().opened.is_empty());
     tray.desk.click(Click::Prepare);
-    assert_eq!((tray.seen.borrow().prepared, tray.done().len()), (1, 0));
+    assert_eq!((tray.seen.borrow().opened.len(), tray.done().len()), (1, 0));
     assert_eq!((tray.world.lock().unwrap().entered, tray.seen.borrow().asked_file), (0, 0));
 }
 #[test]
@@ -281,7 +290,7 @@ fn cancelar_no_primeiro_uso_deixa_a_bandeja_esperando_um_perfil() {
         }
     );
     tray.desk.refresh();
-    assert_eq!((tray.seen.borrow().prepared, tray.world.lock().unwrap().entered), (1, 0), "não insiste");
+    assert_eq!((tray.seen.borrow().opened.len(), tray.world.lock().unwrap().entered), (1, 0), "não insiste");
 }
 #[test]
 fn perfil_invalido_e_explicado_e_nao_substitui_o_atual() {
@@ -312,8 +321,7 @@ fn consulta_que_falha_aparece_no_menu_e_se_recupera() {
     tray.desk.start();
     assert_eq!(tray.menu().notes, ["sem resposta do WSL"]);
     assert_eq!(tray.menu().face, Face::Problem);
-    tray.desk.click(Click::Details);
-    assert!(tray.seen.borrow().told[0].contains("sem resposta do Docker"));
+    assert!(tray.desk.without_icon().contains("sem resposta do Docker"));
     tray.world.lock().unwrap().fails = false;
     tray.desk.refresh();
     assert!(tray.menu().headline.starts_with("Ligado"));
@@ -327,7 +335,7 @@ fn cliques_repetidos_durante_um_atendimento_sao_descartados() {
     }
     drop(send);
     tray.desk.run(&clicks, Duration::from_secs(60));
-    assert_eq!(tray.seen.borrow().told.len(), 1);
+    assert_eq!(tray.seen.borrow().opened.len(), 1);
 }
 #[test]
 fn sair_so_fecha_a_bandeja() {
@@ -507,12 +515,11 @@ fn depois_de_uma_pausa_longa_atualiza_uma_vez_e_segue() {
 fn com_a_cli_no_meio_de_uma_operacao_nao_entra_na_distro() {
     let mut tray = with_profile(Distro::Running);
     tray.world.lock().unwrap().snapshot.held = true;
-    tray.desk.click(Click::Details);
+    tray.desk.click(Click::Prepared);
     let entered = tray.world.lock().unwrap().entered;
     tray.world.lock().unwrap().locked = true;
     tray.desk.refresh();
-    tray.desk.click(Click::Details);
-    assert!(tray.told().contains("outra operação"), "{}", tray.told());
+    assert!(tray.desk.without_icon().contains("outra operação"));
     assert_eq!(tray.world.lock().unwrap().entered, entered);
     // Terminou: volta a mostrar o ambiente por completo
     tray.world.lock().unwrap().locked = false;

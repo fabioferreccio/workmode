@@ -30,6 +30,10 @@ pub trait Platform {
     fn measure(&self) -> Result<Usage, String>;
     /// Mede depois do `off`, dando tempo para a memória voltar: a VM só para depois de um tempo ociosa.
     fn measure_after_off(&self) -> Result<Usage, String>;
+    /// Quanto cada modelo carregado ocupa, em MB. Só informa: sem resposta, a lista vem vazia.
+    fn model_sizes(&self) -> Vec<(String, u64)> {
+        vec![]
+    }
     /// Reserva o ambiente para uma operação. É erro se outro programa, ou outra janela, já estiver em uma.
     fn lock(&self) -> Result<Lock, String>;
     /// Executa uma ação do plano. É o único ponto que altera o sistema.

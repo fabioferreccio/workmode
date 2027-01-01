@@ -49,7 +49,7 @@ foreach ($round in @('instala') + (1..5 | ForEach-Object { "instala por cima ($_
 Assert ((Get-ItemPropertyValue $uninstallKey DisplayVersion) -eq $Version) 'aparece em Aplicativos instalados'
 foreach ($file in 'workmode-bandeja.exe', 'LICENSE.txt', 'LICENCAS-DE-TERCEIROS.txt', 'setup\setup.ps1') { Assert (Test-Path "$folder\$file") $file }
 
-# A janela de preparação abre de verdade, com a página, e termina inteira. Sem perfil salvo, só mostra a primeira tela
+# Cada janela abre de verdade, com a página, e termina inteira. Sem perfil salvo, só mostram a primeira tela
 Remove-Item $settings
 # Procura pelo título: o MainWindowHandle do PowerShell devolve uma janela interna do Tauri, sem título
 Add-Type -Namespace Workmode -Name Native -MemberDefinition @'
@@ -57,14 +57,14 @@ Add-Type -Namespace Workmode -Name Native -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
 [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
 '@
-function Open-Window {
-    $script:window = Start-Process "$folder\workmode-bandeja.exe" '--preparar' -PassThru
+function Open-Window([string]$Argument, [string]$Title) {
+    $script:window = Start-Process "$folder\workmode-bandeja.exe" $Argument -PassThru
     $script:handle = [IntPtr]::Zero
     for ($i = 0; $i -lt 300 -and -not [Workmode.Native]::IsWindowVisible($handle); $i++) {
         Start-Sleep -Milliseconds 200
-        $script:handle = [Workmode.Native]::FindWindow([NullString]::Value, 'Preparar este computador')
+        $script:handle = [Workmode.Native]::FindWindow([NullString]::Value, $Title)
     }
-    Assert ([Workmode.Native]::IsWindowVisible($handle)) "a janela de preparação abre (programa encerrado: $($window.HasExited))"
+    Assert ([Workmode.Native]::IsWindowVisible($handle)) "a janela $Title abre (programa encerrado: $($window.HasExited))"
 }
 # WM_SYSCOMMAND com SC_CLOSE, o mesmo do X, do Alt+F4 e da barra de tarefas. Insiste, como faria quem tem pressa
 function Close-Window([string]$What) {
@@ -75,16 +75,23 @@ function Close-Window([string]$What) {
     } until ($ended -or $clock.Elapsed.TotalSeconds -gt 60)
     Assert $ended "$What ($($clock.ElapsedMilliseconds) ms)"
 }
-# A primeira vez é a mais lenta. Fecha assim que a janela aparece, com a página ainda carregando
-Open-Window
-Close-Window 'fechar antes de a página carregar encerra o programa'
-Open-Window
-Start-Sleep 5
-$page = @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object CommandLine -match 'dev\.workmode\.preparar')
-Assert ($page.Count -gt 0) 'a página dela carrega'
-Close-Window 'fechar a janela encerra o programa'
-for ($i = 0; $i -lt 40 -and @($page | Where-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }); $i++) { Start-Sleep -Milliseconds 500 }
-Assert (-not @($page | Where-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue })) 'nenhum processo da página fica'
+$windows = @(
+    @('--preparar', 'preparar', 'Preparar este computador'),
+    @('--detalhes', 'detalhes', "Workmode $([char]0x2014) Detalhes")
+)
+foreach ($item in $windows) {
+    $argument, $name, $title = $item
+    # A primeira vez é a mais lenta. Fecha assim que a janela aparece, com a página ainda carregando
+    Open-Window $argument $title
+    Close-Window "${name}: fechar antes de a página carregar encerra o programa"
+    Open-Window $argument $title
+    Start-Sleep 5
+    $page = @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object CommandLine -match "dev\.workmode\.$name")
+    Assert ($page.Count -gt 0) "${name}: a página carrega"
+    Close-Window "${name}: fechar a janela encerra o programa"
+    for ($i = 0; $i -lt 40 -and @($page | Where-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }); $i++) { Start-Sleep -Milliseconds 500 }
+    Assert (-not @($page | Where-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue })) "${name}: nenhum processo da página fica"
+}
 Assert (-not (Get-Process workmode-bandeja -ErrorAction SilentlyContinue)) 'sem perfil, não sobra bandeja aberta'
 Set-Content $settings '{"profile":"C:\\perfil.json"}'
 ./tests/preparacao-no-windows.ps1 "$folder\workmode.exe"

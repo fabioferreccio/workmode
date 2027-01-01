@@ -113,7 +113,7 @@ impl System for Fake {
                 machine.processes.push_str(&hold);
                 ok("")
             }
-            ("powershell.exe", _) if machine.clock < machine.vm_stops_at => ok("6000 2200 3000"),
+            ("powershell.exe", _) if machine.clock < machine.vm_stops_at => ok("6000 2200 3000 32000"),
             ("powershell.exe", _) => ok(machine.memory),
             _ => panic!("pedido inesperado: {call}"),
         }
@@ -153,7 +153,7 @@ fn machine() -> Machine {
         processes: IDLE.into(),
         containers: String::new(),
         ollama: None,
-        memory: "9000 0 0\r\n",
+        memory: "9000 0 0 32000\r\n",
         stubborn: "",
         late: "",
         vm_idle: Duration::from_secs(60),
@@ -229,10 +229,11 @@ fn o_que_nao_pode_ser_lido_e_erro_e_nunca_lista_vazia() {
 }
 #[test]
 fn medida_ilegivel_e_erro() {
-    let (windows, _) = start(Machine { memory: "9000 2200 3000\r\n", ..machine() });
-    let expected = Usage { available_mb: 9000, vm_resident_mb: 2200, vm_private_mb: 3000, ..Usage::default() };
+    let (windows, _) = start(Machine { memory: "9000 2200 3000 32000\r\n", ..machine() });
+    let expected =
+        Usage { available_mb: 9000, total_mb: 32000, vm_resident_mb: 2200, vm_private_mb: 3000, ..Usage::default() };
     assert_eq!(windows.measure().unwrap(), expected);
-    for memory in ["", "9000 1"] {
+    for memory in ["", "9000 1", "9000 1 2"] {
         let (windows, _) = start(Machine { memory, ..machine() });
         assert!(windows.measure().is_err(), "{memory}");
     }
@@ -452,7 +453,7 @@ fn acompanhar_por_completo_so_enquanto_o_workmode_mantem_a_distro_ligada() {
 }
 #[test]
 fn consulta_leve_explica_a_distro_parada() {
-    let (windows, _) = start(Machine { running: vec!["Debian"], memory: "9000 1800 2000", ..machine() });
+    let (windows, _) = start(Machine { running: vec!["Debian"], memory: "9000 1800 2000 32000", ..machine() });
     let view = Watch::default().look(Look::Light, &windows, &profile()).unwrap();
     assert!(view.state == State::Off && view.notes.join(" ").contains("outra distro (Debian)"));
 }

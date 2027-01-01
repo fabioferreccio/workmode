@@ -123,14 +123,20 @@ impl<S: System> Platform for Linux<S> {
     }
 
     fn measure(&self) -> Result<Usage, String> {
-        let available_mb = parse_available(&self.text(&["cat", "/proc/meminfo"], QUERY_LIMIT)?)
+        let text = self.text(&["cat", "/proc/meminfo"], QUERY_LIMIT)?;
+        let (available_mb, total_mb) = parse_meminfo(&text, "MemAvailable:")
+            .zip(parse_meminfo(&text, "MemTotal:"))
             .ok_or("não foi possível medir a memória: resposta inesperada de /proc/meminfo")?;
         let containers_mb = if self.docker_is_up()? {
             parse_stats(&self.text(&DOCKER_STATS, QUERY_LIMIT)?).ok_or("resposta inesperada do docker stats")?
         } else {
             0
         };
-        Ok(Usage { available_mb, containers_mb: Some(containers_mb), ..Usage::default() })
+        Ok(Usage { available_mb, total_mb, containers_mb: Some(containers_mb), ..Usage::default() })
+    }
+
+    fn model_sizes(&self) -> Vec<(String, u64)> {
+        common::model_sizes(&self.system, self.ollama_port)
     }
 
     fn measure_after_off(&self) -> Result<Usage, String> {
@@ -188,8 +194,8 @@ pub fn explain(output: &Output) -> String {
     }
 }
 
-fn parse_available(meminfo: &str) -> Option<u64> {
-    let line = meminfo.lines().find_map(|line| line.strip_prefix("MemAvailable:"))?;
+fn parse_meminfo(meminfo: &str, field: &str) -> Option<u64> {
+    let line = meminfo.lines().find_map(|line| line.strip_prefix(field))?;
     let kilobytes: u64 = line.trim().strip_suffix("kB")?.trim().parse().ok()?;
     Some(kilobytes / 1024)
 }

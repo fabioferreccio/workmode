@@ -65,11 +65,23 @@ Clique no ícone. A primeira linha traz o estado e a memória, atualizados a cad
 | Ligar ambiente | Liga a distro e sobe os serviços do perfil |
 | Pausar | Para os contêineres e descarrega os modelos do Ollama |
 | Desligar ambiente… | Mostra o que será fechado, **pergunta** e encerra a distro |
-| Ver detalhes… | Lista contêineres, sessões e modelos |
+| Ver detalhes… | Abre a [janela de detalhes](#a-janela-de-detalhes) |
 | Trocar perfil… | Escolhe outro arquivo de perfil |
 | Preparar este computador… | Abre a [preparação](#3-preparar-o-computador) |
 | Abrir com o Windows | Abre a bandeja quando você entra na conta. Vem desmarcado e vale só para a sua conta |
 | Sair | Fecha só o ícone. **O ambiente continua como está** |
+
+### A janela de detalhes
+Mostra o estado, a memória usada e a livre, os contêineres, as sessões e agentes abertos e os modelos do Ollama, com as ações que cabem
+no momento.
+
+- **A consulta é feita ao abrir, ao clicar em Atualizar e depois de cada ação.** Ela não se atualiza sozinha: isso impediria o Ubuntu de
+  parar por ociosidade. A hora da consulta fica no topo.
+- **A barra da memória** compara o uso com o limite do perfil: verde abaixo de 70%, âmbar a partir daí e vermelha a partir de 90%.
+- **Ambiente pela metade:** o aviso traz o botão **Ligar o que falta**.
+- **Desligar** mostra a mesma lista e faz a mesma pergunta do menu. Enter, Esc e fechar não desligam.
+- Fechar no meio de uma ação não a interrompe: ela termina, e o programa encerra.
+- No Linux, não lista sessões, porque o "Desligar" não as encerra.
 
 **Antes de confirmar o desligamento**, salve o que estiver aberto no Ubuntu, inclusive o que for pessoal. Volumes, imagens,
 contêineres e arquivos salvos ficam.

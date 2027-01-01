@@ -329,7 +329,7 @@ fn a_consulta_automatica_da_bandeja_ja_vem_completa() {
 }
 #[test]
 fn medida_ilegivel_e_erro() {
-    assert_eq!(parse_available("MemTotal: 1 kB\n"), None);
+    assert_eq!(parse_meminfo("MemTotal: 1 kB\n", "MemAvailable:"), None);
     assert_eq!((parse_stats(""), parse_stats("0B / 0B\n"), parse_stats("abc")), (Some(0), Some(0), None));
 }
 

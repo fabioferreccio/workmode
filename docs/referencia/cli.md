@@ -152,7 +152,7 @@ espera, porque a VM não vai parar.
 | Campo | Conteúdo |
 |---|---|
 | `result` | `done`, `nothing`, `planned`, `needsConfirmation`, `cancelled`, `changed`, `restart` ou `failed` |
-| `state`, `snapshot`, `usage` | Estado, inventário e consumo |
+| `state`, `snapshot`, `usage` | Estado, inventário e consumo, em MB. `usage.totalMb` é a memória total do computador |
 | `notes` | No `status`: o que explica um ambiente pela metade e o que fazer |
 | `plan` | `actions`, `warnings` e `needsConfirmation` |
 | `completed` | Quantas ações terminaram |

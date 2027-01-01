@@ -5,9 +5,14 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 
 ## [Unreleased]
 
+### Adicionado
+- **Janela "Detalhes":** no lugar do aviso de texto, o "Ver detalhes…" abre uma janela com o estado, a memória usada e a livre, os contêineres, as sessões e agentes abertos e os modelos do Ollama, com o tamanho de cada um. Dali também dá para ligar, pausar e desligar, com a mesma pergunta de sempre, ou ligar só o que falta. Ao fechar, não fica nada na memória.
+- **CLI:** `usage` no `--json` traz `totalMb`, a memória total do computador.
+
 ### Alterado
 - **Nova identidade visual:** o ícone da bandeja muda de cor e de desenho conforme o ambiente está ligado, pausado, desligado ou com problema, e o aplicativo, o instalador e o atalho ganham a nova logo.
 - **Janela "Preparar este computador" redesenhada:** mostra em que etapa você está, separa o que será instalado do que já está certo e acompanha o tema claro ou escuro do sistema.
+- **Avisos mais claros:** um ambiente pela metade agora diz "ligar o ambiente resolve", em vez de citar o comando da CLI.
 
 ## [0.3.1] - 2027-01-01
 

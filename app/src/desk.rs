@@ -1,11 +1,14 @@
 //! O comportamento da bandeja. Roda em uma thread só dela: enquanto uma consulta ou um diálogo está aberto, nada mais acontece.
 
+use crate::details::DETAILS;
+use crate::operation::{self, Asker};
 use crate::settings;
-use std::path::PathBuf;
+use crate::wizard::PREPARE;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Duration;
 use workmode_core::text::{self, Limit};
-use workmode_core::{Command, Consent, Finish, Look, Platform, Prepared, Profile, State, Usage, Watch};
+use workmode_core::{Command, Look, Platform, Profile, State, Usage, Watch};
 
 /// O item que abre a bandeja junto com a conta, como aparece no menu.
 pub const OPEN_AT_LOGIN: &str = if cfg!(windows) { "Abrir com o Windows" } else { "Abrir ao entrar na conta" };
@@ -62,8 +65,8 @@ pub trait Screen {
     /// Mostra o que será encerrado e espera a decisão. Só o botão "Desligar" é `true`; Enter, Esc e fechar são "não".
     fn confirm_off(&self, text: &str) -> bool;
     fn pick_profile(&self) -> Option<PathBuf>;
-    /// Abre a janela que cria o perfil e prepara o computador, sem esperar por ela.
-    fn prepare(&self);
+    /// Abre uma janela do Workmode, pelo argumento dela, sem esperar por ela.
+    fn open(&self, window: &str);
     fn opens_with_windows(&self) -> bool;
     /// Vale só para a conta atual.
     fn open_with_windows(&self, on: bool) -> Result<(), String>;
@@ -76,7 +79,7 @@ pub enum Click {
     Details,
     ChooseProfile,
     Prepare,
-    /// A preparação terminou: o perfil ou o estado podem ter mudado.
+    /// Uma janela terminou algo: o perfil ou o estado podem ter mudado.
     Prepared,
     ToggleOpenWithWindows,
     Quit,
@@ -104,8 +107,11 @@ impl<S: Screen> Desk<S> {
             match clicks.recv_timeout(every) {
                 Ok(click) => {
                     self.click(click);
-                    // Cliques feitos enquanto este era atendido não valem: a pessoa ainda não tinha visto o resultado
-                    while clicks.try_recv().is_ok() {}
+                    // Cliques feitos enquanto este era atendido não valem: a pessoa ainda não tinha visto o resultado.
+                    // O aviso de outra janela vale sempre
+                    if clicks.try_iter().filter(|click| *click == Click::Prepared).count() > 0 {
+                        self.click(Click::Prepared);
+                    }
                 }
                 Err(RecvTimeoutError::Timeout) => self.refresh(),
                 Err(RecvTimeoutError::Disconnected) => return,
@@ -116,7 +122,7 @@ impl<S: Screen> Desk<S> {
     pub fn start(&mut self) {
         // Primeiro uso: a janela também oferece usar um perfil que já existe
         if settings::load(&self.settings).is_none() {
-            self.screen.prepare();
+            self.screen.open(PREPARE);
         }
         self.refresh();
     }
@@ -124,19 +130,19 @@ impl<S: Screen> Desk<S> {
     pub fn click(&mut self, click: Click) {
         match click {
             Click::Run(command) => {
-                let text = self.operate(command).unwrap_or_else(|error| error);
+                let text = self.operate(command).unwrap_or_else(Some);
                 // O resultado aparece com o menu já certo
                 self.refresh_fully();
-                if !text.is_empty() {
+                if let Some(text) = text {
                     self.screen.tell(&text);
                 }
             }
-            Click::Details => self.details(),
+            Click::Details => self.screen.open(DETAILS),
             Click::ChooseProfile => {
                 self.choose_profile();
                 self.refresh();
             }
-            Click::Prepare => self.screen.prepare(),
+            Click::Prepare => self.screen.open(PREPARE),
             Click::Prepared => {
                 self.watch = Watch::default();
                 self.refresh_fully();
@@ -208,52 +214,17 @@ impl<S: Screen> Desk<S> {
         }
     }
 
-    /// Devolve o texto do resultado; vazio quando a pessoa desistiu.
-    fn operate(&mut self, command: Command) -> Result<String, String> {
+    /// Devolve o texto do resultado; `None` quando a pessoa desistiu.
+    fn operate(&mut self, command: Command) -> Result<Option<String>, String> {
         let profile = self.profile().map_err(|problem| problem.unwrap_or_else(|| "Escolha um perfil.".into()))?;
-        self.show_busy(command, "consultando o ambiente");
         let mut platform = self.platform(&profile)?;
-        let prepared = Prepared::new(command, platform.as_ref(), &profile)?;
-        if prepared.is_nothing() {
-            return Ok(text::NOTHING.into());
-        }
-        let mut consent = Consent::NotAsked;
-        if prepared.plan.needs_confirmation {
-            self.show_busy(command, "esperando a sua resposta");
-            if !self.screen.confirm_off(&text::plan(&prepared, LIMIT).join("\n")) {
-                return Ok(String::new());
-            }
-            consent = Consent::Seen;
-        }
-        let finish =
-            prepared.run(platform.as_mut(), consent, &mut |step| self.show_busy(command, &step.to_string()))?;
-        Ok(match finish {
-            Finish::Changed => text::CHANGED.into(),
-            Finish::Failed { error, .. } => format!("Não terminou: {error}."),
-            Finish::Done { memory } => {
-                let mut lines = vec![done(command).to_string()];
-                lines.extend(text::left_open(&prepared));
-                // Avisos do que não estava na pergunta: o "pause" não pergunta nada
-                if consent == Consent::NotAsked {
-                    lines.extend(text::warnings(&prepared, LIMIT));
-                }
-                lines.extend(memory.iter().flat_map(text::memory));
-                lines.join("\n")
-            }
-        })
+        operation::run(command, platform.as_mut(), &profile, LIMIT, self)
     }
 
-    fn show_busy(&mut self, command: Command, step: &str) {
-        let headline = format!("{}: {step}", doing(command));
+    fn show_busy(&mut self, headline: String) {
         let opens_with_windows = self.shown.as_ref().is_some_and(|menu| menu.opens_with_windows);
         let face = self.shown.as_ref().map_or(Face::Off, |menu| menu.face);
         self.show(Menu { face, headline, notes: vec![], ready: true, busy: true, opens_with_windows });
-    }
-
-    fn details(&mut self) {
-        let text = self.status();
-        self.screen.tell(&text);
-        self.refresh();
     }
 
     /// Para quando não há onde mostrar o ícone: explica e, já que a pessoa abriu o Workmode, mostra o estado.
@@ -286,10 +257,8 @@ impl<S: Screen> Desk<S> {
         self.watch = Watch::default();
     }
 
-    /// Relido a cada uso, para valer o que está no arquivo agora. `Err(None)` é nunca ter escolhido.
     fn profile(&self) -> Result<Profile, Option<String>> {
-        let path = settings::load(&self.settings).ok_or(None)?;
-        workmode_platform::load_profile(&path).map_err(|error| Some(first_line(&error)))
+        read_profile(&self.settings).map(|(_, profile)| profile)
     }
 
     fn platform(&self, profile: &Profile) -> Result<Box<dyn Platform>, String> {
@@ -297,20 +266,21 @@ impl<S: Screen> Desk<S> {
     }
 }
 
-fn doing(command: Command) -> &'static str {
-    match command {
-        Command::On => "Ligando",
-        Command::Pause => "Pausando",
-        Command::Off => "Desligando",
+impl<S: Screen> Asker for Desk<S> {
+    fn progress(&mut self, text: &str) {
+        self.show_busy(text.into());
+    }
+
+    fn confirm(&mut self, lines: &[String]) -> bool {
+        self.screen.confirm_off(&lines.join("\n"))
     }
 }
 
-fn done(command: Command) -> &'static str {
-    match command {
-        Command::On => "Ambiente ligado.",
-        Command::Pause => "Ambiente pausado.",
-        Command::Off => "Ambiente desligado.",
-    }
+/// Relido a cada uso, para valer o que está no arquivo agora. `Err(None)` é nunca ter escolhido.
+pub fn read_profile(settings: &Path) -> Result<(PathBuf, Profile), Option<String>> {
+    let path = settings::load(settings).ok_or(None)?;
+    let profile = workmode_platform::load_profile(&path).map_err(|error| Some(first_line(&error)))?;
+    Ok((path, profile))
 }
 
 fn headline(state: &str, usage: &Usage) -> String {
@@ -318,7 +288,7 @@ fn headline(state: &str, usage: &Usage) -> String {
     format!("{state} · {what} {} GB · livres {} GB", gigabytes(used), gigabytes(usage.available_mb))
 }
 
-fn gigabytes(megabytes: u64) -> String {
+pub fn gigabytes(megabytes: u64) -> String {
     format!("{:.1}", megabytes as f64 / 1024.0).replace('.', ",")
 }
 

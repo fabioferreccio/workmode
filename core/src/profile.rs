@@ -33,6 +33,14 @@ pub enum Mode {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Wsl {
     pub distro: String,
+    /// Limite da VM, como "12GB".
+    pub memory: String,
+}
+
+impl Wsl {
+    pub fn memory_mb(&self) -> Option<u64> {
+        Some(self.memory.strip_suffix("GB")?.parse::<u64>().ok()? * 1024)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]

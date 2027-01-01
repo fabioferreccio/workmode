@@ -13,6 +13,7 @@ use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use workmode_bandeja::desk::{Click, Desk, Face, Menu, OPEN_AT_LOGIN, Screen};
+use workmode_bandeja::details::{CHANGED, DETAILS, Details};
 use workmode_bandeja::pane::{Page, Pane};
 use workmode_bandeja::settings;
 use workmode_bandeja::wizard::{self, PREPARE, RESUME, Wizard};
@@ -28,8 +29,36 @@ const REFRESH: Duration = Duration::from_secs(60);
 
 /// Abertura que vem depois da preparação: atualiza a bandeja que já existe, sem aviso.
 const PREPARED: &str = "--preparado";
-/// Nome interno da única janela.
-const WINDOW: &str = "preparar";
+/// Nome interno da janela: cada processo só tem uma.
+const WINDOW: &str = "janela";
+
+/// O que muda de uma janela para outra.
+#[derive(Clone, Copy)]
+struct Kind {
+    title: &'static str,
+    /// Outro nome para cada uma, para a bandeja e as janelas não se tomarem por uma segunda abertura uma da outra.
+    identifier: &'static str,
+    /// Com a barra de tarefas, cabem em telas de 768 pixels de altura.
+    size: (f64, f64),
+    smallest: (f64, f64),
+    /// O que fazer em um terminal se ela não abrir.
+    instead: &'static str,
+}
+
+const PREPARATION: Kind = Kind {
+    title: "Preparar este computador",
+    identifier: "dev.workmode.preparar",
+    size: (560.0, 600.0),
+    smallest: (480.0, 500.0),
+    instead: "workmode setup",
+};
+const DETAILS_WINDOW: Kind = Kind {
+    title: "Workmode — Detalhes",
+    identifier: "dev.workmode.detalhes",
+    size: (520.0, 580.0),
+    smallest: (460.0, 480.0),
+    instead: "workmode status",
+};
 
 struct Tray {
     app: AppHandle,
@@ -39,12 +68,28 @@ struct Tray {
 /// Para outra abertura do programa falar com a bandeja.
 struct Clicks(Mutex<Sender<Click>>);
 
-/// Respostas da página, para o `wizard`.
+/// Respostas da página.
 struct Answers(Mutex<Sender<Value>>);
 
 pub fn run() {
     let asked = |argument: &str| std::env::args().any(|arg| arg == argument);
-    if asked(PREPARE) || asked(RESUME) { window(asked(RESUME)) } else { tray() }
+    if asked(PREPARE) || asked(RESUME) {
+        window(PREPARATION, move |app, pane, settings| {
+            Wizard::new(pane, wizard::Real, settings.clone()).run(asked(RESUME));
+            // Mostra o que mudou na bandeja que está aberta ou, se não houver, abre uma
+            if settings::load(&settings).is_some() {
+                start(app, PREPARED);
+            }
+        });
+    } else if asked(DETAILS) {
+        window(DETAILS_WINDOW, |app, pane, settings| {
+            let starter = app.clone();
+            let start = Box::new(move |argument: &str| start(&starter, argument));
+            Details::new(pane, Box::new(workmode_platform::open), settings, start).run();
+        });
+    } else {
+        tray();
+    }
 }
 
 fn context() -> tauri::Context {
@@ -55,7 +100,7 @@ fn tray() {
     tauri::Builder::default()
         // Precisa ser o primeiro plugin
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {
-            if args.iter().any(|arg| arg == PREPARED) {
+            if args.iter().any(|arg| arg == PREPARED || arg == CHANGED) {
                 app.state::<Clicks>().0.lock().expect("ninguém para no meio").send(Click::Prepared).ok();
             } else {
                 say(app, "O Workmode já está na bandeja do sistema.");
@@ -63,6 +108,11 @@ fn tray() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            // Era só um aviso, e não há bandeja para recebê-lo
+            if std::env::args().any(|arg| arg == CHANGED) {
+                app.handle().exit(0);
+                return Ok(());
+            }
             let (send, clicks) = channel();
             let settings = app.path().app_config_dir()?.join("bandeja.json");
             app.manage(Clicks(Mutex::new(send.clone())));
@@ -118,14 +168,11 @@ fn start(app: &AppHandle, argument: &str) {
     }
 }
 
-/// A janela de preparação, em um processo só dela: ao terminar, toda a memória da página volta, o que não acontece quando a janela é
-/// da bandeja.
-fn window(resume: bool) {
+/// Uma janela, em um processo só dela: ao terminar, toda a memória da página volta, o que não acontece quando a janela é da bandeja.
+fn window(kind: Kind, run: impl FnOnce(&AppHandle, Pane<Window>, PathBuf) + Send + 'static) {
     let (send, messages) = channel();
     let mut context = context();
-    let settings_folder = context.config().identifier.clone();
-    // Outro nome, para a bandeja e a janela não se tomarem por uma segunda abertura uma da outra
-    context.config_mut().identifier = "dev.workmode.preparar".into();
+    let settings_folder = std::mem::replace(&mut context.config_mut().identifier, kind.identifier.into());
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(window) = app.get_webview_window(WINDOW) {
@@ -141,7 +188,7 @@ fn window(resume: bool) {
             let settings = app.path().config_dir()?.join(settings_folder).join("bandeja.json");
             // Diálogo e perguntas ao sistema demoram: fora da thread que desenha
             thread::spawn(move || {
-                let opened = workmode_platform::supported().and_then(|()| open_window(&app));
+                let opened = workmode_platform::supported().and_then(|()| open_window(&app, kind));
                 let window = match opened {
                     Ok(window) => window,
                     Err(text) => {
@@ -158,12 +205,7 @@ fn window(resume: bool) {
                         send.send(serde_json::json!({ "kind": "close" })).ok();
                     }
                 });
-                let pane = Pane::new(Window(window), messages, closed);
-                Wizard::new(pane, wizard::Real, settings.clone()).run(resume);
-                // Mostra o que mudou na bandeja que está aberta ou, se não houver, abre uma
-                if settings::load(&settings).is_some() {
-                    start(&app, PREPARED);
-                }
+                run(&app, Pane::new(Window(window), messages, closed), settings);
                 app.exit(0);
             });
             Ok(())
@@ -178,24 +220,23 @@ fn window(resume: bool) {
         });
 }
 
-fn open_window(app: &AppHandle) -> Result<WebviewWindow, String> {
+fn open_window(app: &AppHandle, kind: Kind) -> Result<WebviewWindow, String> {
     let window = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
-        .title("Preparar este computador")
-        // Com a barra de tarefas, cabe em telas de 768 pixels de altura
-        .inner_size(560.0, 600.0)
-        .min_inner_size(480.0, 500.0)
+        .title(kind.title)
+        .inner_size(kind.size.0, kind.size.1)
+        .min_inner_size(kind.smallest.0, kind.smallest.1)
         .center()
         // Só aparece com a página criada: no Windows, fechar antes disso prenderia o programa, e a janela não abriria de novo
         .visible(false)
         .build()
         .map_err(|e| {
-            format!("Não foi possível abrir a janela: {e}\n\nEm um terminal, \"workmode setup\" faz o mesmo.")
+            format!("Não foi possível abrir a janela: {e}\n\nEm um terminal, \"{}\" faz o mesmo.", kind.instead)
         })?;
     window.show().and_then(|()| window.set_focus()).ok();
     Ok(window)
 }
 
-/// A única coisa que a página pode pedir. Quem decide o que fazer com o pedido é o `wizard`.
+/// A única coisa que a página pode pedir. Quem decide o que fazer com o pedido é o módulo de cada janela.
 #[tauri::command]
 fn pedir(pedido: Value, answers: tauri::State<Answers>) {
     answers.0.lock().expect("ninguém para no meio").send(pedido).ok();
@@ -361,8 +402,8 @@ impl Screen for Tray {
         pick(&self.app)
     }
 
-    fn prepare(&self) {
-        start(&self.app, PREPARE);
+    fn open(&self, window: &str) {
+        start(&self.app, window);
     }
 
     fn opens_with_windows(&self) -> bool {

@@ -1,4 +1,4 @@
-use crate::Profile;
+use crate::{Command, Profile};
 use serde::Serialize;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -17,6 +17,17 @@ pub enum State {
     Off,
     On,
     Paused,
+}
+
+impl State {
+    /// As ações que fazem sentido agora. O menu e as janelas mostram só estas (decisão 0019).
+    pub fn offers(self) -> &'static [Command] {
+        match self {
+            Self::On => &[Command::Pause, Command::Off],
+            Self::Paused => &[Command::On, Command::Off],
+            Self::Off => &[Command::On],
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -99,7 +110,7 @@ impl Snapshot {
             Distro::Running => {
                 if !self.held {
                     notes.push(format!(
-                        "nada mantém a distro {distro} ligada: ela pode parar ao fechar o último terminal; o \"on\" resolve"
+                        "nada mantém a distro {distro} ligada: ela pode parar ao fechar o último terminal; ligar o ambiente resolve"
                     ));
                 }
                 // Sem nenhum contêiner, o estado já é "pausado"
@@ -115,7 +126,9 @@ impl Snapshot {
                 }
                 if state != State::Off {
                     let missing = profile.lifecycle.user_services.iter().filter(|name| !self.services.contains(name));
-                    notes.extend(missing.map(|name| format!("o serviço {name} não está rodando; o \"on\" o liga")));
+                    notes.extend(
+                        missing.map(|name| format!("o serviço {name} não está rodando; ligar o ambiente resolve")),
+                    );
                 }
             }
         }
@@ -124,7 +137,7 @@ impl Snapshot {
                 notes.push(format!("a VM do WSL segue ligada por outra distro ({})", self.other_distros.join(", ")));
             }
             if !self.models.is_empty() {
-                notes.push("há modelo do Ollama na memória; o \"off\" o descarrega".into());
+                notes.push("há modelo do Ollama na memória; ele sai sozinho depois de um tempo sem uso, ou na hora com \"workmode off\"".into());
             }
         }
         notes
@@ -133,7 +146,7 @@ impl Snapshot {
     fn missing_services(&self, profile: &Profile) -> Vec<String> {
         let is_up = |file: &&String| self.containers.iter().any(|c| c.compose_file.as_ref() == Some(*file));
         let missing = profile.lifecycle.compose_files.iter().filter(|file| !is_up(file));
-        missing.map(|file| format!("os serviços de {file} não estão rodando; o \"on\" os sobe")).collect()
+        missing.map(|file| format!("os serviços de {file} não estão rodando; ligar o ambiente resolve")).collect()
     }
 }
 
@@ -142,6 +155,8 @@ impl Snapshot {
 pub struct Usage {
     /// Memória disponível no sistema hospedeiro. É a medida que decide a meta (decisão 0006).
     pub available_mb: u64,
+    /// Memória total do computador.
+    pub total_mb: u64,
     pub vm_resident_mb: u64,
     pub vm_private_mb: u64,
     /// Soma dos contêineres. Só no Linux nativo, onde não há VM.
@@ -180,6 +195,12 @@ mod tests {
         Container { name: "x".into(), compose_file: Some(file.into()) }
     }
 
+    #[test]
+    fn cada_estado_so_oferece_o_que_cabe_nele() {
+        assert_eq!(State::On.offers(), [Command::Pause, Command::Off]);
+        assert_eq!(State::Paused.offers(), [Command::On, Command::Off]);
+        assert_eq!(State::Off.offers(), [Command::On]);
+    }
     #[test]
     fn ambiente_inteiro_desligado_ligado_ou_pausado_nao_tem_observacao() {
         assert_eq!(notes(|_| {}, 0), "");

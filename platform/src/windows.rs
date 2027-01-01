@@ -14,10 +14,11 @@ const VM_STOP_LIMIT: Duration = Duration::from_secs(120);
 
 /// Memória disponível e memória da VM, em MB. São as mesmas medidas da Fase 0 (`tests/fase-0/provas.ps1`).
 const MEASURE: &str = "$ErrorActionPreference = 'Stop'; \
-    $free = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1KB; \
+    $system = Get-CimInstance Win32_OperatingSystem; \
     $vm = @(Get-Process vmmemWSL -ErrorAction SilentlyContinue); \
     $sum = { param($name) ($vm | Measure-Object $name -Sum).Sum / 1MB }; \
-    '{0} {1} {2}' -f [int]$free, [int](& $sum WorkingSet64), [int](& $sum PrivateMemorySize64)";
+    '{0} {1} {2} {3}' -f [int]($system.FreePhysicalMemory / 1KB), [int](& $sum WorkingSet64), [int](& $sum PrivateMemorySize64), \
+    [int]($system.TotalVisibleMemorySize / 1KB)";
 
 pub struct Windows<S> {
     system: S,
@@ -157,11 +158,15 @@ impl<S: System> Platform for Windows<S> {
         let text = String::from_utf8_lossy(&output.stdout);
         let numbers: Vec<u64> = text.split_whitespace().filter_map(|word| word.parse().ok()).collect();
         match numbers[..] {
-            [available_mb, vm_resident_mb, vm_private_mb] if output.code == 0 => {
-                Ok(Usage { available_mb, vm_resident_mb, vm_private_mb, containers_mb: None })
+            [available_mb, vm_resident_mb, vm_private_mb, total_mb] if output.code == 0 => {
+                Ok(Usage { available_mb, total_mb, vm_resident_mb, vm_private_mb, containers_mb: None })
             }
             _ => Err(format!("não foi possível medir a memória: {}", reason(&output))),
         }
+    }
+
+    fn model_sizes(&self) -> Vec<(String, u64)> {
+        common::model_sizes(&self.system, self.ollama_port)
     }
 
     fn measure_after_off(&self) -> Result<Usage, String> {

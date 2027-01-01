@@ -7,14 +7,14 @@ Describe 'medição de memória' {
         if ($fonte -notmatch '(?s)const MEASURE: &str = "(.*?)";') { throw 'MEASURE não encontrado em windows.rs' }
         # No Rust, "\" no fim da linha emenda com a próxima
         $script:Medir = [scriptblock]::Create(($Matches[1] -replace '\\\r?\n\s*', ''))
-        Mock Get-CimInstance { [pscustomobject]@{ FreePhysicalMemory = 8192000 } }
+        Mock Get-CimInstance { [pscustomobject]@{ FreePhysicalMemory = 8192000; TotalVisibleMemorySize = 32768000 } }
     }
     It 'soma a memória da VM ligada' {
         Mock Get-Process { [pscustomobject]@{ WorkingSet64 = 2200MB; PrivateMemorySize64 = 3000MB } }
-        & $script:Medir | Should -Be '8000 2200 3000'
+        & $script:Medir | Should -Be '8000 2200 3000 32000'
     }
     It 'devolve zero com a VM parada' {
         Mock Get-Process { }
-        & $script:Medir | Should -Be '8000 0 0'
+        & $script:Medir | Should -Be '8000 0 0 32000'
     }
 }
