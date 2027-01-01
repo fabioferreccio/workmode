@@ -68,6 +68,11 @@ pub struct Reclaimed {
 }
 
 impl Reclaimed {
+    /// Tudo ficou de fora: dizer que liberou seria falso.
+    pub fn nothing(&self) -> bool {
+        self.steps.iter().all(|outcome| outcome.status == Status::Skipped)
+    }
+
     pub fn failed(&self) -> bool {
         self.steps.iter().any(|outcome| outcome.status == Status::Failed)
     }

@@ -268,7 +268,11 @@ fn reclaim(options: &Options, platform: &mut dyn Platform, out: &mut dyn Write) 
     }
     let result = reclaim::run(platform, &mut |step| say(vec![format!("-> {step}")]))?;
     say(text::reclaimed(&result, native));
-    let mut report = Report::new(if result.failed() { Outcome::Failed } else { Outcome::Done });
+    let mut report = Report::new(match () {
+        () if result.failed() => Outcome::Failed,
+        () if result.nothing() => Outcome::Nothing,
+        () => Outcome::Done,
+    });
     if result.failed() {
         report.error = Some("parte da liberação falhou; o resto foi feito, e repetir é seguro".into());
     }

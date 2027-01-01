@@ -256,7 +256,7 @@ fn liberar_so_descarrega_modelos_e_solta_o_cache_sem_pedir_senha() {
         let result = reclaim::run(&mut linux, &mut |_| {}).unwrap();
         let cache = if sudo { Status::Done } else { Status::Skipped };
         assert_eq!(result.steps.iter().map(|step| step.status).collect::<Vec<_>>(), [Status::Done, cache]);
-        assert!(!result.failed() && result.before.is_some() && result.after.is_some());
+        assert!(!result.failed() && !result.nothing() && result.before.is_some() && result.after.is_some());
         let lines = text::reclaimed(&result, true).join("\n");
         assert_eq!(lines.contains("que o Workmode não pede"), !sudo, "{lines}");
         assert!(lines.contains("Modelo descarregado: bge-m3:latest.") && !lines.contains("VM"), "{lines}");
