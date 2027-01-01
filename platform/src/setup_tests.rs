@@ -40,6 +40,9 @@ impl System for Fake {
     fn ollama(&self, _: u16, _: &str, _: &str, _: &str) -> Result<Option<String>, String> {
         Ok(self.ollama.map(String::from))
     }
+    fn trim_apps(&self) -> Result<usize, String> {
+        Err("não usado".into())
+    }
     fn lock(&self) -> Result<Lock, String> {
         Ok(Box::new(()))
     }

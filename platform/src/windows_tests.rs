@@ -3,7 +3,8 @@
 use super::*;
 use std::cell::RefCell;
 use std::rc::Rc;
-use workmode_core::{Command, Look, State, Watch, plan};
+use workmode_core::reclaim::{self, Status};
+use workmode_core::{Command, Look, State, Watch, plan, text};
 
 const IDLE: &str = "1 0 ? /sbin/init\n";
 const BUSY: &str = "1 0 ? /sbin/init\n5 1 ? /usr/bin/dockerd\n8 7 pts/0 -bash\n9 8 pts/0 claude\n";
@@ -79,6 +80,7 @@ impl System for Fake {
                     ["cat", "/proc/meminfo"] => {
                         ok("Buffers: 0 kB\nCached: 2048000 kB\nSReclaimable: 0 kB\nShmem: 1024000 kB\n")
                     }
+                    ["sync"] => ok(""),
                     ["docker", "stats", ..] => ok("db|1.5GiB / 15GiB\n"),
                     ["ps", ..] if machine.clock < machine.held_at => ok(IDLE),
                     ["ps", ..] => ok(machine.processes.clone()),
@@ -109,6 +111,14 @@ impl System for Fake {
                     }
                     _ => panic!("comando inesperado: {command:?}"),
                 }
+            }
+            ("wsl.exe", ["-d", "Ubuntu", "-u", "root", "--cd", "/", "--exec", "/usr/sbin/sysctl", "-w", value]) => {
+                assert!(machine.running.contains(&"Ubuntu"), "entrar na distro parada a ligaria");
+                if *value == "vm.drop_caches=3" {
+                    machine.vm_stops_at = machine.clock + Duration::from_secs(5);
+                    machine.memory = "12000 1200 1300 32000";
+                }
+                ok("")
             }
             ("wsl.exe", ["--terminate", distro]) => {
                 machine.running.retain(|name| name != distro);
@@ -144,6 +154,11 @@ impl System for Fake {
             machine.ollama = Some(r#"{"models":[]}"#.into());
         }
         Ok(machine.ollama.clone())
+    }
+    fn trim_apps(&self) -> Result<usize, String> {
+        let mut machine = self.0.borrow_mut();
+        machine.calls.push("enxugar".into());
+        if machine.fails_on == "enxugar" { Err("acesso negado".into()) } else { Ok(14) }
     }
     fn lock(&self) -> Result<Lock, String> {
         Ok(Box::new(()))
@@ -254,6 +269,56 @@ fn ranking_mostra_o_ambiente_e_os_aplicativos_sem_repetir_a_vm() {
             "{fails_on}"
         );
     }
+}
+#[test]
+fn liberar_nao_fecha_nada_e_espera_a_vm_devolver_a_memoria() {
+    let (mut windows, shared) = start(Machine {
+        running: vec!["Ubuntu"],
+        processes: BUSY.into(),
+        containers: "db|/srv/compose.yaml\n".into(),
+        ollama: Some(MODEL.into()),
+        memory: "6000 2200 3000 32000",
+        ..machine()
+    });
+    let result = reclaim::run(&mut windows, &mut |_| {}).unwrap();
+    assert!(result.steps.iter().all(|step| step.status == Status::Done), "{result:?}");
+    assert_eq!(result.steps.last().unwrap().apps, Some(14));
+    let memory = |usage: Option<Usage>| (usage.unwrap().vm_resident_mb, usage.unwrap().available_mb);
+    assert_eq!((memory(result.before), memory(result.after)), ((2200, 6000), (1200, 12000)));
+    let text = text::reclaimed(&result, false).join("\n");
+    for line in [
+        "Memória da VM: 2200 MB -> 1200 MB (-1000 MB)",
+        "Memória livre no PC: 6000 MB -> 12000 MB (+6000 MB)",
+        "14 aplicativos enxugados.",
+        "voltam quando eles as usam",
+    ] {
+        assert!(text.contains(line), "{line}: {text}");
+    }
+    let machine = shared.borrow();
+    assert_eq!((machine.containers.as_str(), machine.running.len()), ("db|/srv/compose.yaml\n", 1));
+    for word in ["stop", "kill", "--terminate", "--shutdown"] {
+        assert!(!machine.calls.iter().any(|call| call.contains(word)), "{word}: {:?}", machine.calls);
+    }
+}
+#[test]
+fn liberar_com_a_distro_parada_nao_a_liga_e_uma_falha_nao_impede_o_resto() {
+    let (mut windows, shared) = start(machine());
+    let result = reclaim::run(&mut windows, &mut |_| {}).unwrap();
+    assert_eq!(result.steps.len(), 1);
+    assert!(shared.borrow().running.is_empty());
+    assert!(matches!(windows.reclaim(&Step::DropCaches), Ok(Answer::Skipped(_))));
+    assert!(shared.borrow().running.is_empty());
+
+    for fails_on in ["drop_caches", "enxugar", "sync"] {
+        let (mut windows, _) = start(Machine { running: vec!["Ubuntu"], fails_on, ..machine() });
+        let result = reclaim::run(&mut windows, &mut |_| {}).unwrap();
+        let done = result.steps.iter().filter(|step| step.status == Status::Done).count();
+        assert!(result.failed() && done == 1, "{fails_on}: {result:?}");
+        assert!(text::reclaimed(&result, false).iter().any(|line| line.starts_with("Falha ao")));
+    }
+    // O kernel que não junta os pedaços livres só devolve menos
+    let (mut windows, _) = start(Machine { running: vec!["Ubuntu"], fails_on: "compact_memory", ..machine() });
+    assert!(!reclaim::run(&mut windows, &mut |_| {}).unwrap().failed());
 }
 #[test]
 fn ranking_com_a_distro_parada_nao_a_liga() {

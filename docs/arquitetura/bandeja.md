@@ -189,7 +189,7 @@ direto. O executável **não foi rodado**.
 | Compila para Windows a partir do contêiner atual? | Sim, para `x86_64-pc-windows-gnu`: 1 min 14 s em release, 12,7 MB |
 | O executável basta? | Não: nesse alvo ele sai com um `WebView2Loader.dll` (161 KB), que deve ir na mesma pasta |
 | Compila para Linux no contêiner atual? | Na Fase 3, não: pedia as bibliotecas do GTK. Desde a Fase 5, sim |
-| `unsafe_code = "forbid"` continua valendo? | Sim |
+| `unsafe_code = "forbid"` continua valendo? | Sim, menos em `platform/src/trim.rs` ([decisão 0020](../decisoes/0020-liberar-memoria-sem-fechar-nada.md)) |
 | Versão mínima do Rust | O Tauri 2.13.1 pede 1.92, e o projeto passou a declarar o mesmo. O contêiner usa 1.99.1 |
 | Dependências | 422 pacotes no `Cargo.lock` do teste. O do projeto passou de cerca de 20 para 430 |
 

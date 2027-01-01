@@ -2,6 +2,7 @@
 
 use crate::cycle::{Memory, Prepared};
 use crate::plan::count;
+use crate::reclaim::{Outcome, Reclaimed, Status, Step};
 use crate::setup::{End, Found, Item, Report, shown};
 use crate::{Action, Command, Distro, Heavy, Profile, Ranking, Snapshot, State, Usage};
 
@@ -52,6 +53,58 @@ pub fn ranking(ranking: &Ranking, native: bool) -> Vec<String> {
     add(if native { "no resto do computador" } else { "no Windows, fora do WSL" }, &ranking.computer);
     lines.extend(ranking.cache_mb.map(|mb| format!("Cache do Linux que pode ser liberado: cerca de {mb} MB")));
     lines.extend(ranking.problems.iter().map(|problem| attention(problem)));
+    lines
+}
+
+/// Aparece antes e depois de liberar: enxugar não é o mesmo que ter a memória de volta.
+pub const TRIM_NOTE: &str = "No Windows, as páginas paradas dos aplicativos vão para a espera ou para o arquivo de paginação e voltam quando eles \
+    as usam: por alguns instantes, eles podem ficar mais lentos. Já a memória do cache do Linux e dos modelos volta a ficar livre de fato.";
+pub const CACHE_NOTE: &str = "No Linux, o cache já conta como memória disponível: liberá-lo quase não muda esse número. O que volta de fato é a \
+    memória dos modelos.";
+
+pub fn reclaim_note(native: bool) -> &'static str {
+    if native { CACHE_NOTE } else { TRIM_NOTE }
+}
+
+pub fn reclaim_plan(steps: &[Step], native: bool) -> Vec<String> {
+    let mut lines = vec!["Será feito:".to_string()];
+    lines.extend(steps.iter().map(|step| format!("  - {step}")));
+    lines.push("Nenhum terminal, editor, agente, contêiner ou aplicativo é fechado.".into());
+    lines.push(reclaim_note(native).into());
+    lines
+}
+
+/// O que aconteceu em cada etapa, sem os números da memória.
+pub fn reclaim_steps(result: &Reclaimed) -> Vec<String> {
+    let line = |outcome: &Outcome| match (&outcome.reason, outcome.status) {
+        (Some(reason), Status::Skipped) => format!("Não foi feito: {}. Motivo: {reason}.", outcome.step),
+        (Some(reason), _) => format!("Falha ao {}: {reason}.", outcome.step),
+        (None, _) => match (&outcome.step, outcome.apps) {
+            (Step::UnloadModel { name }, _) => format!("Modelo descarregado: {name}."),
+            (Step::DropCaches, _) => "Cache do Linux liberado.".into(),
+            (Step::TrimApps, apps) => {
+                format!("{}.", count(apps.unwrap_or(0), "aplicativo enxugado", "aplicativos enxugados"))
+            }
+        },
+    };
+    result.steps.iter().map(line).collect()
+}
+
+pub fn reclaimed(result: &Reclaimed, native: bool) -> Vec<String> {
+    let mut lines = vec![];
+    if let Some((before, after)) = result.before.zip(result.after) {
+        let mut add = |title: &str, before: u64, after: u64| {
+            lines.push(format!("{title}: {before} MB -> {after} MB ({:+} MB)", after as i64 - before as i64));
+        };
+        if before.vm_resident_mb > 0 {
+            add("Memória da VM", before.vm_resident_mb, after.vm_resident_mb);
+        }
+        add("Memória livre no PC", before.available_mb, after.available_mb);
+    } else {
+        lines.push("Não foi possível medir a memória antes e depois.".into());
+    }
+    lines.extend(reclaim_steps(result));
+    lines.push(reclaim_note(native).into());
     lines
 }
 

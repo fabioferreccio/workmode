@@ -4,6 +4,7 @@ use super::*;
 use serde_json::Value;
 use std::cell::RefCell;
 use std::rc::Rc;
+use workmode_core::reclaim::Answer;
 use workmode_core::{Action, Container, Glance, Heavy, Lock, Session, SessionKind};
 
 const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../config/primary.example.json");
@@ -12,6 +13,7 @@ struct World {
     snapshot: Snapshot,
     available_mb: u64,
     done: Vec<Action>,
+    reclaimed: usize,
     /// Texto da ação que deve falhar.
     fails_on: &'static str,
     query_fails: bool,
@@ -58,6 +60,15 @@ impl Platform for Fake {
     fn lock(&self) -> Result<Lock, String> {
         if self.0.borrow().locked { Err("outra operação em andamento".into()) } else { Ok(Box::new(())) }
     }
+    fn reclaim(&mut self, step: &reclaim::Step) -> Result<Answer, String> {
+        let mut world = self.0.borrow_mut();
+        if !world.fails_on.is_empty() && step.to_string().contains(world.fails_on) {
+            return Err("tempo esgotado".into());
+        }
+        world.available_mb += 1000;
+        world.reclaimed += 1;
+        Ok(Answer::Done(14))
+    }
     fn execute(&mut self, action: &Action) -> Result<(), String> {
         let mut world = self.0.borrow_mut();
         if !world.fails_on.is_empty() && action.to_string().contains(world.fails_on) {
@@ -98,6 +109,7 @@ fn world(distro: Distro) -> Rc<RefCell<World>> {
         snapshot,
         available_mb: 8000,
         done: vec![],
+        reclaimed: 0,
         fails_on: "",
         query_fails: false,
         measure_fails: false,
@@ -188,6 +200,43 @@ fn status_mostra_estado_consumo_e_inventario_sem_alterar() {
     assert!(out.contains("Atenção: nada mantém a distro Ubuntu ligada"));
     assert_eq!(report["notes"].as_array().unwrap().len(), 1);
     assert!(world.borrow().done.is_empty());
+}
+#[test]
+fn reclaim_mostra_antes_e_depois_sem_perguntar_nem_fechar_nada() {
+    let world = busy();
+    let (code, out, _) = cli(&world, "reclaim --dry-run", &mut no_terminal);
+    assert!(code == 2 && world.borrow().reclaimed == 0, "{out}");
+    for text in
+        ["descarregar o modelo bge-m3:latest", "cache do Linux", "enxugar", "é fechado", "voltam quando", "Simulação"]
+    {
+        assert!(out.contains(text), "{text}: {out}");
+    }
+    let (code, report) = json(&world, "reclaim --dry-run");
+    assert_eq!((code, report["reclaimPlan"].as_array().unwrap().len()), (2, 3));
+    let (code, out, _) = cli(&world, "reclaim", &mut |_| panic!("não pergunta"));
+    assert!(code == 0 && out.contains("Memória livre no PC: 8000 MB -> 11000 MB (+3000 MB)"), "{out}");
+    let (code, report) = json(&world, "reclaim");
+    assert_eq!((code, &report["result"], &report["gainedMb"]), (0, &"done".into(), &3000.into()));
+    let result = &report["reclaim"];
+    assert_eq!((&result["before"]["availableMb"], &result["after"]["availableMb"]), (&11000.into(), &14000.into()));
+    assert_eq!(result["steps"][2], serde_json::json!({ "type": "trimApps", "status": "done", "apps": 14 }));
+    assert!(world.borrow().done.is_empty());
+}
+#[test]
+fn reclaim_que_falha_em_parte_diz_onde_e_respeita_a_trava() {
+    let world = busy();
+    world.borrow_mut().fails_on = "cache";
+    let (code, out, err) = cli(&world, "reclaim", &mut no_terminal);
+    assert!(
+        code == 1
+            && out.contains("Falha ao liberar o cache do Linux: tempo esgotado.")
+            && err.contains("o resto foi feito")
+    );
+    assert_eq!(world.borrow().reclaimed, 2);
+    world.borrow_mut().locked = true;
+    let (code, _, err) = cli(&world, "reclaim", &mut no_terminal);
+    assert!(code == 1 && err.contains("outra operação"));
+    assert_eq!(world.borrow().reclaimed, 2);
 }
 #[test]
 fn simulacao_mostra_o_plano_e_nao_altera_nem_com_yes() {

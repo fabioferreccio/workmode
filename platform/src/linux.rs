@@ -1,10 +1,11 @@
 //! O ambiente em um Linux instalado direto na máquina: Docker e Ollama, sem distro para ligar nem encerrar.
 
-use crate::common::{self, COMPOSE_LIMIT, DOCKER_LIMIT, DOCKER_VERSION, QUERY_LIMIT, reason};
+use crate::common::{self, COMPOSE_LIMIT, DOCKER_LIMIT, DOCKER_VERSION, DROP_CACHES, QUERY_LIMIT, SYNC_LIMIT, reason};
 use crate::system::{Output, System};
 use std::time::Duration;
 use workmode_core::inventory;
 use workmode_core::ranking::{self, Resident};
+use workmode_core::reclaim::{Answer, Step};
 use workmode_core::{Action, Container, Distro, Glance, Lock, Platform, Profile, Ranking, Snapshot, Usage};
 
 /// O systemd dá 90 s, por padrão, para um serviço ligar ou parar.
@@ -127,6 +128,20 @@ impl<S: System> Linux<S> {
         }
     }
 
+    /// O "-n" nunca pergunta a senha: sem a permissão já dada, desiste na hora.
+    fn drop_caches(&self) -> Result<Answer, String> {
+        self.text(&["sync"], SYNC_LIMIT)?;
+        let done = self.exec(&[&["sudo", "-n"][..], &DROP_CACHES].concat(), QUERY_LIMIT);
+        if done.is_ok_and(|output| output.code == 0) {
+            return Ok(Answer::Done(1));
+        }
+        Ok(Answer::Skipped(
+            "exige a senha de administrador, que o Workmode não pede. Não faz falta: o Linux já conta esse cache como \
+             memória disponível e o devolve a quem precisar"
+                .into(),
+        ))
+    }
+
     fn wait_docker(&self) -> Result<(), String> {
         let version = || self.exec(&DOCKER_VERSION, QUERY_LIMIT);
         // Sem o programa ou sem permissão, esperar não resolve
@@ -188,6 +203,14 @@ impl<S: System> Platform for Linux<S> {
 
     fn lock(&self) -> Result<Lock, String> {
         self.system.lock()
+    }
+
+    fn reclaim(&mut self, step: &Step) -> Result<Answer, String> {
+        match step {
+            Step::UnloadModel { name } => common::unload_idle(&self.system, self.profile.ollama.port, name),
+            Step::DropCaches => self.drop_caches(),
+            Step::TrimApps => Err("só existe no Windows".into()),
+        }
     }
 
     fn execute(&mut self, action: &Action) -> Result<(), String> {
