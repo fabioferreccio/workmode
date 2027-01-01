@@ -70,7 +70,8 @@ jobs:
       - name: Abrir o que foi empacotado
         run: |
           version=$(tr -d '\r' < VERSION)
-          unzip -q "saida/workmode-$version-windows-x64.zip" -d teste
+          # Sem unzip: o Windows do GitHub não traz o programa
+          python -m zipfile -e "saida/workmode-$version-windows-x64.zip" teste
           [ "$("teste/workmode-$version/workmode.exe" --version | tr -d '\r')" = "workmode $version" ]
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: pacote-windows, path: saida/*, if-no-files-found: error }
