@@ -49,10 +49,31 @@ foreach ($round in @('instala') + (1..5 | ForEach-Object { "instala por cima ($_
 Assert ((Get-ItemPropertyValue $uninstallKey DisplayVersion) -eq $Version) 'aparece em Aplicativos instalados'
 foreach ($file in 'workmode-bandeja.exe', 'LICENSE.txt', 'LICENCAS-DE-TERCEIROS.txt', 'setup\setup.ps1') { Assert (Test-Path "$folder\$file") $file }
 
+# A janela de preparação abre de verdade, com a página, e termina inteira. Sem perfil salvo, só mostra a primeira tela
+Remove-Item $settings
+$window = Start-Process "$folder\workmode-bandeja.exe" '--preparar' -PassThru
+for ($i = 0; $i -lt 60 -and -not $window.MainWindowHandle; $i++) { Start-Sleep -Milliseconds 500; $window.Refresh() }
+Assert ($window.MainWindowTitle -eq 'Preparar este computador') 'a janela de preparação abre'
+Start-Sleep 5
+$page = @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object CommandLine -match 'dev\.workmode\.preparar')
+Assert ($page.Count -gt 0) 'a página dela carrega'
+[void]$window.CloseMainWindow()
+Assert ($window.WaitForExit(20000)) 'fechar a janela encerra o programa'
+for ($i = 0; $i -lt 40 -and @($page | Where-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }); $i++) { Start-Sleep -Milliseconds 500 }
+Assert (-not @($page | Where-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue })) 'nenhum processo da página fica'
+Assert (-not (Get-Process workmode-bandeja -ErrorAction SilentlyContinue)) 'sem perfil, não sobra bandeja aberta'
+Set-Content $settings '{"profile":"C:\\perfil.json"}'
+./tests/preparacao-no-windows.ps1 "$folder\workmode.exe"
+$runOnce = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'
+if (-not (Test-Path $runOnce)) { New-Item $runOnce | Out-Null }
+Set-ItemProperty $runOnce WorkmodePreparar 'teste'
+
 Wait-Free 'desinstala'
 Assert ((Invoke-Silent "$folder\uninstall.exe") -eq 0) 'desinstala'
 for ($i = 0; $i -lt 30 -and (Test-Path $folder); $i++) { Start-Sleep 1 }
 Assert (-not (Test-Path $folder)) 'a pasta do programa some'
 Assert (-not (Test-Path $uninstallKey)) 'some de Aplicativos instalados'
 Assert-Path $original 'PATH volta ao que era'
+Assert ($null -eq (Get-Item $runOnce).GetValue('WorkmodePreparar')) 'a continuação agendada some'
+Assert (Test-Path "$env:USERPROFILE\.workmode\perfil.json") 'o perfil criado fica'
 Assert (Test-Path $settings) 'a preferência fica, porque ninguém pediu para apagar'

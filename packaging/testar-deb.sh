@@ -64,6 +64,14 @@ ABRIR
     runuser -u pessoa -- env HOME=/tmp/pessoa XDG_RUNTIME_DIR=/tmp/pessoa timeout 60 \
       dbus-run-session -- xvfb-run -a bash /tmp/abrir > /tmp/bandeja 2>&1 || { cat /tmp/bandeja; fail "abrir a bandeja"; }
 
+    # Sem perfil salvo, abre a janela de preparação. Dentro do WSL, a recusa usa o outro título
+    if [ -e /tmp/pessoa/.config/dev.workmode.bandeja/bandeja.json ]; then
+      rm /tmp/pessoa/.config/dev.workmode.bandeja/bandeja.json
+      sed -i "s/\"Workmode/\"Preparar este computador/" /tmp/abrir
+      runuser -u pessoa -- env HOME=/tmp/pessoa XDG_RUNTIME_DIR=/tmp/pessoa WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 timeout 60 \
+        dbus-run-session -- xvfb-run -a bash /tmp/abrir > /tmp/bandeja 2>&1 || { cat /tmp/bandeja; fail "abrir a preparação"; }
+    fi
+
     quiet remove workmode; clean remover
     quiet install /pacote/workmode.deb
     quiet purge workmode; clean purge'

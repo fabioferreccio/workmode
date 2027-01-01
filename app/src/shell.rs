@@ -1,15 +1,20 @@
 //! A ligação com o Tauri: ícone, menu e diálogos. Nenhuma decisão aqui; elas estão em `desk`.
 
 use auto_launch::AutoLaunch;
+use serde_json::Value;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, channel};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 use tauri::menu::{CheckMenuItem, IsMenuItem, Menu as TrayMenu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
-use tauri::{AppHandle, Manager, RunEvent};
+use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use workmode_bandeja::desk::{Click, Desk, Menu, OPEN_AT_LOGIN, Screen};
+use workmode_bandeja::settings;
+use workmode_bandeja::wizard::{self, PREPARE, Page, RESUME, Wizard};
 use workmode_core::Command;
 
 const TITLE: &str = "Workmode";
@@ -20,38 +25,67 @@ const CONFIRM_OFF: &str = "Desligar";
 const AT_LOGIN: &str = "--ao-entrar";
 const REFRESH: Duration = Duration::from_secs(60);
 
+/// Abertura que vem depois da preparação: atualiza a bandeja que já existe, sem aviso.
+const PREPARED: &str = "--preparado";
+/// Nome interno da única janela.
+const WINDOW: &str = "preparar";
+
 struct Tray {
     app: AppHandle,
     icon: TrayIcon,
 }
 
+/// Para outra abertura do programa falar com a bandeja.
+struct Clicks(Mutex<Sender<Click>>);
+
+/// Respostas da página, para o `wizard`.
+struct Answers(Mutex<Sender<Value>>);
+
 pub fn run() {
+    let asked = |argument: &str| std::env::args().any(|arg| arg == argument);
+    if asked(PREPARE) || asked(RESUME) { window(asked(RESUME)) } else { tray() }
+}
+
+fn context() -> tauri::Context {
+    tauri::generate_context!()
+}
+
+fn tray() {
     tauri::Builder::default()
         // Precisa ser o primeiro plugin
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| say(app, "O Workmode já está na bandeja do sistema.")))
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            if args.iter().any(|arg| arg == PREPARED) {
+                app.state::<Clicks>().0.lock().expect("ninguém para no meio").send(Click::Prepared).ok();
+            } else {
+                say(app, "O Workmode já está na bandeja do sistema.");
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let (send, clicks) = channel();
+            let settings = app.path().app_config_dir()?.join("bandeja.json");
+            app.manage(Clicks(Mutex::new(send.clone())));
             let icon = TrayIconBuilder::new()
                 .icon(tauri::include_image!("icons/icon.png"))
                 .tooltip(TITLE)
                 .show_menu_on_left_click(true)
                 .on_menu_event(move |_, event| forward(event.id().as_ref(), &send))
                 .build(app)?;
-            let settings = app.path().app_config_dir()?.join("bandeja.json");
             let tray = Tray { app: app.handle().clone(), icon };
             // Consultas e diálogos demoram: fora da thread que desenha o menu
             thread::spawn(move || {
                 #[cfg(target_os = "linux")]
                 let app = tray.app.clone();
-                let mut desk = Desk::new(tray, Box::new(workmode_platform::open), settings);
+                let mut desk = Desk::new(tray, Box::new(workmode_platform::open), settings.clone());
                 #[cfg(target_os = "linux")]
                 {
                     let at_login = std::env::args().any(|arg| arg == AT_LOGIN);
                     let refusal = workmode_platform::supported().err();
                     if refusal.is_some() || !icons::wait(at_login) {
                         // Sem suporte ou sem ícone não há menu: ficar aberto só gastaria memória
-                        if !at_login {
+                        if refusal.is_none() && !at_login && settings::load(&settings).is_none() {
+                            start(&app, PREPARE);
+                        } else if !at_login {
                             let text = refusal.unwrap_or_else(|| desk.without_icon());
                             app.dialog().message(text).title(TITLE).blocking_show();
                         }
@@ -63,7 +97,7 @@ pub fn run() {
             });
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context())
         .expect("o Tauri não iniciou")
         .run(|_, event| {
             // Sem janela, fechar um diálogo não pode encerrar a bandeja; só o "Sair" encerra
@@ -73,6 +107,110 @@ pub fn run() {
         });
 }
 
+/// Abre outro processo do Workmode.
+fn start(app: &AppHandle, argument: &str) {
+    let child = std::env::current_exe().and_then(|program| std::process::Command::new(program).arg(argument).spawn());
+    match child {
+        // Sem ninguém esperando, no Linux ele continuaria na lista de processos depois de terminar
+        Ok(mut child) => _ = thread::spawn(move || child.wait()),
+        Err(error) => say(app, &format!("Não foi possível abrir o Workmode de novo: {error}")),
+    }
+}
+
+/// A janela de preparação, em um processo só dela: ao terminar, toda a memória da página volta, o que não acontece quando a janela é
+/// da bandeja.
+fn window(resume: bool) {
+    let (send, messages) = channel();
+    let mut context = context();
+    let settings_folder = context.config().identifier.clone();
+    // Outro nome, para a bandeja e a janela não se tomarem por uma segunda abertura uma da outra
+    context.config_mut().identifier = "dev.workmode.preparar".into();
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(window) = app.get_webview_window(WINDOW) {
+                window.unminimize().ok();
+                window.set_focus().ok();
+            }
+        }))
+        .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![pedir])
+        .manage(Answers(Mutex::new(send.clone())))
+        .setup(move |app| {
+            let app = app.handle().clone();
+            let settings = app.path().config_dir()?.join(settings_folder).join("bandeja.json");
+            // Diálogo e perguntas ao sistema demoram: fora da thread que desenha
+            thread::spawn(move || {
+                let opened = workmode_platform::supported().and_then(|()| open_window(&app));
+                let window = match opened {
+                    Ok(window) => window,
+                    Err(text) => {
+                        app.dialog().message(text).title(TITLE).blocking_show();
+                        app.exit(0);
+                        return;
+                    }
+                };
+                let closed = Arc::new(AtomicBool::new(false));
+                let flag = closed.clone();
+                window.on_window_event(move |event| {
+                    if matches!(event, WindowEvent::CloseRequested { .. } | WindowEvent::Destroyed) {
+                        flag.store(true, Ordering::Relaxed);
+                        send.send(serde_json::json!({ "kind": "close" })).ok();
+                    }
+                });
+                Wizard::new(Window(window), wizard::Real, settings.clone(), messages, closed).run(resume);
+                // Mostra o que mudou na bandeja que está aberta ou, se não houver, abre uma
+                if settings::load(&settings).is_some() {
+                    start(&app, PREPARED);
+                }
+                app.exit(0);
+            });
+            Ok(())
+        })
+        .build(context)
+        .expect("o Tauri não iniciou")
+        .run(|_, event| {
+            // Fechada no meio de uma etapa, espera ela terminar: é este processo que impede outra operação ao mesmo tempo
+            if let RunEvent::ExitRequested { code: None, api, .. } = event {
+                api.prevent_exit();
+            }
+        });
+}
+
+fn open_window(app: &AppHandle) -> Result<WebviewWindow, String> {
+    WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
+        .title("Preparar este computador")
+        .inner_size(680.0, 720.0)
+        .min_inner_size(420.0, 400.0)
+        .center()
+        .build()
+        .map_err(|e| format!("Não foi possível abrir a janela: {e}\n\nEm um terminal, \"workmode setup\" faz o mesmo."))
+}
+
+/// A única coisa que a página pode pedir. Quem decide o que fazer com o pedido é o `wizard`.
+#[tauri::command]
+fn pedir(pedido: Value, answers: tauri::State<Answers>) {
+    answers.0.lock().expect("ninguém para no meio").send(pedido).ok();
+}
+
+struct Window(WebviewWindow);
+
+impl Page for Window {
+    fn show(&self, screen: &Value) {
+        self.0.eval(format!("mostrar({screen})")).ok();
+    }
+    fn pick_profile(&self) -> Option<PathBuf> {
+        pick(self.0.app_handle())
+    }
+    fn close(&self) {
+        self.0.destroy().ok();
+    }
+}
+
+fn pick(app: &AppHandle) -> Option<PathBuf> {
+    let dialog = app.dialog().file().set_title("Escolha o perfil do Workmode").add_filter("Perfil", &["json"]);
+    dialog.blocking_pick_file()?.into_path().ok()
+}
+
 fn forward(id: &str, clicks: &Sender<Click>) {
     let click = match id {
         "on" => Click::Run(Command::On),
@@ -80,6 +218,7 @@ fn forward(id: &str, clicks: &Sender<Click>) {
         "off" => Click::Run(Command::Off),
         "details" => Click::Details,
         "profile" => Click::ChooseProfile,
+        "prepare" => Click::Prepare,
         "startup" => Click::ToggleOpenWithWindows,
         "quit" => Click::Quit,
         _ => return,
@@ -120,6 +259,7 @@ impl Tray {
         items.push(Box::new(line()?));
         items.push(Box::new(item("details", "Ver detalhes…", ready)?));
         items.push(Box::new(item("profile", "Trocar perfil…", free)?));
+        items.push(Box::new(item("prepare", "Preparar este computador…", free)?));
         items.push(Box::new(CheckMenuItem::with_id(
             app,
             "startup",
@@ -183,8 +323,11 @@ impl Screen for Tray {
     }
 
     fn pick_profile(&self) -> Option<PathBuf> {
-        let dialog = self.app.dialog().file().set_title("Escolha o perfil do Workmode").add_filter("Perfil", &["json"]);
-        dialog.blocking_pick_file()?.into_path().ok()
+        pick(&self.app)
+    }
+
+    fn prepare(&self) {
+        start(&self.app, PREPARE);
     }
 
     fn opens_with_windows(&self) -> bool {

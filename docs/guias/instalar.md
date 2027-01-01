@@ -4,7 +4,9 @@ Leia também os [passos manuais](passos-manuais.md), com o que nenhum script con
 perfil, veja [perfil e componentes](../referencia/perfil-e-componentes.md).
 
 ## O caminho curto
-Com o Workmode [instalado](baixar-e-conferir.md), abra um terminal novo, **sem** ser de administrador:
+Pelo ícone do Workmode, sem digitar nada: [Preparar este computador…](usar-a-bandeja.md#3-preparar-o-computador).
+
+Pelo terminal, com o Workmode [instalado](baixar-e-conferir.md), abra um terminal novo, **sem** ser de administrador:
 
 ```powershell
 workmode setup --dry-run   # depois do perfil criado: só mostra o que falta

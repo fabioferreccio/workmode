@@ -98,10 +98,18 @@ pub fn setup(path: &Path, profile: &Profile, door: Door) -> Result<Box<dyn Host>
         distro: profile.distro().into(),
         ollama_port: profile.ollama.port,
         local,
-        entry: "WorkmodePreparar".into(),
+        entry: RESUME.into(),
         resume,
         own_terminal,
     }))
+}
+
+/// Nome da continuação agendada. O instalador usa o mesmo para apagá-la ao desinstalar.
+const RESUME: &str = "WorkmodePreparar";
+
+/// Cancela a continuação agendada, se houver.
+pub fn cancel_resume() -> Result<(), String> {
+    if cfg!(windows) { setup::unschedule(&system::Real::new(), RESUME) } else { Ok(()) }
 }
 
 /// O que dá para saber deste computador sem perguntar.
@@ -164,6 +172,13 @@ pub fn save_profile(path: &Path, text: &str) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn desinstalar_apaga_a_mesma_continuacao_que_a_preparacao_agenda() {
+        let hooks = include_str!("../../app/instalador/ganchos.nsh");
+        assert!(
+            hooks.contains(&format!("DeleteRegValue HKCU \"{}\" \"{RESUME}\"", &setup::RUN_ONCE["HKCU\\".len()..]))
+        );
+    }
     #[test]
     fn perfil_novo_nao_troca_o_que_existe() {
         let folder = std::env::temp_dir().join(format!("workmode-perfil-{}", std::process::id()));

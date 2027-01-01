@@ -41,6 +41,8 @@ pub trait Screen {
     /// Mostra o que será encerrado e espera a decisão. Só o botão "Desligar" é `true`; Enter, Esc e fechar são "não".
     fn confirm_off(&self, text: &str) -> bool;
     fn pick_profile(&self) -> Option<PathBuf>;
+    /// Abre a janela que cria o perfil e prepara o computador, sem esperar por ela.
+    fn prepare(&self);
     fn opens_with_windows(&self) -> bool;
     /// Vale só para a conta atual.
     fn open_with_windows(&self, on: bool) -> Result<(), String>;
@@ -52,6 +54,9 @@ pub enum Click {
     Run(Command),
     Details,
     ChooseProfile,
+    Prepare,
+    /// A preparação terminou: o perfil ou o estado podem ter mudado.
+    Prepared,
     ToggleOpenWithWindows,
     Quit,
 }
@@ -88,8 +93,9 @@ impl<S: Screen> Desk<S> {
     }
 
     pub fn start(&mut self) {
+        // Primeiro uso: a janela também oferece usar um perfil que já existe
         if settings::load(&self.settings).is_none() {
-            self.choose_profile();
+            self.screen.prepare();
         }
         self.refresh();
     }
@@ -108,6 +114,11 @@ impl<S: Screen> Desk<S> {
             Click::ChooseProfile => {
                 self.choose_profile();
                 self.refresh();
+            }
+            Click::Prepare => self.screen.prepare(),
+            Click::Prepared => {
+                self.watch = Watch::default();
+                self.refresh_fully();
             }
             Click::ToggleOpenWithWindows => {
                 if let Err(error) = self.screen.open_with_windows(!self.screen.opens_with_windows()) {
@@ -221,9 +232,6 @@ impl<S: Screen> Desk<S> {
 
     /// Para quando não há onde mostrar o ícone: explica e, já que a pessoa abriu o Workmode, mostra o estado.
     pub fn without_icon(&mut self) -> String {
-        if settings::load(&self.settings).is_none() {
-            self.choose_profile();
-        }
         format!("{NO_ICON}\n\nAgora:\n{}", self.status())
     }
 

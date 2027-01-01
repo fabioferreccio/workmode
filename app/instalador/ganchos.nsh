@@ -39,6 +39,8 @@
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
+  ; A continuação agendada pela preparação abriria um programa que não existe mais. O nome é o de platform/src/lib.rs
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\RunOnce" "WorkmodePreparar"
   !insertmacro WORKMODE_RODAR Tirar
   !insertmacro WORKMODE_AVISAR_PATH
   ; A trava fica em %LOCALAPPDATA%\workmode, que é também a pasta padrão do programa

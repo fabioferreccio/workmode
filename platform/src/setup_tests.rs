@@ -183,7 +183,7 @@ fn run_once_de_verdade_guarda_o_comando_inteiro_e_some_ao_cancelar() {
     let saved = String::from_utf8(output.stdout).unwrap();
     setup.unschedule().unwrap();
     assert_eq!(saved.trim_start_matches('\u{feff}').trim(), setup.resume);
-    assert_ne!(setup.reg(&["query", RUN_ONCE, "/v", &setup.entry]).unwrap().code, 0);
+    assert_ne!(real().run("reg.exe", &["query", RUN_ONCE, "/v", &setup.entry], QUERY_LIMIT).unwrap().code, 0);
 }
 
 fn linux(compose: bool, gnome: bool, fake: Fake) -> LinuxSetup<Fake> {

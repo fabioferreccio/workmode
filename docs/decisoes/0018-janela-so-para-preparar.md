@@ -12,7 +12,7 @@ em um menu nem em diálogos do sistema.
 ## Decisão
 - **No dia a dia nada muda:** menu, diálogos do sistema e consumo do momento, sem janela.
 - **Uma janela, com uma única função:** "Preparar este computador…". Ela nasce quando a pessoa a abre, ou no primeiro uso, e é
-  destruída ao terminar ou fechar. Fechada, não sobra processo de página web nem memória dela.
+  destruída ao terminar ou fechar. Roda em um processo só dela: fechada, não sobra processo de página web nem memória.
 - **Duas portas, um núcleo:** `workmode init` e `workmode setup` fazem o mesmo pelo terminal. Perguntas, validação, ordem das etapas
   e textos ficam no `core/`; o contato com o sistema, no `platform/`.
 - **Quem instala continua sendo o `setup.ps1`.** O assistente simula, mostra, pergunta e o chama. Componente que já existe diferente
@@ -33,6 +33,8 @@ Esta decisão também libera a tarefa 7 da [Fase 4](../planos/fase-4-lancamentos
 - Só a CLI: não atende quem não usa terminal.
 - Só diálogos do sistema, um por pergunta: não dá para voltar, revisar nem ver a lista inteira.
 - Manter a janela escondida e pronta: abre mais rápido, mas gasta o tempo todo a memória que o Workmode existe para devolver.
+- Janela no mesmo processo da bandeja: medida em 01/01/2027, no Linux, deixava um processo de página e cerca de 80 MB para trás depois de
+  fechada.
 - Reescrever a instalação em Rust: duas versões das mesmas regras.
 
 ## Consequências
