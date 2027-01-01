@@ -4,6 +4,7 @@
 use crate::desk::{Open, gigabytes, read_profile};
 use crate::operation::{self, Asker};
 use crate::pane::{Closed, Page, Pane};
+use crate::preferences::SETTINGS;
 use crate::wizard::PREPARE;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -43,7 +44,7 @@ impl<P: Page> Details<P> {
             let mut screen = self.look().unwrap_or_else(|error| problem(&error));
             screen["result"] = result.take();
             self.pane.show(&screen);
-            let answer = self.pane.wait(&["refresh", "prepare", "on", "pause", "off"])?;
+            let answer = self.pane.wait(&["refresh", "prepare", "settings", "on", "pause", "off"])?;
             let command = match answer["kind"].as_str() {
                 Some("on") => Command::On,
                 Some("pause") => Command::Pause,
@@ -51,6 +52,10 @@ impl<P: Page> Details<P> {
                 Some("prepare") => {
                     (self.start)(PREPARE);
                     return Ok(());
+                }
+                Some("settings") => {
+                    (self.start)(SETTINGS);
+                    continue;
                 }
                 _ => continue,
             };
@@ -105,8 +110,7 @@ impl<P: Page> Asker for Person<'_, P> {
     }
 }
 
-const NO_PROFILE: &str =
-    "Ainda não há um perfil escolhido. Prepare este computador para criar um, ou escolha um que já existe.";
+const NO_PROFILE: &str = "Ainda não há um perfil escolhido. Prepare este computador para criar um, ou escolha um que já existe nas configurações.";
 
 fn problem(error: &str) -> Value {
     json!({ "kind": "details", "state": "problem", "label": "Atenção", "error": error, "noProfile": error == NO_PROFILE })

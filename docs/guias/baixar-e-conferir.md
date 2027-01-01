@@ -78,7 +78,7 @@ O pacote não instala o Docker nem o Ollama e não dá à sua conta acesso ao Do
 
 ## Atualizar e remover no Windows
 - **Atualizar:** rode o instalador novo por cima. O perfil continua no lugar e o ambiente ligado não é desligado.
-- Se o instalador oferecer **desinstalar antes de instalar** e você aceitar, marque de novo o **Abrir com o Windows** depois.
+- Se o instalador oferecer **desinstalar antes de instalar** e você aceitar, ative de novo o **Abrir com o Windows** depois, em **Configurações…**.
 - **Remover:** **Configurações → Aplicativos → Workmode → Desinstalar**. Ficam a distro, os volumes, os modelos e o seu perfil. Se o
   ambiente estiver ligado, ele continua ligado: desligue antes, se quiser a memória de volta.
 - A opção de **apagar os dados do aplicativo** remove só as preferências da bandeja, nunca o perfil nem a distro.

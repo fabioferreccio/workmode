@@ -2,7 +2,6 @@
 
 use super::*;
 use std::cell::RefCell;
-use std::collections::VecDeque;
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -15,9 +14,6 @@ const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../config/primary.ex
 struct Seen {
     menus: Vec<Menu>,
     told: Vec<String>,
-    /// O que a pessoa escolhe em cada diálogo de arquivo. Vazio é cancelar.
-    picks: VecDeque<PathBuf>,
-    asked_file: usize,
     /// Janelas abertas, pelo argumento.
     opened: Vec<String>,
     /// Textos do pedido de confirmação do "off".
@@ -25,8 +21,6 @@ struct Seen {
     /// A pessoa clica em "Desligar". Enter, Esc e fechar chegam como "não".
     accepts: bool,
     quit: bool,
-    opens_with_windows: bool,
-    registry_fails: bool,
     drawing_fails: bool,
 }
 
@@ -52,24 +46,8 @@ impl Screen for FakeScreen {
         }
         self.0.borrow().accepts
     }
-    fn pick_profile(&self) -> Option<PathBuf> {
-        let mut seen = self.0.borrow_mut();
-        seen.asked_file += 1;
-        seen.picks.pop_front()
-    }
     fn open(&self, window: &str) {
         self.0.borrow_mut().opened.push(window.into());
-    }
-    fn opens_with_windows(&self) -> bool {
-        self.0.borrow().opens_with_windows
-    }
-    fn open_with_windows(&self, on: bool) -> Result<(), String> {
-        let mut seen = self.0.borrow_mut();
-        if seen.registry_fails {
-            return Err("acesso negado".into());
-        }
-        seen.opens_with_windows = on;
-        Ok(())
     }
     fn quit(&self) {
         self.0.borrow_mut().quit = true;
@@ -208,7 +186,7 @@ fn with_profile(distro: Distro) -> Setup {
 }
 
 #[test]
-fn mostra_estado_e_memoria_sem_entrar_na_distro() {
+fn mostra_estado_e_memoria_entrando_na_distro_uma_vez() {
     let mut on = with_profile(Distro::Running);
     on.desk.start();
     assert_eq!(
@@ -216,13 +194,14 @@ fn mostra_estado_e_memoria_sem_entrar_na_distro() {
         Menu {
             face: Face::On,
             headline: "Ligado · VM 2,2 GB · livres 9,8 GB".into(),
-            notes: vec![],
+            notes: vec!["nada mantém a distro Ubuntu ligada: ela pode parar ao fechar o último terminal; ligar o ambiente resolve".into()],
+            offers: &[Command::Pause, Command::Off],
             ready: true,
             busy: false,
-            opens_with_windows: false
         }
     );
-    assert_eq!((on.world.lock().unwrap().entered, on.seen.borrow().asked_file), (0, 0));
+    on.desk.refresh();
+    assert_eq!((on.world.lock().unwrap().entered, on.seen.borrow().menus.len()), (1, 1));
     let mut off = with_profile(Distro::Stopped);
     off.desk.start();
     assert!(off.menu().headline.starts_with("Desligado") && off.menu().notes[0].contains("ainda ocupa"));
@@ -253,7 +232,8 @@ fn aviso_de_outra_janela_nao_se_perde_entre_os_cliques() {
     }
     drop(send);
     tray.desk.run(&clicks, Duration::from_secs(60));
-    assert_eq!((tray.seen.borrow().opened.len(), tray.world.lock().unwrap().entered), (1, 1));
+    // A da abertura e a do aviso
+    assert_eq!((tray.seen.borrow().opened.len(), tray.world.lock().unwrap().entered), (1, 2));
 }
 #[test]
 fn primeiro_uso_abre_a_preparacao_e_usa_o_perfil_que_ela_gravou() {
@@ -272,7 +252,9 @@ fn preparar_abre_a_janela_sem_consultar_nem_alterar_nada() {
     assert!(tray.seen.borrow().opened.is_empty());
     tray.desk.click(Click::Prepare);
     assert_eq!((tray.seen.borrow().opened.len(), tray.done().len()), (1, 0));
-    assert_eq!((tray.world.lock().unwrap().entered, tray.seen.borrow().asked_file), (0, 0));
+    tray.desk.click(Click::Settings);
+    assert_eq!(tray.seen.borrow().opened, [PREPARE, SETTINGS]);
+    assert_eq!(tray.world.lock().unwrap().entered, 1, "só a consulta da abertura");
 }
 #[test]
 fn cancelar_no_primeiro_uso_deixa_a_bandeja_esperando_um_perfil() {
@@ -284,24 +266,13 @@ fn cancelar_no_primeiro_uso_deixa_a_bandeja_esperando_um_perfil() {
             face: Face::Off,
             headline: "Escolha um perfil".into(),
             notes: vec![],
+            offers: &[],
             ready: false,
             busy: false,
-            opens_with_windows: false
         }
     );
     tray.desk.refresh();
     assert_eq!((tray.seen.borrow().opened.len(), tray.world.lock().unwrap().entered), (1, 0), "não insiste");
-}
-#[test]
-fn perfil_invalido_e_explicado_e_nao_substitui_o_atual() {
-    let mut tray = with_profile(Distro::Running);
-    let invalid = tray.folder.join("invalido.json");
-    std::fs::write(&invalid, "{}").unwrap();
-    tray.seen.borrow_mut().picks.push_back(invalid);
-    tray.desk.click(Click::ChooseProfile);
-    assert!(tray.seen.borrow().told[0].contains("perfil inválido:\nperfil."));
-    assert_eq!(settings::load(&tray.settings()).unwrap(), Path::new(PROFILE));
-    assert!(tray.menu().ready);
 }
 #[test]
 fn perfil_que_sumiu_e_explicado_e_pode_ser_trocado() {
@@ -310,8 +281,8 @@ fn perfil_que_sumiu_e_explicado_e_pode_ser_trocado() {
     tray.desk.start();
     assert!(!tray.menu().ready && tray.menu().notes[0].contains("não foi possível ler o perfil"));
     assert_eq!(tray.menu().face, Face::Problem);
-    tray.seen.borrow_mut().picks.push_back(PROFILE.into());
-    tray.desk.click(Click::ChooseProfile);
+    settings::save(&tray.settings(), Path::new(PROFILE)).unwrap();
+    tray.desk.click(Click::Prepared);
     assert!(tray.menu().ready);
 }
 #[test]
@@ -450,21 +421,53 @@ fn a_bandeja_e_a_cli_fazem_exatamente_o_mesmo() {
 }
 
 #[test]
-fn abrir_com_o_windows_vem_desligado_e_vai_e_volta() {
-    let mut tray = with_profile(Distro::Running);
+fn o_menu_so_traz_o_que_cabe_no_estado() {
+    let mut tray = with_profile(Distro::Stopped);
+    tray.world.lock().unwrap().snapshot.containers.clear();
+    tray.seen.borrow_mut().accepts = true;
     tray.desk.start();
-    assert!(!tray.menu().opens_with_windows);
-    tray.desk.click(Click::ToggleOpenWithWindows);
-    assert!(tray.menu().opens_with_windows);
-    tray.desk.click(Click::ToggleOpenWithWindows);
-    assert!(!tray.menu().opens_with_windows);
-
-    // Falha: explica e redesenha, para a marca não mentir
-    tray.seen.borrow_mut().registry_fails = true;
-    let before = tray.seen.borrow().menus.len();
-    tray.desk.click(Click::ToggleOpenWithWindows);
-    assert!(tray.told().contains("acesso negado") && !tray.menu().opens_with_windows);
-    assert_eq!(tray.seen.borrow().menus.len(), before + 1);
+    assert_eq!(tray.menu().offers, [Command::On]);
+    tray.desk.click(Click::Run(Command::On));
+    assert_eq!(tray.menu().offers, [Command::Pause, Command::Off]);
+    // Sem saber o estado, nenhuma ação some
+    tray.world.lock().unwrap().fails = true;
+    tray.desk.refresh();
+    assert_eq!(tray.menu().offers.len(), 3);
+    tray.world.lock().unwrap().fails = false;
+    tray.desk.click(Click::Run(Command::Off));
+    assert_eq!(tray.menu().offers, [Command::On]);
+}
+#[test]
+fn pausado_oferece_ligar_e_desligar() {
+    let mut tray = setup(Distro::Running);
+    let mut profile: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(PROFILE).unwrap()).unwrap();
+    profile["lifecycle"]["composeFiles"] = serde_json::json!(["/srv/api.yaml"]);
+    let path = tray.folder.join("perfil.json");
+    std::fs::write(&path, profile.to_string()).unwrap();
+    settings::save(&tray.settings(), &path).unwrap();
+    tray.world.lock().unwrap().snapshot.containers.clear();
+    tray.desk.start();
+    tray.desk.refresh();
+    assert_eq!((tray.menu().face, tray.menu().offers), (Face::Paused, &[Command::On, Command::Off][..]));
+}
+#[test]
+fn ao_iniciar_so_liga_se_a_pessoa_escolheu_e_so_fala_se_falhar() {
+    let mut tray = with_profile(Distro::Stopped);
+    tray.world.lock().unwrap().snapshot.containers.clear();
+    tray.desk.turn_on_if_asked();
+    assert!(tray.done().is_empty(), "o padrão é começar desligado");
+    settings::save_turn_on(&tray.settings(), true).unwrap();
+    tray.desk.turn_on_if_asked();
+    assert!(matches!(tray.done()[..], [Action::HoldDistro { .. }]) && tray.seen.borrow().told.is_empty());
+    // Abrir à mão nunca liga
+    let mut tray = with_profile(Distro::Stopped);
+    settings::save_turn_on(&tray.settings(), true).unwrap();
+    tray.desk.start();
+    assert!(tray.done().is_empty());
+    tray.world.lock().unwrap().fails_at = Some(0);
+    tray.desk.turn_on_if_asked();
+    assert!(tray.told().contains("não ligou sozinho") && tray.told().contains("sem resposta"), "{}", tray.told());
+    assert_eq!(tray.seen.borrow().told.len(), 1);
 }
 #[test]
 fn perfil_apagado_com_a_bandeja_aberta_para_as_acoes_e_volta_sozinho() {
@@ -478,7 +481,7 @@ fn perfil_apagado_com_a_bandeja_aberta_para_as_acoes_e_volta_sozinho() {
     // O menu ainda está ativo até a próxima atualização: o clique explica e não altera nada
     tray.desk.click(Click::Run(Command::Off));
     assert!(tray.told().contains("não foi possível ler o perfil") && tray.done().is_empty());
-    assert!(!tray.menu().ready && tray.seen.borrow().asked_file == 0);
+    assert!(!tray.menu().ready && tray.menu().offers.is_empty());
     std::fs::copy(PROFILE, &profile).unwrap();
     tray.desk.refresh();
     assert!(tray.menu().ready);
@@ -597,7 +600,7 @@ fn sem_onde_mostrar_o_icone_explica_e_mostra_o_estado() {
 
     let mut first = setup(Distro::Native);
     let text = first.desk.without_icon();
-    assert!(text.contains("Escolha um perfil") && first.seen.borrow().asked_file == 0, "{text}");
+    assert!(text.contains("Escolha um perfil"), "{text}");
 }
 
 #[test]

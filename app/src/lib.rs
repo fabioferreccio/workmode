@@ -4,5 +4,6 @@ pub mod desk;
 pub mod details;
 pub mod operation;
 pub mod pane;
+pub mod preferences;
 pub mod settings;
 pub mod wizard;

@@ -62,16 +62,20 @@ Clique no ícone. A primeira linha traz o estado e a memória, atualizados a cad
 
 | Item | O que faz |
 |---|---|
-| Ligar ambiente | Liga a distro e sobe os serviços do perfil |
-| Pausar | Para os contêineres e descarrega os modelos do Ollama |
-| Desligar ambiente… | Mostra o que será fechado, **pergunta** e encerra a distro |
+| Ligar ambiente | Liga a distro e sobe os serviços do perfil. Aparece com o ambiente desligado ou pausado |
+| Pausar | Para os contêineres e descarrega os modelos do Ollama. Aparece com ele ligado |
+| Desligar ambiente… | Mostra o que será fechado, **pergunta** e encerra a distro. Aparece com ele ligado ou pausado |
 | Ver detalhes… | Abre a [janela de detalhes](#a-janela-de-detalhes) |
-| Trocar perfil… | Escolhe outro arquivo de perfil |
 | Preparar este computador… | Abre a [preparação](#3-preparar-o-computador) |
-| Abrir com o Windows | Abre a bandeja quando você entra na conta. Vem desmarcado e vale só para a sua conta |
+| Configurações… | Abre a [janela de configurações](#as-configurações) |
 | Sair | Fecha só o ícone. **O ambiente continua como está** |
 
+O ícone mostra o estado pela cor e pelo desenho: verde, ligado; âmbar, com duas barras, pausado; cinza e vazado, desligado; com um ponto
+vermelho, algo deu errado, e o motivo está no menu.
+
 ### A janela de detalhes
+![Janela de detalhes com o ambiente ligado, no Linux](../design/capturas/detalhes.png)
+
 Mostra o estado, a memória usada e a livre, os contêineres, as sessões e agentes abertos e os modelos do Ollama, com as ações que cabem
 no momento.
 
@@ -82,6 +86,19 @@ no momento.
 - **Desligar** mostra a mesma lista e faz a mesma pergunta do menu. Enter, Esc e fechar não desligam.
 - Fechar no meio de uma ação não a interrompe: ela termina, e o programa encerra.
 - No Linux, não lista sessões, porque o "Desligar" não as encerra.
+
+### As configurações
+![Janela de configurações, no Linux](../design/capturas/configuracoes.png)
+
+| Opção | O que faz |
+|---|---|
+| Abrir com o Windows | Abre a bandeja quando você entra na conta. Vem desativado e vale só para a sua conta |
+| Ao iniciar o computador | **Começar desligado**, o padrão, ou **Ligar sozinho**: liga o ambiente logo ao entrar, sem perguntar. Só vale com a opção acima ativada |
+| Perfil ativo | Troca entre os perfis que você já usou ou criou, ou abre um arquivo em **Escolher arquivo…** |
+| + Criar novo perfil | Abre a preparação direto nas perguntas. O perfil novo passa a ser o ativo |
+
+Nada muda até **Salvar alterações**. Abrir a bandeja pelo Menu Iniciar nunca liga o ambiente sozinho. Se ele não conseguir ligar ao iniciar,
+um aviso diz o motivo, uma vez.
 
 **Antes de confirmar o desligamento**, salve o que estiver aberto no Ubuntu, inclusive o que for pessoal. Volumes, imagens,
 contêineres e arquivos salvos ficam.
@@ -104,27 +121,27 @@ ali ela só explica que quem controla é o Windows.
 - **Pausar** para só os contêineres do perfil e descarrega os modelos. Não mexe nos serviços da conta.
 - **Desligar ambiente…** faz o mesmo e para também os [serviços da conta](../referencia/cli.md#no-linux-nativo). Terminais, editores,
   agentes, o Docker e o computador continuam ligados.
-- **Abrir ao entrar na conta** faz o papel do "Abrir com o Windows".
+- **Abrir ao entrar na conta** faz o papel do "Abrir com o Windows", em **Configurações…**.
 - **O ícone não aparece?** A bandeja explica e mostra o estado em uma janela. No GNOME, ative a extensão de ícones
   ("Ubuntu AppIndicators") e abra de novo. Enquanto isso, a [CLI](usar-a-cli.md) faz tudo.
 
-Para remover, desmarque **Abrir ao entrar na conta**, saia e rode `sudo apt remove workmode`. Ficam os contêineres, os volumes, os
+Para remover, desative **Abrir ao entrar na conta** em **Configurações…**, saia e rode `sudo apt remove workmode`. Ficam os contêineres, os volumes, os
 modelos, o perfil e a preferência da bandeja, em `~/.config/dev.workmode.bandeja`. O `apt` não mexe na sua pasta, nem com `purge`.
 
 ## Se algo falhar
 
 | Situação | O que fazer |
 |---|---|
-| "Escolha um perfil" no menu | O arquivo foi movido, apagado ou está inválido. Coloque-o de volta ou use **Trocar perfil…** |
+| "Escolha um perfil" no menu | O arquivo foi movido, apagado ou está inválido. Coloque-o de volta ou escolha outro em **Configurações…** |
 | "Não foi possível consultar" | O WSL, no Windows, ou o Docker, no Linux, não respondeu; o motivo está na linha de baixo do menu. A bandeja tenta de novo a cada minuto |
 | "outra operação do Workmode está em andamento" | Espere a CLI ou a outra janela terminar |
 | "O ambiente mudou" | Algo abriu ou fechou enquanto você lia a pergunta. Nada foi feito: peça de novo |
 | A janela de preparação não abre | Falta o WebView2, que vem com o Windows 11. Em um terminal, `workmode setup` faz o mesmo |
 | A preparação parou | Leia o motivo na janela, resolva e clique em **Tentar de novo**. O que já foi feito não é refeito |
 | O menu está todo cinza | Não travou: há uma operação em andamento, e a primeira linha mostra a etapa. Espere terminar; até lá, o **Sair** também fica desabilitado |
-| Mudou os arquivos de pasta | Desmarque e marque de novo **Abrir com o Windows** |
+| Mudou os arquivos de pasta | Em **Configurações…**, desative e ative de novo **Abrir com o Windows**, salvando a cada vez |
 
 Outros erros: [guia da CLI](usar-a-cli.md#se-algo-falhar).
 
 ## Remover
-Desmarque **Abrir com o Windows**, clique em **Sair** e apague os arquivos copiados e a pasta `%APPDATA%\dev.workmode.bandeja`.
+Desative **Abrir com o Windows** em **Configurações…**, clique em **Sair** e apague os arquivos copiados e a pasta `%APPDATA%\dev.workmode.bandeja`.

@@ -415,17 +415,52 @@ fn entered(shared: &Rc<RefCell<Machine>>) -> usize {
     shared.borrow().calls.iter().filter(|call| call.contains("--exec")).count()
 }
 #[test]
-fn acompanhar_por_24_horas_nao_entra_em_distro_ligada_so_por_um_terminal() {
+fn acompanhar_por_24_horas_quase_nunca_entra_em_distro_ligada_so_por_um_terminal() {
     let (windows, shared) = start(Machine { running: vec!["Ubuntu"], processes: BUSY.into(), ..machine() });
     let (mut watch, profile) = (Watch::default(), profile());
-    // A pessoa pediu os detalhes uma vez: só essa consulta entra
-    assert!(watch.look(Look::Full, &windows, &profile).unwrap().snapshot.is_some());
-    let asked = entered(&shared);
-    for _ in 0..24 * 60 {
+    let mut entries = vec![];
+    for minute in 0..24 * 60 {
+        let before = entered(&shared);
         assert_eq!(watch.next(), Look::Light);
         assert_eq!(watch.look(watch.next(), &windows, &profile).unwrap().state, State::On);
+        if entered(&shared) > before {
+            entries.push(minute);
+        }
     }
-    assert_eq!(entered(&shared), asked);
+    // Uma distro sem uso para em menos de um minuto: 10 entre duas entradas não a impedem
+    assert!(entries[0] == 0 && entries.windows(2).all(|pair| pair[1] - pair[0] == 10), "{entries:?}");
+}
+#[test]
+fn consulta_leve_lembra_que_esta_pausado_e_percebe_o_que_mudou_por_fora() {
+    let (mut windows, shared) = start(machine());
+    follow(&mut windows, Command::On).unwrap();
+    follow(&mut windows, Command::Pause).unwrap();
+    shared.borrow_mut().processes = IDLE.into();
+    let (mut watch, profile) = (Watch::default(), with_service());
+    for _ in 0..10 {
+        let view = watch.look(watch.next(), &windows, &profile).unwrap();
+        assert!(view.state == State::Paused && view.notes[0].contains("nada mantém"), "{view:?}");
+    }
+    // Parou e voltou: o que se sabia não vale mais
+    shared.borrow_mut().running.clear();
+    assert_eq!(watch.look(watch.next(), &windows, &profile).unwrap().state, State::Off);
+    shared.borrow_mut().running = vec!["Ubuntu"];
+    shared.borrow_mut().processes = BUSY.into();
+    shared.borrow_mut().containers = "db|/a.yaml\n".into();
+    assert_eq!(watch.look(watch.next(), &windows, &profile).unwrap().state, State::On);
+}
+#[test]
+fn consulta_que_falha_dentro_da_distro_nao_vira_laco() {
+    let broken = Machine { running: vec!["Ubuntu"], processes: BUSY.into(), fails_on: "--exec ps", ..machine() };
+    let (windows, shared) = start(broken);
+    let (mut watch, profile) = (Watch::default(), profile());
+    assert!(watch.look(watch.next(), &windows, &profile).is_err());
+    let after = entered(&shared);
+    for _ in 0..9 {
+        assert_eq!(watch.look(watch.next(), &windows, &profile).unwrap().state, State::On);
+    }
+    assert_eq!(entered(&shared), after);
+    assert!(watch.look(watch.next(), &windows, &profile).is_err());
 }
 #[test]
 fn acompanhar_por_completo_so_enquanto_o_workmode_mantem_a_distro_ligada() {

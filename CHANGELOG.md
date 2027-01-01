@@ -7,9 +7,12 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 
 ### Adicionado
 - **Janela "Detalhes":** no lugar do aviso de texto, o "Ver detalhes…" abre uma janela com o estado, a memória usada e a livre, os contêineres, as sessões e agentes abertos e os modelos do Ollama, com o tamanho de cada um. Dali também dá para ligar, pausar e desligar, com a mesma pergunta de sempre, ou ligar só o que falta. Ao fechar, não fica nada na memória.
+- **Janela "Configurações":** reúne abrir com o Windows, trocar de perfil e criar outro, e traz uma opção nova, **Ao iniciar o computador**: começar desligado, como sempre foi, ou ligar o ambiente sozinho ao entrar na conta.
 - **CLI:** `usage` no `--json` traz `totalMb`, a memória total do computador.
 
 ### Alterado
+- **O menu da bandeja só mostra o que cabe no momento:** com o ambiente ligado, some "Ligar ambiente"; desligado, somem "Pausar" e "Desligar ambiente…"; pausado, some "Pausar". "Trocar perfil…" e "Abrir com o Windows" foram para "Configurações…".
+- **A bandeja distingue ligado de pausado sem depender de uma ação sua**, mesmo com o Ubuntu aberto só por um terminal.
 - **Nova identidade visual:** o ícone da bandeja muda de cor e de desenho conforme o ambiente está ligado, pausado, desligado ou com problema, e o aplicativo, o instalador e o atalho ganham a nova logo.
 - **Janela "Preparar este computador" redesenhada:** mostra em que etapa você está, separa o que será instalado do que já está certo e acompanha o tema claro ou escuro do sistema.
 - **Avisos mais claros:** um ambiente pela metade agora diz "ligar o ambiente resolve", em vez de citar o comando da CLI.

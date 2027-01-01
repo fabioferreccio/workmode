@@ -55,19 +55,18 @@ andamento.
  Ligado · VM 2,2 GB · livres 9,8 GB       só leitura
  Atenção: …                               só quando o core tem observação
  ─────────
- Ligar ambiente
- Pausar
+ Pausar                                   só as ações que cabem no estado
  Desligar ambiente…
  ─────────
  Ver detalhes…                            abre a janela de detalhes
- Trocar perfil…
  Preparar este computador…                abre a janela de preparação
- ☐ Abrir com o Windows
+ Configurações…                           abre a janela de configurações
  Sair (o ambiente continua como está)
 ```
 
-- **Com um perfil válido, as três ações ficam sempre disponíveis.** Se não houver o que fazer, quem responde "nada a fazer" é o `core/`. Esconder itens
-  exigiria repetir a regra na interface.
+- **Só aparece o que cabe no estado:** ligado, "Pausar" e "Desligar ambiente…"; pausado, "Ligar ambiente" e "Desligar ambiente…";
+  desligado, "Ligar ambiente". A regra é `State::offers`, no `core/`, e a janela de detalhes usa a mesma.
+- **Se a consulta falhar, as três aparecem:** sem saber o estado, nenhuma pode sumir, e quem recusa o que não cabe é o `core/`.
 - **Durante uma operação**, tudo fica desabilitado, inclusive o Sair, e a primeira linha mostra a etapa.
 - **O `off` sempre pergunta**, com o mesmo texto da CLI e os botões `Desligar` e `Cancelar`. Não existe "não perguntar mais".
 - **O botão inicial é `Cancelar`**: Enter, Esc e fechar o diálogo não desligam nada.
@@ -79,11 +78,11 @@ laço manteria ligada, para sempre, uma distro que ia parar sozinha.
 
 | Consulta | O que lê | Quando |
 |---|---|---|
-| **Leve** | Distros ligadas e memória, só pelo Windows | A cada 60 s |
-| **Completa** | A leve, mais contêineres, sessões e modelos | Ao preparar uma ação, na janela de detalhes ou no lugar da leve, se a última completa mostrou que o Workmode já mantém a distro ligada |
+| **Leve** | Distros ligadas e memória, só pelo Windows | A cada 60 s. Repete o estado e os avisos da última completa |
+| **Completa** | A leve, mais contêineres, sessões e modelos | Ao preparar uma ação, na janela de detalhes ou no lugar da leve, se a última completa mostrou que o Workmode já mantém a distro ligada. Com a distro ligada por outro motivo, uma vez ao vê-la e depois a cada 10 minutos |
 
-Quem escolhe entre as duas é uma função do `core/`, com teste. Sem consulta completa recente, a bandeja mostra "Ligado", sem
-afirmar se está pausado. Não há consultas durante uma operação da bandeja nem duas ao mesmo tempo. Se a operação for da CLI, a bandeja só faz a
+Quem escolhe entre as duas é uma função do `core/`, com teste. Uma distro sem uso para em
+menos de um minuto, então entrar a cada 10 não a mantém ligada. Não há consultas durante uma operação da bandeja nem duas ao mesmo tempo. Se a operação for da CLI, a bandeja só faz a
 leve: entrar na distro enquanto ela é encerrada poderia ligá-la de novo.
 
 ## Processo e threads
@@ -103,14 +102,14 @@ leve: entrar na distro enquanto ela é encerrada poderia ligá-la de novo.
 | O computador suspende e volta | A próxima atualização, em até 60 s, corrige o menu. Se o WSL ainda não respondeu, a falha aparece no menu e some sozinha |
 | O Explorer reinicia | A biblioteca do ícone o registra de novo, com o mesmo menu |
 | O perfil é apagado ou fica inválido | As ações param e o motivo aparece no menu. Se o arquivo voltar, a bandeja volta sozinha |
-| "Abrir com o Windows" | Grava só em `HKCU\...\Run`. Usa a biblioteca `auto-launch` direto: o plugin do Tauri, se aberto como administrador, gravaria para todas as contas |
+| "Abrir com o Windows" | Fica em "Configurações…" e grava só em `HKCU\...\Run`, com `--ao-entrar`: é assim que a bandeja sabe que foi o sistema que a abriu. Usa a biblioteca `auto-launch` direto: o plugin do Tauri, se aberto como administrador, gravaria para todas as contas |
 
 ## Dados e permissões
 - Roda como usuário comum, sem porta de rede, sem serviço e sem telemetria.
 - **Primeiro uso:** sem perfil salvo, a bandeja abre a janela de preparação. Se a pessoa fechá-la, o ícone fica, a primeira linha diz
-  "Escolha um perfil", e só "Trocar perfil…", "Preparar este computador…", "Abrir com o Windows" e "Sair" ficam ativos. O mesmo vale para perfil apagado
+  "Escolha um perfil", e só "Preparar este computador…", "Configurações…" e "Sair" ficam ativos. O mesmo vale para perfil apagado
   ou inválido.
-- Guarda só o caminho do perfil, na pasta de configuração da conta. O perfil é relido a cada operação.
+- Guarda, na pasta de configuração da conta, o caminho do perfil, os cinco últimos usados e se liga ao iniciar. O perfil é relido a cada operação.
 - Sem log. Se um dia houver, vale a regra atual: sem nome, e-mail, caminho ou argumento.
 - A bandeja não tem página web. As que existem são as das [janelas](#as-janelas), cada uma em outro processo.
 
@@ -129,10 +128,13 @@ termina inteira ao fechar.
 | **Uma operação, duas portas** | `operation.rs` pergunta e executa, para o menu e para a janela. Só muda quem mostra a pergunta |
 | **Sem laço** | A janela de detalhes consulta ao abrir, ao atualizar e depois de uma ação. Com outra operação em andamento, não entra na distro |
 | **Avisar a bandeja** | Depois de uma ação, a janela abre o programa com `--mudou`. A bandeja aberta se atualiza; sem bandeja, ele sai na hora |
+| **Configurações** | `preferences.rs`. Ao salvar, grava só o que a pessoa mudou. Com a abertura automática ligada, refaz a entrada dela, porque a de versões anteriores não traz `--ao-entrar` |
+| **Ligar ao iniciar** | Só com `--ao-entrar` e a preferência ligada. Sem pergunta e sem aviso, a não ser que falhe: aí avisa uma vez e não insiste |
 | **Página** | `app/janela/`: `janela.js` e `janela.css` são comuns, e cada janela tem o arquivo das telas dela |
 
 Conferido em 01/01/2027, em contêiner, com tela virtual e um Docker simulado, só pelo teclado: abrir, segunda abertura, Esc e Enter na
-pergunta, desligar, ligar e fechar sem deixar processo.
+pergunta, desligar, ligar e fechar sem deixar processo. Com um anfitrião de ícones simulado: o menu em cada estado, salvar as
+configurações, sair, abrir pela entrada automática gravada e encontrar o ambiente ligado. **Falta um Windows e um GNOME em uso.**
 
 ## A janela de preparação
 [Decisão 0018](../decisoes/0018-janela-so-para-preparar.md). O fluxo é do `core/`, e a CLI usa o mesmo em `workmode init` e `workmode setup`:
@@ -146,7 +148,7 @@ pergunta, desligar, ligar e fechar sem deixar processo.
 
 | Assunto | Como é |
 |---|---|
-| **Processo** | O mesmo executável, com `--preparar` ou, depois de reiniciar, `--continuar`. Ao fechar, termina inteiro. Dentro da bandeja, a página deixava cerca de 80 MB para trás |
+| **Processo** | O mesmo executável, com `--preparar`, `--criar`, que começa nas perguntas, ou, depois de reiniciar, `--continuar`. Ao fechar, termina inteiro. Dentro da bandeja, a página deixava cerca de 80 MB para trás |
 | **Abrir** | A janela só aparece com a página criada: no Windows, fechar antes disso prendia o processo. Na primeira vez, o WebView2 pode levar quase dez segundos |
 | **Página** | `app/janela/`, embutida no programa. Só desenha: recebe a tela pronta e devolve o que a pessoa fez, por um único comando. Sem rede, pela política de conteúdo, e sem permissão do Tauri |
 | **Textos do computador** | Entram sempre como texto, nunca como HTML |
