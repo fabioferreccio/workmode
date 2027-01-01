@@ -6,8 +6,11 @@ Para ligar, pausar e desligar o ambiente já instalado pelo [setup](instalar.md)
 > **Ainda não provada em uso real.** No Windows, só passou em simulação ([Fase 2](../planos/fase-2-ciclo-na-cli.md)); no Linux nativo,
 > só em contêiner ([Fase 5](../planos/fase-5-linux.md)). Até as provas passarem, use em uma máquina de teste.
 
-## 1. Gerar o `workmode.exe`
-Ainda não há instalador. No Ubuntu, na pasta do projeto:
+## 1. Instalar ou gerar o `workmode.exe`
+O caminho mais simples é [baixar e conferir](baixar-e-conferir.md) o instalador ou o `.zip`. Com o instalador, use `workmode` no lugar de
+`.\workmode.exe`, em um terminal novo, e siga para o passo 2.
+
+Para gerar você mesmo, no Ubuntu, na pasta do projeto:
 
 ```bash
 mkdir -p target/saida

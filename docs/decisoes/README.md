@@ -18,9 +18,10 @@ situação da antiga.
 | [0011](0011-bandeja-sem-janela.md) | Primeira bandeja sem janela | Aceita |
 | [0012](0012-codigo-publico-com-licenca-mit.md) | Código público com licença MIT | Aceita |
 | [0013](0013-lancar-pelo-github-releases.md) | Lançar pelo GitHub Releases, sem assinatura paga | Aceita |
-| [0014](0014-validacao-real-em-bloco.md) | Validação real em bloco, antes do lançamento | Aceita |
+| [0014](0014-validacao-real-em-bloco.md) | Validação real em bloco, antes do lançamento | Aceita; pré-lançamento definido pela 0017 |
 | [0015](0015-perfil-e-desligar-no-linux.md) | Perfil sem `wsl` e desligar só o do perfil no Linux nativo | Aceita; serviços opcionais definidos pela 0016 |
 | [0016](0016-servicos-da-conta-no-linux.md) | Serviços da conta (`systemd`) no perfil do Linux | Aceita |
+| [0017](0017-pre-lancamento-antes-das-provas.md) | Pré-lançamento `0.2.0` antes das provas reais | Aceita |
 
 ## Modelo
 

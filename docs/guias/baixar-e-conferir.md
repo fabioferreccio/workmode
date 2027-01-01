@@ -1,7 +1,7 @@
 # Baixar e conferir
 
-> **Ainda não há versão com executável para baixar.** A `v0.1.0` traz só o código do setup. Este guia vale a partir da primeira
-> versão com arquivos.
+> Vale a partir da `v0.2.0`, a primeira com programas: a `v0.1.0` traz só o código do setup. A `v0.2.0` é um **pré-lançamento**, ainda
+> [sem prova em uso real](../decisoes/0017-pre-lancamento-antes-das-provas.md). Até lá, use em uma máquina de teste.
 
 ## 1. Baixar
 Na página de [versões](https://github.com/fabioferreccio/workmode/releases), baixe para a mesma pasta o arquivo do seu sistema

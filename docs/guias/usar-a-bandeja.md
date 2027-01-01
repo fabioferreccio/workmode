@@ -6,8 +6,10 @@ Um ícone ao lado do relógio para ligar, pausar e desligar o ambiente já insta
 > **Ainda não foi provada em uso real.** Nunca abriu em um Windows real ([Fase 3](../planos/fase-3-bandeja.md#provas-na-vm)) nem em um
 > GNOME real ([Fase 5](../planos/fase-5-linux.md#provas-na-vm)). Até as provas passarem, use em uma máquina de teste.
 
-## 1. Gerar os arquivos
-Ainda não há instalador. No Ubuntu, na pasta do projeto:
+## 1. Instalar ou gerar os arquivos
+O caminho mais simples é o instalador: [baixar e conferir](baixar-e-conferir.md). Ele já põe tudo no lugar; siga para o passo 2.
+
+Para gerar você mesmo, no Ubuntu, na pasta do projeto:
 
 ```bash
 mkdir -p target/saida
@@ -52,7 +54,7 @@ Clique no ícone. A primeira linha traz o estado e a memória, atualizados a cad
 contêineres e arquivos salvos ficam.
 
 ## No Linux nativo
-Quando houver uma versão publicada, [baixe e confira o `.deb`](baixar-e-conferir.md). Até lá, para gerar, em um Ubuntu 24.04 com o Rust, `python3`, `dpkg-dev`, `libwebkit2gtk-4.1-dev` e
+[Baixe e confira o `.deb`](baixar-e-conferir.md). Para gerar você mesmo, em um Ubuntu 24.04 com o Rust, `python3`, `dpkg-dev`, `libwebkit2gtk-4.1-dev` e
 `libayatana-appindicator3-dev`:
 
 ```bash
