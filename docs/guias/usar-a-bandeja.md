@@ -73,6 +73,9 @@ Clique no ícone. A primeira linha traz o estado e a memória, atualizados a cad
 O ícone mostra o estado pela cor e pelo desenho: verde, ligado; âmbar, com duas barras, pausado; cinza e vazado, desligado; com um ponto
 vermelho, algo deu errado, e o motivo está no menu.
 
+**Antes de confirmar o desligamento**, salve o que estiver aberto no Ubuntu, inclusive o que for pessoal. Volumes, imagens,
+contêineres e arquivos salvos ficam.
+
 ### A janela de detalhes
 ![Janela de detalhes com o ambiente ligado, no Linux](../design/capturas/detalhes.png)
 
@@ -84,7 +87,8 @@ no momento.
 - **A barra da memória** compara o uso com o limite do perfil: verde abaixo de 70%, âmbar a partir daí e vermelha a partir de 90%.
 - **Ambiente pela metade:** o aviso traz o botão **Ligar o que falta**.
 - **Desligar** mostra a mesma lista e faz a mesma pergunta do menu. Enter, Esc e fechar não desligam.
-- Fechar no meio de uma ação não a interrompe: ela termina, e o programa encerra.
+- Fechar no meio de uma ação não a interrompe: ela termina, e a janela encerra sem
+  ficar na memória. A bandeja continua aberta.
 - No Linux, não lista sessões, porque o "Desligar" não as encerra.
 
 ### As configurações
@@ -97,11 +101,8 @@ no momento.
 | Perfil ativo | Troca entre os perfis que você já usou ou criou, ou abre um arquivo em **Escolher arquivo…** |
 | + Criar novo perfil | Abre a preparação direto nas perguntas. O perfil novo passa a ser o ativo |
 
-Nada muda até **Salvar alterações**. Abrir a bandeja pelo Menu Iniciar nunca liga o ambiente sozinho. Se ele não conseguir ligar ao iniciar,
-um aviso diz o motivo, uma vez.
-
-**Antes de confirmar o desligamento**, salve o que estiver aberto no Ubuntu, inclusive o que for pessoal. Volumes, imagens,
-contêineres e arquivos salvos ficam.
+Nada muda até **Salvar alterações**. Abrir a bandeja à mão, pelo Menu Iniciar ou pelo menu de aplicativos, nunca liga o ambiente sozinho.
+Se o ambiente não conseguir ligar ao entrar na conta, um aviso mostra o motivo, uma vez.
 
 ## No Linux nativo
 [Baixe e confira o `.deb`](baixar-e-conferir.md). Para gerar você mesmo, em um Ubuntu 24.04 com o Rust, `python3`, `dpkg-dev`, `libwebkit2gtk-4.1-dev` e
@@ -136,7 +137,7 @@ modelos, o perfil e a preferência da bandeja, em `~/.config/dev.workmode.bandej
 | "Não foi possível consultar" | O WSL, no Windows, ou o Docker, no Linux, não respondeu; o motivo está na linha de baixo do menu. A bandeja tenta de novo a cada minuto |
 | "outra operação do Workmode está em andamento" | Espere a CLI ou a outra janela terminar |
 | "O ambiente mudou" | Algo abriu ou fechou enquanto você lia a pergunta. Nada foi feito: peça de novo |
-| A janela de preparação não abre | Falta o WebView2, que vem com o Windows 11. Em um terminal, `workmode setup` faz o mesmo |
+| As janelas não abrem | Falta o WebView2, que vem com o Windows 11. Em um terminal, a [CLI](usar-a-cli.md) prepara, mostra o estado, liga, pausa e desliga |
 | A preparação parou | Leia o motivo na janela, resolva e clique em **Tentar de novo**. O que já foi feito não é refeito |
 | O menu está todo cinza | Não travou: há uma operação em andamento, e a primeira linha mostra a etapa. Espere terminar; até lá, o **Sair** também fica desabilitado |
 | Mudou os arquivos de pasta | Em **Configurações…**, desative e ative de novo **Abrir com o Windows**, salvando a cada vez |

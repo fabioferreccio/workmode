@@ -12,6 +12,8 @@ devolvendo RAM, CPU e VRAM ao fim do expediente e mostrando o consumo de memóri
 > single click, start or shut down your entire dev and AI stack (dedicated WSL, Docker, AI agents, and Ollama),
 > reclaiming RAM, CPU, and VRAM when you clock out, with memory usage shown right in the tray.
 
+![Janela Detalhes do Workmode com o estado, a memória e os contêineres](docs/design/capturas/detalhes.png)
+
 ## Situação
 
 Os textos acima descrevem o produto planejado. Uso próprio e da equipe da back.
@@ -19,9 +21,10 @@ Os textos acima descrevem o produto planejado. Uso próprio e da equipe da back.
 **Hoje (Fase 1):** prepara o Windows 11 com WSL2, Docker com GPU, Ollama, Maestri, agentes de IA, Git e `rag-local`.
 Pode rodar quantas vezes quiser: só mexe no que falta.
 
-**Em construção (Fases 2 e 3):** a [CLI `workmode`](docs/referencia/cli.md) e a [bandeja](docs/guias/usar-a-bandeja.md). Estão
-implementadas, mas só foram testadas com um ambiente simulado: a bandeja nunca foi aberta em um Windows real. As provas serão
-feitas [em bloco](docs/decisoes/0014-validacao-real-em-bloco.md). Os
+**Em construção (Fases 2 e 3):** a [CLI `workmode`](docs/referencia/cli.md) e a [bandeja](docs/guias/usar-a-bandeja.md), com menu
+conforme o estado e as janelas **Detalhes** e **Configurações**. O ciclo foi testado no Linux, em tela virtual e com um Docker simulado, e
+as três janelas abrem e fecham em um Windows descartável do GitHub. Faltam as provas em uso real, no Windows 11 com WSL e no Ubuntu com
+GNOME, que serão feitas [em bloco](docs/decisoes/0014-validacao-real-em-bloco.md). Os
 [pré-lançamentos](docs/decisoes/0017-pre-lancamento-antes-das-provas.md) saem antes delas.
 
 **Em preparação (Fase 4):** o [instalador do Windows](docs/planos/fase-4-lancamentos-e-instalador-windows.md) e a
