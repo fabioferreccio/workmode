@@ -89,6 +89,7 @@ foreach ($item in $windows) {
     Start-Sleep 5
     $page = @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object CommandLine -match "dev\.workmode\.$name")
     Assert ($page.Count -gt 0) "${name}: a página carrega"
+    Assert (Test-Path "$env:LOCALAPPDATA\dev.workmode.$name") "${name}: a pasta da página é a que a desinstalação apaga"
     Close-Window "${name}: fechar a janela encerra o programa"
     for ($i = 0; $i -lt 40 -and @($page | Where-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }); $i++) { Start-Sleep -Milliseconds 500 }
     Assert (-not @($page | Where-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue })) "${name}: nenhum processo da página fica"
@@ -108,5 +109,6 @@ Assert (-not (Test-Path $folder)) 'a pasta do programa some'
 Assert (-not (Test-Path $uninstallKey)) 'some de Aplicativos instalados'
 Assert-Path $original 'PATH volta ao que era'
 Assert ($null -eq (Get-Item $runOnce).GetValue('WorkmodePreparar')) 'a continuação agendada some'
+Assert (-not (Test-Path "$env:LOCALAPPDATA\dev.workmode.*")) 'os arquivos das janelas somem'
 Assert (Test-Path "$env:USERPROFILE\.workmode\perfil.json") 'o perfil criado fica'
 Assert (Test-Path $settings) 'a preferência fica, porque ninguém pediu para apagar'

@@ -46,4 +46,8 @@
   ; A trava fica em %LOCALAPPDATA%\workmode, que é também a pasta padrão do programa
   Delete "$LOCALAPPDATA\workmode\operacao.lock"
   RMDir "$LOCALAPPDATA\workmode"
+  ; O que o WebView2 guardou para desenhar cada janela. Não há nada da pessoa aqui. Os nomes são os de app/src/shell.rs
+  RMDir /r "$LOCALAPPDATA\dev.workmode.preparar"
+  RMDir /r "$LOCALAPPDATA\dev.workmode.detalhes"
+  RMDir /r "$LOCALAPPDATA\dev.workmode.configuracoes"
 !macroend
