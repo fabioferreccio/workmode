@@ -169,7 +169,7 @@ button.opcao.destaque { border-color: var(--accent-line); background: var(--acce
 /* Detalhes */
 .resumo { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 .resumo small { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lado { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.lado { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .card > .valor { margin-bottom: 0; font-size: 24px; line-height: 1.25; font-weight: 600; font-variant-numeric: tabular-nums; }
 .nivel { height: 8px; margin-top: 10px; border-radius: var(--radius-pill); background: var(--bg-surface-elevated); overflow: hidden; }
 .nivel::after { content: ""; display: block; width: var(--parte); height: 100%; border-radius: inherit; background: var(--state-on); }
@@ -178,6 +178,17 @@ button.opcao.destaque { border-color: var(--accent-line); background: var(--acce
 .item { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
 .item::before { background: var(--state-on); }
 .item > span { flex: 1; min-width: 0; font: 13px/1.5 var(--mono); }
+/* Maior consumo de memória, e liberar */
+h3 { margin: 0 0 4px; font-size: 12.5px; font-weight: 600; color: var(--text-secondary); }
+.lado ol { margin: 0; padding: 0; list-style: none; }
+.lado .item > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lado .item small { flex: none; font-variant-numeric: tabular-nums; }
+.dica { display: block; }
+.dica + .lado { margin: 10px 0; }
+.trocas { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; margin: 6px 0; font-variant-numeric: tabular-nums; }
+.trocas dd { margin: 0; }
+.card.faixa > small { display: block; }
+.card.faixa > .nota { margin-top: 6px; opacity: 0.85; }
 .apagado { color: var(--text-muted); }
 .calmo { display: grid; justify-items: center; gap: 12px; padding: 32px 24px; text-align: center; color: var(--text-secondary); }
 .calmo > p { margin: 0; }

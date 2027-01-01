@@ -82,6 +82,11 @@ contêineres e arquivos salvos ficam.
 Mostra o estado, a memória usada e a livre, os contêineres, as sessões e agentes abertos e os modelos do Ollama, com as ações que cabem
 no momento.
 
+- **Maior consumo de memória:** os 5 que mais ocupam no ambiente e os 5 do resto do computador, só com o nome do programa ou do contêiner.
+- **Liberar memória** não fecha nada e, por isso, não pergunta. Descarrega os modelos do Ollama, libera o cache do Linux e enxuga os
+  aplicativos da sua conta do Windows. No fim, mostra a memória antes e depois. Os dois primeiros devolvem memória de fato; as páginas
+  dos aplicativos só ficam em espera e voltam quando você os usa, o que pode deixá-los lentos por um instante
+  ([o que cada etapa faz](../referencia/cli.md#o-que-o-reclaim-faz)).
 - **A consulta é feita ao abrir, ao clicar em Atualizar e depois de cada ação.** Ela não se atualiza sozinha: isso impediria o Ubuntu de
   parar por ociosidade. A hora da consulta fica no topo.
 - **A barra da memória** compara o uso com o limite do perfil: verde abaixo de 70%, âmbar a partir daí e vermelha a partir de 90%.
@@ -120,7 +125,9 @@ ali ela só explica que quem controla é o Windows.
   **Não instala nada** nem pede senha. Sem o ícone, abra-a pelo botão direito no atalho **Workmode**.
 - **Ligar ambiente** espera o Docker, sobe os contêineres do perfil e liga os serviços da conta, se houver: não há distro.
 - **Pausar** para só os contêineres do perfil e descarrega os modelos. Não mexe nos serviços da conta.
-- **Desligar ambiente…** faz o mesmo e para também os [serviços da conta](../referencia/cli.md#no-linux-nativo). Terminais, editores,
+- **Liberar memória**, na janela de detalhes, descarrega os modelos. O cache só é liberado se a sua conta puder usar o `sudo` sem senha, e não
+  faz falta: o Linux já o conta como memória disponível.
+- **Desligar ambiente…** faz o mesmo que "Pausar" e para também os [serviços da conta](../referencia/cli.md#no-linux-nativo). Terminais, editores,
   agentes, o Docker e o computador continuam ligados.
 - **Abrir ao entrar na conta** faz o papel do "Abrir com o Windows", em **Configurações…**.
 - **O ícone não aparece?** A bandeja explica e mostra o estado em uma janela. No GNOME, ative a extensão de ícones
@@ -137,7 +144,7 @@ modelos, o perfil e a preferência da bandeja, em `~/.config/dev.workmode.bandej
 | "Não foi possível consultar" | O WSL, no Windows, ou o Docker, no Linux, não respondeu; o motivo está na linha de baixo do menu. A bandeja tenta de novo a cada minuto |
 | "outra operação do Workmode está em andamento" | Espere a CLI ou a outra janela terminar |
 | "O ambiente mudou" | Algo abriu ou fechou enquanto você lia a pergunta. Nada foi feito: peça de novo |
-| As janelas não abrem | Falta o WebView2, que vem com o Windows 11. Em um terminal, a [CLI](usar-a-cli.md) prepara, mostra o estado, liga, pausa e desliga |
+| As janelas não abrem | Falta o WebView2, que vem com o Windows 11. Em um terminal, a [CLI](usar-a-cli.md) faz o mesmo |
 | A preparação parou | Leia o motivo na janela, resolva e clique em **Tentar de novo**. O que já foi feito não é refeito |
 | O menu está todo cinza | Não travou: há uma operação em andamento, e a primeira linha mostra a etapa. Espere terminar; até lá, o **Sair** também fica desabilitado |
 | Mudou os arquivos de pasta | Em **Configurações…**, desative e ative de novo **Abrir com o Windows**, salvando a cada vez |

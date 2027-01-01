@@ -47,11 +47,14 @@ Substitui o diálogo de texto simples atual por um painel limpo, escaneável e a
 - **Cards de memória (2 colunas):**
   - **Memória da VM:** valor em GB + limite configurado no perfil + barra de progresso (esmeralda `< 70%`, âmbar `70–89%`, coral `>= 90%`).
   - **Memória livre no PC:** valor livre em GB em destaque com total do host em legenda.
+- **Maior consumo de memória:** um cartão com duas colunas, "No ambiente" e "No Windows" (no Linux, "No resto do PC"), 5 itens em cada, só com
+  nome e tamanho. O botão secundário **Liberar memória** fica no título do cartão, com uma linha embaixo que diz o que ele faz. O resultado
+  aparece no topo: antes → depois, cada etapa e a ressalva sobre os aplicativos do Windows.
 - **Listas de inventário (Contêineres, Sessões/Agentes abertos, Modelos Ollama):**
   - Quando vazias (`0`), o card permanece compacto em uma única linha calma (ex.: *"Nenhum contêiner em execução"* em `--text-muted`), evitando que o usuário ache que a consulta falhou.
   - Quando o ambiente estiver **Desligado**, exibir estado vazio positivo: ícone apagado + *"Ambiente desligado — toda a memória está livre no seu PC."* e botão principal `Ligar ambiente` no rodapé.
 - **Rodapé fixo:**
-  - Esquerda: link/botão sutil `Abrir configurações`.
+  - Esquerda: link/botão sutil `Configurações`.
   - Direita: ações rápidas conforme estado (`Pausar` + `Desligar ambiente…` quando ligado; `Retomar` + `Desligar ambiente…` quando pausado; `Ligar ambiente` quando desligado).
   - Durante operação em andamento, os botões ficam desabilitados e o rodapé mostra a barra de progresso indeterminada com o texto da etapa atual.
 

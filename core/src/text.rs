@@ -62,6 +62,15 @@ pub const TRIM_NOTE: &str = "No Windows, as páginas paradas dos aplicativos vã
 pub const CACHE_NOTE: &str = "No Linux, o cache já conta como memória disponível: liberá-lo quase não muda esse número. O que volta de fato é a \
     memória dos modelos.";
 
+/// O mesmo, em uma linha, para ficar ao lado do botão.
+pub fn reclaim_hint(native: bool) -> &'static str {
+    if native {
+        "Liberar não fecha nada: descarrega os modelos e, se a sua conta puder, solta o cache do Linux."
+    } else {
+        "Liberar não fecha nada. A parte dos aplicativos do Windows volta quando eles a usarem."
+    }
+}
+
 pub fn reclaim_note(native: bool) -> &'static str {
     if native { CACHE_NOTE } else { TRIM_NOTE }
 }

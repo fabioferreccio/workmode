@@ -20,6 +20,8 @@ struct World {
     queries: usize,
     done: Vec<Action>,
     fails: bool,
+    /// Nenhuma etapa de liberar cabe.
+    skips: bool,
 }
 #[derive(Clone)]
 struct Fake(Arc<Mutex<World>>);
@@ -44,8 +46,26 @@ impl Platform for Fake {
     fn lock(&self) -> Result<Lock, String> {
         if self.0.lock().unwrap().locked { Err("outra operação em andamento".into()) } else { Ok(Box::new(())) }
     }
-    fn reclaim(&mut self, _: &Step) -> Result<Answer, String> {
-        Err("não usado".into())
+    fn ranking(&self) -> Ranking {
+        let heavy = |name: &str, mb| Heavy { name: name.into(), mb };
+        Ranking {
+            environment: vec![heavy("db", 2048), heavy("claude", 700)],
+            cache_mb: Some(1500),
+            computer: vec![heavy("msedge", 1229)],
+            problems: vec![],
+        }
+    }
+    fn reclaim(&mut self, step: &Step) -> Result<Answer, String> {
+        let mut world = self.0.lock().unwrap();
+        if world.skips {
+            return Ok(Answer::Skipped("sem permissão".into()));
+        }
+        if world.fails && *step == Step::DropCaches {
+            return Err("sem resposta".into());
+        }
+        world.usage.vm_resident_mb -= 1000;
+        world.usage.available_mb += 1500;
+        Ok(Answer::Done(14))
     }
     fn execute(&mut self, action: &Action) -> Result<(), String> {
         let mut world = self.0.lock().unwrap();
@@ -83,7 +103,7 @@ fn busy() -> Snapshot {
 }
 fn world(now: Snapshot) -> World {
     let usage = Usage { available_mb: 10035, total_mb: 32768, vm_resident_mb: 9216, ..Usage::default() };
-    World { now, usage, locked: false, queries: 0, done: vec![], fails: false }
+    World { now, usage, locked: false, queries: 0, done: vec![], fails: false, skips: false }
 }
 
 type Screens = Rc<RefCell<Vec<Value>>>;
@@ -217,6 +237,55 @@ fn desligar_pergunta_executa_mostra_o_resultado_e_avisa_a_bandeja() {
     assert_eq!((&seen.screens[2]["result"]["tone"], &seen.screens[2]["state"]), (&json!("ok"), &json!("off")));
     assert!(seen.progress.iter().any(|text| text.contains("Desligando: parar o contêiner db")), "{:?}", seen.progress);
     assert_eq!(seen.started, [CHANGED]);
+}
+#[test]
+fn mostra_quem_mais_ocupa_memoria_com_a_explicacao_ao_lado_do_botao() {
+    let screen = play(world(busy()), Some(PROFILE), &[]).screens.remove(0);
+    let heavy = &screen["heavy"];
+    assert_eq!(heavy["lists"][0]["title"], "No ambiente");
+    assert_eq!(
+        heavy["lists"][0]["items"],
+        json!([{ "name": "db", "detail": "2,0 GB" }, { "name": "claude", "detail": "700 MB" }])
+    );
+    assert_eq!(heavy["lists"][1]["items"], json!([{ "name": "msedge", "detail": "1,2 GB" }]));
+    assert!(heavy["cache"].as_str().unwrap().ends_with("cerca de 1,5 GB"));
+    assert!(heavy["hint"].as_str().unwrap().contains("não fecha nada"));
+}
+#[test]
+fn liberar_memoria_nao_pergunta_nem_fecha_nada_e_mostra_antes_e_depois() {
+    let seen = play(world(busy()), Some(PROFILE), &["reclaim"]);
+    assert_eq!(seen.screens[1]["kind"], "details", "sem pergunta");
+    let result = &seen.screens[1]["result"];
+    assert_eq!(result["tone"], "ok");
+    // Dois modelos, o cache e os aplicativos: quatro etapas
+    assert_eq!(
+        result["changes"],
+        json!([
+            { "title": "Memória da VM", "before": "9,0 GB", "after": "5,1 GB", "change": "−3,9 GB" },
+            { "title": "Memória livre no PC", "before": "9,8 GB", "after": "15,7 GB", "change": "+5,9 GB" },
+        ])
+    );
+    assert!(result["steps"].to_string().contains("14 aplicativos enxugados."), "{result}");
+    assert!(result["note"].as_str().unwrap().contains("voltam quando eles as usam"));
+    assert!(
+        seen.progress.iter().any(|text| text == "Liberando memória: liberar o cache do Linux"),
+        "{:?}",
+        seen.progress
+    );
+    assert!(seen.world.lock().unwrap().done.is_empty());
+    assert_eq!(seen.started, [CHANGED]);
+
+    let seen = play(World { skips: true, ..world(busy()) }, Some(PROFILE), &["reclaim"]);
+    let result = &seen.screens[1]["result"];
+    assert_eq!((&result["tone"], &result["text"]), (&json!("warning"), &json!("Nada foi liberado")));
+
+    let seen = play(World { fails: true, ..world(busy()) }, Some(PROFILE), &["reclaim", "refresh"]);
+    let result = &seen.screens[1]["result"];
+    assert!(
+        result["tone"] == "warning" && result["steps"].to_string().contains("Falha ao liberar o cache"),
+        "{result}"
+    );
+    assert!(seen.screens[2]["result"].is_null(), "some ao atualizar");
 }
 #[test]
 fn cancelar_fechar_ou_pedir_outra_coisa_na_pergunta_nao_desliga() {
