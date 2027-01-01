@@ -24,11 +24,13 @@ lancar() { run python3 -B packaging/lancar.py "$@"; echo "$output"; }
 }
 @test "lançamento: versão sem notas é recusada" { echo 0.9.0 > VERSION; lancar conferir; [ "$status" -eq 1 ]; }
 @test "lançamento: zip completo e sempre igual, com somas que conferem" {
+  cp -r "$ROOT"/{setup.ps1,schema,components} .
   echo programa > workmode.exe; echo avisos > avisos.txt
   lancar zip workmode.exe avisos.txt a; touch workmode.exe; lancar zip workmode.exe avisos.txt b
   cmp a/*.zip b/*.zip
   run python3 -c 'import sys, zipfile; print(*zipfile.ZipFile(sys.argv[1]).namelist())' a/workmode-0.2.0-windows-x64.zip
-  for name in workmode.exe LICENSE.txt LICENCAS-DE-TERCEIROS.txt config/primary.example.json; do [[ "$output" == *"workmode-0.2.0/$name"* ]]; done
+  for name in workmode.exe LICENSE.txt LICENCAS-DE-TERCEIROS.txt config/primary.example.json \
+    setup/setup.ps1 setup/schema/profile.schema.json setup/components/windows/lib/runner.ps1 setup/components/linux/files/rag-local; do [[ "$output" == *"workmode-0.2.0/$name"* ]]; done
   lancar somas a; (cd a && sha256sum -c SHA256SUMS)
   mkdir vazia; lancar somas vazia; [ "$status" -eq 1 ]
 }

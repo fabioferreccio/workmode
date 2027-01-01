@@ -35,6 +35,10 @@ jobs:
           cargo build --locked -p workmode
           [ "$(target/debug/workmode.exe --version)" = "workmode $(tr -d '\r' < VERSION)" ]
           target/debug/workmode.exe --help
+      # O PowerShell 5.1 e o setup.ps1 de verdade, sem aplicar nada
+      - name: Simular a preparação
+        shell: pwsh
+        run: tests/preparacao-no-windows.ps1 target\debug\workmode.exe
 
   linux:
     name: Ciclo no Linux
@@ -53,6 +57,18 @@ jobs:
           jq 'del(.wsl)' config/primary.example.json > "$RUNNER_TEMP/perfil.json"
           target/debug/workmode status --profile "$RUNNER_TEMP/perfil.json" | tee "$RUNNER_TEMP/status"
           grep -q '^Desligado | Linux$' "$RUNNER_TEMP/status"
+      - name: Preparar e ligar
+        run: |
+          XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          export XDG_RUNTIME_DIR XDG_CONFIG_HOME="$RUNNER_TEMP/config"
+          printf 'services:\n  web:\n    image: busybox\n    command: sleep 600\n    init: true\n' > "$RUNNER_TEMP/compose.yml"
+          target/debug/workmode init --yes --compose "$RUNNER_TEMP/compose.yml"
+          [ "$(stat -c %a "$XDG_CONFIG_HOME/workmode/perfil.json")" = 600 ]
+          target/debug/workmode setup --dry-run | tee "$RUNNER_TEMP/setup" || [ $? = 2 ]
+          grep -q 'Ollama.*não responde' "$RUNNER_TEMP/setup"
+          target/debug/workmode setup --yes
+          target/debug/workmode status --profile "$XDG_CONFIG_HOME/workmode/perfil.json" | grep '^Ligado'
+          target/debug/workmode off --yes --profile "$XDG_CONFIG_HOME/workmode/perfil.json"
 
   dependencias:
     name: Dependências

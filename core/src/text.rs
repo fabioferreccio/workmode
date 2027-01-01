@@ -2,6 +2,7 @@
 
 use crate::cycle::{Memory, Prepared};
 use crate::plan::count;
+use crate::setup::{End, Found, Item, Report};
 use crate::{Action, Command, Distro, Profile, Snapshot, State, Usage};
 
 pub const NOTHING: &str = "Nada a fazer.";
@@ -133,6 +134,67 @@ const SEE_ALL: &str = " (lista completa no \"workmode status\")";
 
 fn attention(text: &str) -> String {
     format!("Atenção: {text}.")
+}
+
+/// O que o setup encontrou: primeiro o que falta, com o que seria feito; no fim, o que já está certo.
+pub fn found(report: &Report) -> Vec<String> {
+    let mut lines = vec![];
+    for (state, title) in [
+        (Found::Absent, "Falta:"),
+        (Found::Different, "Diferente do perfil (só muda se você escolher):"),
+        (Found::Failed, "Com problema:"),
+    ] {
+        let items: Vec<_> = report.items.iter().filter(|item| item.state == state).collect();
+        if !items.is_empty() {
+            lines.push(title.into());
+            for item in items {
+                lines.push(format!("  - {}", setup_item(item)));
+                lines.extend(item.changes.iter().map(|change| format!("      {change}")));
+            }
+        }
+    }
+    let ready: Vec<_> = report.items.iter().filter(|item| item.state == Found::Ok).map(|item| &*item.name).collect();
+    if !ready.is_empty() {
+        lines.push(format!("Já está certo, e fica como está: {}", ready.join(", ")));
+    }
+    lines
+}
+
+pub fn setup_item(item: &Item) -> String {
+    let name = if item.title.is_empty() { item.name.clone() } else { format!("{} ({})", item.title, item.name) };
+    if item.detail.is_empty() { name } else { format!("{name}: {}", item.detail) }
+}
+
+/// Como a preparação terminou.
+pub fn setup_end(end: &End) -> Vec<String> {
+    let list = |title: &str, left: &[Item]| {
+        let items = left.iter().map(|item| format!("  - {}", setup_item(item)));
+        if left.is_empty() { vec![] } else { std::iter::once(title.to_string()).chain(items).collect() }
+    };
+    match end {
+        End::Cancelled => vec!["Cancelado. Nada ficou agendado; o que já tinha sido instalado continua.".into()],
+        End::Ready { left } => {
+            let mut lines = vec!["O computador está pronto.".to_string()];
+            lines.extend(list("Ficou como estava ou ainda falta:", left));
+            lines
+        }
+        End::Restart { not_scheduled: None } => vec![
+            "Falta reiniciar o Windows. Salve o que estiver aberto e reinicie pelo Menu Iniciar.".into(),
+            "Quando você entrar de novo nesta conta, a preparação continua daqui.".into(),
+        ],
+        End::Restart { not_scheduled: Some(reason) } => vec![
+            "Falta reiniciar o Windows. Salve o que estiver aberto e reinicie pelo Menu Iniciar.".into(),
+            format!(
+                "Não foi possível agendar a continuação ({reason}): depois de reiniciar, abra a preparação de novo."
+            ),
+        ],
+        End::Stuck { why, left } => {
+            let mut lines = vec![why.clone()];
+            lines.extend(list("Ainda falta:", left));
+            lines.push("Nada ficou agendado. Repetir é seguro: o que já foi feito não é refeito.".into());
+            lines
+        }
+    }
 }
 
 #[cfg(test)]

@@ -1,7 +1,13 @@
-use workmode_core::Command;
+use workmode_core::draft::{self, Answers};
+use workmode_core::{Command, Mode};
 
 pub const USAGE: &str = "\
 Uso: workmode <comando> --profile <arquivo.json> [opções]
+
+Para começar (sem --profile, usam o perfil da sua conta):
+  init        pergunta o que precisa e cria o perfil
+  setup       mostra o que falta neste computador, instala depois de confirmar e liga
+              o ambiente. No Linux nativo, só confere: não instala nada
 
 Comandos:
   status      mostra o estado e o consumo, sem ligar nada
@@ -11,12 +17,21 @@ Comandos:
 
 Opções:
   --profile <arquivo>  perfil usado no setup
-  --dry-run            só mostra o que seria feito (on, pause e off)
-  --yes                não pede confirmação (on, pause e off)
+  --dry-run            só mostra o que seria feito (menos no status)
+  --yes                não pede confirmação (menos no status)
   --json               resposta em JSON; nunca faz perguntas
   --version, --help
 
-Saída: 0 certo | 1 erro | 2 há pendência ou falta confirmação
+Opções do init (o que faltar é perguntado ou, com --yes, usa o padrão):
+  --mode <primary|secondary>   conta principal ou secundária do Windows
+  --empresa --areas --git-nome --git-email --memoria --modelos --gpu --chave-ssh
+  --edge --contas-secundarias --compose --servicos --porta-ollama   cada uma com um valor
+
+Opções do setup:
+  --overwrite <a,b>    troca também estes componentes, que já existem diferentes do perfil
+  --wait               no fim, espera Enter antes de fechar
+
+Saída: 0 certo | 1 erro | 2 há pendência, falta confirmação ou falta reiniciar
 ";
 
 #[derive(Debug, PartialEq, Eq)]
@@ -24,6 +39,28 @@ pub enum Request {
     Help,
     Version,
     Run(Options),
+    Prepare(Prepare),
+}
+
+/// `init` e `setup`.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Prepare {
+    pub init: bool,
+    /// `None` é o perfil padrão da conta.
+    pub profile: Option<String>,
+    pub mode: Option<Mode>,
+    pub answers: Answers,
+    pub overwrite: Vec<String>,
+    pub json: bool,
+    pub dry_run: bool,
+    pub yes: bool,
+    pub wait: bool,
+}
+
+enum Name {
+    Init,
+    Setup,
+    Run(Option<Command>),
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -43,25 +80,38 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
     if args.iter().any(|a| a == "--version" || a == "-V") {
         return Ok(Request::Version);
     }
-    let (mut command, mut profile) = (None, None);
-    let (mut json, mut dry_run, mut yes) = (false, false, false);
+    let (mut command, mut prepare) = (None, Prepare::default());
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
+        let mut value =
+            || rest.next().filter(|v| !v.starts_with("--")).cloned().ok_or(format!("falta o valor de {arg}"));
         match arg.as_str() {
-            "--json" => json = true,
-            "--dry-run" => dry_run = true,
-            "--yes" => yes = true,
-            "--profile" => {
-                let value = rest.next().filter(|v| !v.starts_with("--"));
-                profile = Some(value.ok_or("falta o valor de --profile")?.clone());
+            "--json" => prepare.json = true,
+            "--dry-run" => prepare.dry_run = true,
+            "--yes" => prepare.yes = true,
+            "--wait" => prepare.wait = true,
+            "--profile" => prepare.profile = Some(value()?),
+            "--overwrite" => prepare.overwrite = value()?.split(',').map(|name| name.trim().into()).collect(),
+            "--mode" => {
+                prepare.mode = Some(match value()?.as_str() {
+                    "primary" => Mode::Primary,
+                    "secondary" => Mode::Secondary,
+                    other => return Err(format!("--mode é primary ou secondary, não {other}")),
+                });
             }
-            option if option.starts_with('-') => return Err(format!("opção desconhecida: {option}")),
+            option if option.starts_with('-') => {
+                let key = draft::keys().find(|key| option.strip_prefix("--") == Some(key));
+                let key = key.ok_or_else(|| format!("opção desconhecida: {option}"))?;
+                prepare.answers.insert(key.into(), value()?);
+            }
             name => {
                 let parsed = match name {
-                    "status" => None,
-                    "on" => Some(Command::On),
-                    "pause" => Some(Command::Pause),
-                    "off" => Some(Command::Off),
+                    "init" => Name::Init,
+                    "setup" => Name::Setup,
+                    "status" => Name::Run(None),
+                    "on" => Name::Run(Some(Command::On)),
+                    "pause" => Name::Run(Some(Command::Pause)),
+                    "off" => Name::Run(Some(Command::Off)),
                     _ => return Err(format!("comando desconhecido: {name}")),
                 };
                 if command.replace(parsed).is_some() {
@@ -71,6 +121,18 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
         }
     }
     let command = command.ok_or("falta o comando")?;
+    if !matches!(command, Name::Init) && (prepare.mode.is_some() || !prepare.answers.is_empty()) {
+        return Err("as opções que respondem às perguntas só valem para o init".into());
+    }
+    if !matches!(command, Name::Setup) && (prepare.wait || !prepare.overwrite.is_empty()) {
+        return Err("--overwrite e --wait só valem para o setup".into());
+    }
+    let command = match command {
+        Name::Init => return Ok(Request::Prepare(Prepare { init: true, ..prepare })),
+        Name::Setup => return Ok(Request::Prepare(prepare)),
+        Name::Run(command) => command,
+    };
+    let Prepare { profile, json, dry_run, yes, .. } = prepare;
     if command.is_none() && (dry_run || yes) {
         return Err("--dry-run e --yes não valem para o status".into());
     }

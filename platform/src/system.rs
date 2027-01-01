@@ -20,6 +20,9 @@ pub struct Output {
 pub trait System {
     /// Roda até o fim. Passou do limite, encerra o programa e devolve erro.
     fn run(&self, program: &str, args: &[&str], limit: Duration) -> Result<Output, String>;
+    /// Roda com a pessoa vendo e respondendo, sem limite de tempo, e devolve o código. `own_window` abre um terminal só para ele;
+    /// sem isso, usa o atual.
+    fn show(&self, program: &str, args: &[&str], own_window: bool) -> Result<i32, String>;
     /// Pede algo ao Ollama desta conta. `None` quando ele está fechado.
     fn ollama(&self, port: u16, method: &str, path: &str, body: &str) -> Result<Option<String>, String>;
     /// Reserva o ambiente para uma operação, entre todos os programas desta conta.
@@ -81,6 +84,19 @@ impl System for Real {
             output.recv_timeout(Duration::from_secs(5)).map_err(|_| format!("a resposta do {program} não terminou"))
         };
         Ok(Output { code: status.code().unwrap_or(-1), stdout: finish(stdout)?, stderr: finish(stderr)? })
+    }
+
+    fn show(&self, program: &str, args: &[&str], own_window: bool) -> Result<i32, String> {
+        let mut command = Command::new(program);
+        #[cfg(windows)]
+        if own_window {
+            const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
+            std::os::windows::process::CommandExt::creation_flags(&mut command, CREATE_NEW_CONSOLE);
+        }
+        #[cfg(not(windows))]
+        let _ = own_window;
+        let status = command.args(args).env("WSL_UTF8", "1").status();
+        Ok(status.map_err(|e| format!("não foi possível abrir o {program}: {e}"))?.code().unwrap_or(-1))
     }
 
     fn ollama(&self, port: u16, method: &str, path: &str, body: &str) -> Result<Option<String>, String> {

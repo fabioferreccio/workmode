@@ -1,18 +1,21 @@
 use crate::args::{self, Options, Request};
+use crate::prepare::{self, Desk};
 use serde::Serialize;
 use std::io::Write;
+use std::path::Path;
+use workmode_core::setup::Item;
 use workmode_core::text::{self, Limit};
-use workmode_core::{Consent, Finish, Plan, Platform, Prepared, Profile, Snapshot, State, Step, Usage};
+use workmode_core::{Command, Consent, Finish, Plan, Platform, Prepared, Profile, Snapshot, State, Step, Usage};
 
 const VERSION: &str = include_str!("../../VERSION");
 
-type Open<'a> = &'a mut dyn FnMut(&Profile) -> Result<Box<dyn Platform>, String>;
+pub(crate) type Open<'a> = &'a mut dyn FnMut(&Profile) -> Result<Box<dyn Platform>, String>;
 type Confirm<'a> = &'a mut dyn FnMut(&str) -> Option<bool>;
 
 /// Como o comando terminou. O texto e o código de saída saem daqui.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-enum Outcome {
+pub(crate) enum Outcome {
     Done,
     Nothing,
     Planned,
@@ -20,6 +23,8 @@ enum Outcome {
     Cancelled,
     /// O ambiente mudou enquanto a pessoa decidia.
     Changed,
+    /// Falta reiniciar o Windows para continuar.
+    Restart,
     Failed,
 }
 
@@ -28,7 +33,7 @@ impl Outcome {
         match self {
             Self::Done | Self::Nothing => 0,
             Self::Failed => 1,
-            Self::Planned | Self::NeedsConfirmation | Self::Cancelled | Self::Changed => 2,
+            Self::Planned | Self::NeedsConfirmation | Self::Cancelled | Self::Changed | Self::Restart => 2,
         }
     }
 }
@@ -36,8 +41,8 @@ impl Outcome {
 /// Resposta do `--json`. Campo sem valor não aparece.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Report {
-    result: Outcome,
+pub(crate) struct Report {
+    pub(crate) result: Outcome,
     #[serde(skip_serializing_if = "Option::is_none")]
     state: Option<State>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -46,7 +51,7 @@ struct Report {
     usage: Option<Usage>,
     /// O que explica um ambiente pela metade.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    notes: Vec<String>,
+    pub(crate) notes: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     plan: Option<Plan>,
     /// Quantas ações do plano terminaram.
@@ -55,11 +60,20 @@ struct Report {
     #[serde(skip_serializing_if = "Option::is_none")]
     gained_mb: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    error: Option<String>,
+    pub(crate) error: Option<String>,
+    /// Onde o `init` gravou, ou gravaria, o perfil.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) profile: Option<String>,
+    /// O perfil que o `init --dry-run` gravaria.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) draft: Option<serde_json::Value>,
+    /// Componentes, no `setup`: todos na simulação; depois, só o que ficou faltando ou diferente.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) items: Vec<Item>,
 }
 
 impl Report {
-    fn new(result: Outcome) -> Self {
+    pub(crate) fn new(result: Outcome) -> Self {
         Self {
             result,
             state: None,
@@ -70,12 +84,22 @@ impl Report {
             completed: None,
             gained_mb: None,
             error: None,
+            profile: None,
+            draft: None,
+            items: vec![],
         }
     }
 }
 
-pub fn run(args: &[String], open: Open, confirm: Confirm, out: &mut dyn Write, err: &mut dyn Write) -> u8 {
-    let options = match args::parse(args) {
+pub fn run(
+    args: &[String],
+    open: Open,
+    confirm: Confirm,
+    desk: &mut dyn Desk,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> u8 {
+    let request = match args::parse(args) {
         Ok(Request::Help) => {
             write!(out, "{}", args::USAGE).ok();
             return 0;
@@ -84,26 +108,47 @@ pub fn run(args: &[String], open: Open, confirm: Confirm, out: &mut dyn Write, e
             writeln!(out, "workmode {}", VERSION.trim()).ok();
             return 0;
         }
-        Ok(Request::Run(options)) => options,
+        Ok(request) => request,
         Err(message) => {
             writeln!(err, "ERRO: {message}\n\n{}", args::USAGE).ok();
             return 1;
         }
     };
+    let (json, wait) = match &request {
+        Request::Run(options) => (options.json, false),
+        Request::Prepare(options) => (options.json, options.wait),
+        Request::Help | Request::Version => (false, false),
+    };
     // Com --json, o texto para pessoas é descartado e só o relatório vai para a saída.
     let mut quiet = std::io::sink();
-    let text: &mut dyn Write = if options.json { &mut quiet } else { &mut *out };
-    let report = execute(&options, open, confirm, text).unwrap_or_else(|message| {
+    let text: &mut dyn Write = if json { &mut quiet } else { &mut *out };
+    let result = match &request {
+        Request::Prepare(options) => prepare::run(options, desk, open, text),
+        Request::Run(options) => execute(options, open, confirm, text),
+        Request::Help | Request::Version => return 0,
+    };
+    let report = result.unwrap_or_else(|message| {
         let mut report = Report::new(Outcome::Failed);
         report.error = Some(message);
         report
     });
-    if options.json {
+    if json {
         writeln!(out, "{}", serde_json::to_string(&report).expect("relatório sempre vira JSON")).ok();
     } else if let Some(message) = &report.error {
         writeln!(err, "ERRO: {message}").ok();
     }
+    if wait {
+        // Aberto pelo Windows depois de reiniciar: sem isto, a janela fecharia antes de a pessoa ler
+        desk.ask("Aperte Enter para fechar.");
+    }
     report.result.code()
+}
+
+/// Liga, como o comando `on`.
+pub(crate) fn on(profile: &Path, open: Open, json: bool, out: &mut dyn Write) -> Result<Report, String> {
+    let profile = profile.to_str().ok_or("o caminho do perfil tem caracteres que não podem ser usados")?.into();
+    let options = Options { command: Some(Command::On), profile, json, dry_run: false, yes: true };
+    execute(&options, open, &mut |_| None, out)
 }
 
 fn execute(options: &Options, open: Open, confirm: Confirm, out: &mut dyn Write) -> Result<Report, String> {

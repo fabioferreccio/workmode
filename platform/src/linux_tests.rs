@@ -103,6 +103,9 @@ impl System for Fake {
             _ => panic!("pedido inesperado: {command:?}"),
         }
     }
+    fn show(&self, program: &str, _: &[&str], _: bool) -> Result<i32, String> {
+        panic!("{program}: ligar e desligar não abrem terminal")
+    }
     fn ollama(&self, _: u16, method: &str, path: &str, _: &str) -> Result<Option<String>, String> {
         let mut machine = self.0.borrow_mut();
         machine.calls.push(format!("ollama {method} {path}"));

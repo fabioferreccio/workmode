@@ -1,0 +1,256 @@
+//! `init` e `setup` contra um computador e uma pessoa falsos.
+
+use crate::app::run;
+use crate::prepare::Desk;
+use serde_json::Value;
+use std::cell::RefCell;
+use std::collections::VecDeque;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use workmode_core::draft::{Computer, System};
+use workmode_core::setup::{Elevated, Found, Host, Item, Report};
+use workmode_core::{Action, Distro, Glance, Lock, Platform, Profile, Snapshot, Usage};
+
+/// O que falta no computador e o que foi feito nele. Aplicar resolve tudo.
+#[derive(Clone)]
+struct Pc(Rc<RefCell<(Report, Vec<String>)>>);
+
+impl Host for Pc {
+    fn simulate(&self) -> Result<Report, String> {
+        Ok(self.0.borrow().0.clone())
+    }
+    fn linux_user_exists(&self) -> Result<bool, String> {
+        Ok(true)
+    }
+    fn lock(&self) -> Result<Lock, String> {
+        Ok(Box::new(()))
+    }
+    fn apply_machine(&mut self, only: &[String], overwrite: &[String]) -> Result<Elevated, String> {
+        self.apply_account(only, overwrite)?;
+        Ok(Elevated::Ran(Ok("Resumo: fim".into())))
+    }
+    fn apply_account(&mut self, only: &[String], overwrite: &[String]) -> Result<(), String> {
+        let mut pc = self.0.borrow_mut();
+        pc.1.push(format!("aplicar {} trocando {}", only.join(","), overwrite.join(",")));
+        pc.0.items.iter_mut().filter(|item| only.contains(&item.name)).for_each(|item| item.state = Found::Ok);
+        Ok(())
+    }
+    fn create_linux_user(&mut self) -> Result<(), String> {
+        Ok(())
+    }
+    fn open_ollama(&mut self) -> Result<(), String> {
+        Ok(())
+    }
+    fn schedule(&mut self) -> Result<(), String> {
+        self.0.borrow_mut().1.push("agendar".into());
+        Ok(())
+    }
+    fn unschedule(&mut self) -> Result<(), String> {
+        Ok(())
+    }
+}
+impl Platform for Pc {
+    fn query(&self) -> Result<Snapshot, String> {
+        Ok(Snapshot {
+            distro: Distro::Stopped,
+            held: false,
+            inside_distro: false,
+            other_distros: vec![],
+            containers: vec![],
+            sessions: vec![],
+            services: vec![],
+            models: vec![],
+        })
+    }
+    fn glance(&self) -> Result<Glance, String> {
+        Err("não usado".into())
+    }
+    fn measure(&self) -> Result<Usage, String> {
+        Ok(Usage::default())
+    }
+    fn measure_after_off(&self) -> Result<Usage, String> {
+        self.measure()
+    }
+    fn lock(&self) -> Result<Lock, String> {
+        Ok(Box::new(()))
+    }
+    fn execute(&mut self, action: &Action) -> Result<(), String> {
+        self.0.borrow_mut().1.push(action.to_string());
+        Ok(())
+    }
+}
+
+/// Pasta própria, que some no fim. `answers` vazia é fim da entrada; sem ela, não há terminal.
+struct Scene {
+    pc: Pc,
+    system: System,
+    answers: Option<VecDeque<&'static str>>,
+    asked: Vec<String>,
+    folder: PathBuf,
+}
+impl Scene {
+    fn new(name: &str, system: System) -> Self {
+        let folder = std::env::temp_dir().join(format!("workmode-cli-{name}-{}", std::process::id()));
+        fs::remove_dir_all(&folder).ok();
+        fs::create_dir_all(&folder).unwrap();
+        let report = Report { manual: system == System::Linux, ..Report::default() };
+        Self { pc: Pc(Rc::new(RefCell::new((report, vec![])))), system, answers: None, asked: vec![], folder }
+    }
+    fn needs(self, items: &[(&str, Found)]) -> Self {
+        self.pc.0.borrow_mut().0.items = items.iter().map(|(name, state)| Item::new(name, *state, "x")).collect();
+        self
+    }
+    fn types(mut self, answers: &[&'static str]) -> Self {
+        self.answers = Some(answers.iter().copied().collect());
+        self
+    }
+    fn profile(&self) -> PathBuf {
+        self.folder.join("perfil.json")
+    }
+    fn saved(&self) -> Value {
+        serde_json::from_str(&fs::read_to_string(self.profile()).unwrap()).unwrap()
+    }
+    fn did(&self) -> Vec<String> {
+        self.pc.0.borrow().1.clone()
+    }
+    fn cli(&mut self, args: &[&str]) -> (u8, String, String) {
+        let args: Vec<String> = args.iter().map(|arg| arg.to_string()).collect();
+        let (mut out, mut err, pc) = (vec![], vec![], self.pc.clone());
+        let mut open = |_: &Profile| Ok(Box::new(pc.clone()) as Box<dyn Platform>);
+        let code = run(&args, &mut open, &mut |_| None, self, &mut out, &mut err);
+        (code, String::from_utf8(out).unwrap(), String::from_utf8(err).unwrap())
+    }
+}
+impl Drop for Scene {
+    fn drop(&mut self) {
+        fs::remove_dir_all(&self.folder).ok();
+    }
+}
+impl Desk for Scene {
+    fn supported(&self) -> Result<(), String> {
+        Ok(())
+    }
+    fn computer(&self) -> Result<Computer, String> {
+        Ok(Computer { system: self.system, user: "ana".into(), memory_gb: Some(16), processors: 8 })
+    }
+    fn default_profile(&self) -> Result<PathBuf, String> {
+        Ok(self.profile())
+    }
+    fn host(&self, _: &Path, _: &Profile, _: bool) -> Result<Box<dyn Host>, String> {
+        Ok(Box::new(self.pc.clone()))
+    }
+    fn ask(&mut self, question: &str) -> Option<String> {
+        self.asked.push(question.into());
+        self.answers.as_mut()?.pop_front().map(String::from)
+    }
+}
+
+#[test]
+fn init_pergunta_repete_a_resposta_ruim_e_grava_um_perfil_valido() {
+    // Principal, duas contas, empresa, áreas, nome, e-mail errado e certo, e o resto no padrão
+    let typed = ["", "", "Acme", "", "Ana", "ruim", "", "", "", "", "", "", "", "s"];
+    let mut scene = Scene::new("init", System::Windows).types(&typed);
+    let (code, out, err) = scene.cli(&["init"]);
+    assert_eq!((code, err.as_str()), (0, ""), "{out}");
+    assert!(
+        out.contains("Seu e-mail nos commits do Git: formato inválido") && out.contains("workmode setup\n"),
+        "{out}"
+    );
+    assert_eq!(
+        (&scene.saved()["workspace"]["company"], &scene.saved()["git"]["name"]),
+        (&"Acme".into(), &"Ana".into())
+    );
+    workmode_platform::load_profile(&scene.profile()).unwrap();
+    // O que já existe nunca é trocado
+    let (code, _, err) = scene.cli(&["init", "--yes"]);
+    assert!(code == 1 && err.contains("já existe"));
+}
+#[test]
+fn init_com_opcoes_nao_pergunta() {
+    let mut scene = Scene::new("opcoes", System::Windows);
+    let (code, out, _) =
+        scene.cli(&["init", "--yes", "--json", "--mode", "secondary", "--empresa", "Acme", "--gpu", "não"]);
+    assert_eq!(code, 0);
+    let report: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!((&report["result"], report["profile"].as_str()), (&"done".into(), scene.profile().to_str()));
+    assert_eq!((&scene.saved()["mode"], &scene.saved()["linux"]["gpu"]), (&"secondary".into(), &false.into()));
+    assert!(scene.asked.is_empty());
+}
+#[test]
+fn init_simulado_ou_sem_resposta_nao_grava() {
+    let mut scene = Scene::new("nada", System::Linux);
+    let (code, out, _) = scene.cli(&["init", "--dry-run", "--json", "--servicos", "api.service"]);
+    let report: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!((code, &report["draft"]["lifecycle"]["userServices"][0]), (2, &"api.service".into()));
+    for args in [&["init"][..], &["init", "--json"]] {
+        assert_eq!(scene.cli(args).0, 2);
+    }
+    let mut scene = Scene::new("nao", System::Linux).types(&["", "", "", "n"]);
+    let (code, out, _) = scene.cli(&["init"]);
+    assert!(code == 2 && out.contains("Cancelado") && !scene.profile().exists(), "{out}");
+    let (code, _, err) = scene.cli(&["init", "--yes", "--git-email", "x"]);
+    assert!(code == 1 && err.contains("não se aplica"));
+}
+#[test]
+fn opcoes_no_comando_errado_sao_recusadas() {
+    let mut scene = Scene::new("args", System::Windows);
+    for args in [
+        &["setup", "--gpu", "sim"][..],
+        &["init", "--wait"],
+        &["init", "--overwrite", "edge"],
+        &["init", "--mode", "outro"],
+        &["init", "--empresa"],
+        &["on", "--mode", "primary", "--profile", "x"],
+        &["setup", "--yes"],
+        &["setup", "--profile", "/nao/existe.json"],
+    ] {
+        let (code, _, err) = scene.cli(args);
+        assert!(code == 1 && err.starts_with("ERRO:"), "{args:?}: {err}");
+    }
+    scene.cli(&["init", "--yes"]);
+    assert!(scene.cli(&["setup", "--yes", "--overwrite", "nada"]).2.contains("componente desconhecido"));
+}
+#[test]
+fn setup_simulado_mostra_e_nao_altera() {
+    let mut scene = Scene::new("simula", System::Windows).needs(&[("wsl", Found::Ok), ("vscode", Found::Absent)]);
+    scene.cli(&["init", "--yes"]);
+    let (code, out, _) = scene.cli(&["setup", "--dry-run"]);
+    assert!(code == 2 && out.contains("VS Code (vscode): x") && out.contains("fica como está: wsl"), "{out}");
+    let report: Value = serde_json::from_str(&scene.cli(&["setup", "--dry-run", "--json"]).1).unwrap();
+    assert_eq!((&report["items"][1]["name"], &report["items"][1]["state"]), (&"vscode".into(), &"absent".into()));
+    assert_eq!(scene.cli(&["setup", "--json"]).0, 2, "sem --yes, o JSON não aplica");
+    assert_eq!(scene.cli(&["setup"]).0, 2, "sem terminal, não aplica");
+    assert!(scene.did().is_empty());
+}
+#[test]
+fn setup_pergunta_cada_troca_aplica_e_liga() {
+    let needs =
+        [("distro", Found::Ok), ("vscode", Found::Absent), ("ollama", Found::Different), ("shell", Found::Different)];
+    let mut scene = Scene::new("aplica", System::Windows).needs(&needs).types(&["s", "n", "s", ""]);
+    scene.cli(&["init", "--yes"]);
+    let (code, out, err) = scene.cli(&["setup", "--wait"]);
+    assert_eq!((code, err.as_str()), (0, ""), "{out}");
+    assert_eq!(scene.did(), ["aplicar vscode,ollama trocando ollama", "ligar a distro Ubuntu e mantê-la ligada"]);
+    assert!(out.contains("Ficou como estava") && out.contains("(shell)"), "{out}");
+    assert!(scene.asked.last().unwrap().contains("fechar"));
+}
+#[test]
+fn setup_desistindo_ou_faltando_reiniciar_sai_com_dois_e_nao_liga() {
+    let needs = [("wsl", Found::Absent), ("distro", Found::Absent)];
+    let mut scene = Scene::new("desiste", System::Windows).needs(&needs).types(&["n"]);
+    scene.cli(&["init", "--yes"]);
+    let (code, out, _) = scene.cli(&["setup"]);
+    assert!(code == 2 && out.contains("Cancelado") && scene.did().is_empty());
+    let (code, out, _) = scene.cli(&["setup", "--yes", "--json"]);
+    let report: Value = serde_json::from_str(&out).unwrap();
+    assert_eq!((code, &report["result"]), (2, &"restart".into()));
+    assert_eq!(scene.did(), ["aplicar wsl trocando ", "agendar"]);
+}
+#[test]
+fn setup_sem_perfil_cria_um_antes_e_no_linux_so_confere() {
+    let mut scene = Scene::new("linux", System::Linux).needs(&[("docker", Found::Failed)]).types(&["", "", "", ""]);
+    let (code, out, err) = scene.cli(&["setup"]);
+    assert!(scene.profile().exists() && out.contains("Ainda não há perfil"), "{out}");
+    assert!(code == 1 && err.contains("não instala no Linux") && scene.did().is_empty(), "{err}");
+}

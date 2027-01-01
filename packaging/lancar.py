@@ -72,6 +72,10 @@ def pack(exe, notices, folder):
     target = folder / f"workmode-{version()}-windows-x64.zip"
     content = {"workmode.exe": exe, "LICENSE.txt": ROOT / "LICENSE", "LICENCAS-DE-TERCEIROS.txt": notices}
     content |= {f"config/{p.name}": p for p in sorted((ROOT / "config").glob("*.example.json"))}
+    # O "workmode setup" procura esta pasta ao lado do programa
+    scripts = [ROOT / "setup.ps1", ROOT / "schema" / "profile.schema.json"]
+    scripts += [p for p in sorted((ROOT / "components").rglob("*")) if p.is_file() and "__pycache__" not in p.parts]
+    content |= {f"setup/{p.relative_to(ROOT).as_posix()}": p for p in scripts}
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as package:
         for name, source in content.items():
             # Data fixa: o mesmo conteúdo gera sempre o mesmo arquivo

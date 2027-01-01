@@ -3,8 +3,8 @@ use std::process::ExitCode;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned()).collect();
-    let code =
-        workmode::app::run(&args, &mut workmode_platform::open, &mut confirm, &mut io::stdout(), &mut io::stderr());
+    let (open, desk) = (&mut workmode_platform::open, &mut workmode::prepare::Real);
+    let code = workmode::app::run(&args, open, &mut confirm, desk, &mut io::stdout(), &mut io::stderr());
     ExitCode::from(code)
 }
 
