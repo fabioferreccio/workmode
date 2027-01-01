@@ -24,8 +24,8 @@ implementadas, mas só foram testadas com um ambiente simulado: a bandeja nunca 
 feitas [em bloco](docs/decisoes/0014-validacao-real-em-bloco.md). A `0.2.0` sai antes delas, como
 [pré-lançamento](docs/decisoes/0017-pre-lancamento-antes-das-provas.md).
 
-**Em preparação (Fase 4):** o [instalador do Windows](docs/planos/fase-4-lancamentos-e-instalador-windows.md). Ele já é gerado, mas não foi
-provado em um Windows real.
+**Em preparação (Fase 4):** o [instalador do Windows](docs/planos/fase-4-lancamentos-e-instalador-windows.md). Ele já instala,
+reinstala por cima e remove em um Windows descartável do GitHub, mas não foi provado em um Windows em uso.
 
 **Em preparação (Fase 5):** o [Linux nativo](docs/planos/fase-5-linux.md). A CLI e a bandeja já funcionam em contêiner, com Docker de
 verdade, mas não foram provadas em uma máquina em uso nem em um GNOME real. O pacote

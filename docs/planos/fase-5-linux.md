@@ -2,8 +2,8 @@
 
 **Objetivo:** ligar, pausar e desligar o ambiente em um Ubuntu instalado direto na máquina, com pacote `.deb`.
 **Situação:** a CLI, a bandeja e o pacote `.deb` estão escritos e testados em contêiner. **Nada foi provado em uma máquina real nem em um
-GNOME real**, o workflow de Lançamento ainda não rodou com o `.deb` e nada foi publicado.
-**Depende de:** [Fase 4](fase-4-lancamentos-e-instalador-windows.md) concluída, para lançar. As tarefas foram adiantadas; faltam as provas reais e o Lançamento. A ordem dos sistemas é a da
+GNOME real**. O `.deb` já passa pelo ensaio do Lançamento, com as somas.
+**Depende de:** [Fase 4](fase-4-lancamentos-e-instalador-windows.md) concluída, para lançar. As tarefas foram adiantadas; faltam as provas reais. A ordem dos sistemas é a da
 [decisão 0003](../decisoes/0003-ordem-dos-sistemas.md).
 
 ## O que muda em relação ao Windows
@@ -31,8 +31,8 @@ O `off` **não para o serviço do Docker**, porque exigiria senha de administrad
 ## Tarefas
 Uma branch por tarefa, em ordem, com testes e documentação.
 
-✔ concluída · ◐ em parte. Na 4, falta a prova no GNOME. Na 6, rodar o Lançamento, que só roda em
-uma branch `chore/lancar-X.Y.Z` ou em uma tag. Na 7, o guia existe e faltam as provas.
+✔ concluída · ◐ em parte. Na 4, falta a prova no GNOME. Na 6, conferir o
+atestado, que só nasce com a tag. Na 7, o guia existe e faltam as provas.
 
 | # | Tipo | Entrega | Pronto quando |
 |---|---|---|---|
