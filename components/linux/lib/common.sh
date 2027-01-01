@@ -9,8 +9,10 @@ LOG_FILE="$STATE_DIR/logs/$RUN_ID.log"
 STATE='' DETAIL=''
 
 ok()      { STATE=ok DETAIL="${1:-}"; }
-missing() { STATE=ausente DETAIL="${1:-}"; }
-diverge() { STATE=divergente DETAIL="${1:-}"; }
+# O motivo também vai para o log do Windows: a pasta pessoal, que tem o nome do usuário, vira ~
+without_home() { local home='~'; printf '%s' "${1//"$HOME"/$home}"; }
+missing() { STATE=ausente DETAIL=$(without_home "${1:-}"); }
+diverge() { STATE=divergente DETAIL=$(without_home "${1:-}"); }
 
 # Só o texto escrito aqui vai para o log; a saída dos instaladores fica apenas na tela.
 say() {

@@ -301,3 +301,56 @@ fn no_linux_nativo_so_confere() {
     assert!(matches!(go(&mut pc, &mut accepts(&[])), End::Ready { left } if left.len() == 1));
     assert!(pc.did.is_empty());
 }
+
+/// O caso real: o Ubuntu pronto, com diferenças e faltas dentro dele.
+const INNER: &str = "\
+Windows | perfil primary | modo DryRun | usuário
+[ok]          distro         Ubuntu
+[ausente]     linux          2 pendências no Ubuntu: git (diferente do perfil: user.name); ollama-link (faltam modelos: bge-m3)
+WSL | perfil primary | modo dry-run
+[ok]        docker        versão 29.1
+[divergente] git           diferente do perfil: user.name\u{20}
+    Mantido como está. Para trocar: --overwrite git
+[ausente]   ollama-link   faltam modelos: bge-m3\u{20}
+    Resolva no Windows: abra o Ollama ou rode o setup.ps1
+Resumo: 0 alterado(s), 2 pendente(s), 0 com erro
+Resumo: 0 alterado(s), 1 pendente(s), 0 com erro
+";
+
+#[test]
+fn pendencias_do_ubuntu_aparecem_uma_a_uma_com_o_motivo() {
+    let report = Report::parse(INNER).unwrap();
+    assert!(report.is("linux", Found::Absent), "o resumo continua no JSON e no plano");
+    let end = crate::text::setup_end(&End::Ready { left: report.left() }).join("\n");
+    assert!(end.contains("- Ubuntu: Nome e e-mail do Git (git): diferente do perfil: user.name\n"), "{end}");
+    assert!(end.contains("- Ubuntu: Acesso ao Ollama (ollama-link): faltam modelos: bge-m3"), "{end}");
+    assert!(!end.contains("Programas dentro"), "{end}");
+    let found = crate::text::found(&report).join("\n");
+    assert!(found.contains("Ubuntu: Nome e e-mail do Git") && !found.contains("Programas dentro"), "{found}");
+}
+#[test]
+fn sem_a_lista_de_dentro_o_resumo_do_ubuntu_fica() {
+    let names = |items: &[Item]| shown(items).into_iter().map(|item| item.title).collect::<Vec<_>>();
+    let linux = |state| Item::new("linux", state, "depende da distribuição");
+    for state in [Found::Ok, Found::Absent, Found::Failed] {
+        assert_eq!(names(&[linux(state)]), ["Programas dentro do Ubuntu"]);
+    }
+    assert_eq!(
+        names(&[linux(Found::Ok), Item::new("docker", Found::Ok, "")]),
+        ["Programas dentro do Ubuntu", "Docker"]
+    );
+    // Um erro na própria conferência nunca some
+    assert_eq!(names(&[linux(Found::Failed), Item::new("git", Found::Different, "")])[0], "Programas dentro do Ubuntu");
+    // No Linux nativo não há Ubuntu dentro de outro sistema
+    assert_eq!(names(&[Item::new("docker", Found::Failed, "")]), ["Docker"]);
+}
+#[test]
+fn diferenca_mantida_no_ubuntu_nao_reaplica_tudo() {
+    let items = [("distro", Found::Ok, ""), ("linux", Found::Absent, ""), ("git", Found::Different, "")];
+    let mut pc = Pc::new(&items);
+    assert!(matches!(go(&mut pc, &mut accepts(&[])), End::Ready { left } if left.len() == 2));
+    assert!(pc.did.is_empty(), "{:?}", pc.did);
+    let mut pc = Pc::new(&items);
+    go(&mut pc, &mut accepts(&["git"]));
+    assert_eq!(pc.did[0], "conta git trocando git");
+}

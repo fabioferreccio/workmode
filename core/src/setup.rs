@@ -29,7 +29,7 @@ pub enum Found {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Item {
     pub name: String,
-    pub title: &'static str,
+    pub title: String,
     pub state: Found,
     pub detail: String,
     /// O que o setup disse que faria.
@@ -38,13 +38,16 @@ pub struct Item {
 
 impl Item {
     pub fn new(name: &str, state: Found, detail: &str) -> Self {
-        Self { name: name.into(), title: title(name), state, detail: detail.trim().into(), changes: vec![] }
+        Self { name: name.into(), title: title(name).into(), state, detail: detail.trim().into(), changes: vec![] }
     }
     pub fn is_machine(&self) -> bool {
         MACHINE.contains(&self.name.as_str())
     }
     fn is_linux(&self) -> bool {
         !self.is_machine() && !ACCOUNT.contains(&self.name.as_str())
+    }
+    fn is_inner_pending(&self) -> bool {
+        self.is_linux() && self.state != Found::Ok
     }
 }
 
@@ -119,6 +122,21 @@ impl Report {
     }
 }
 
+/// Os itens como a pessoa os vê. "Programas dentro do Ubuntu" resume os de lá: quando eles estão na lista com o motivo de cada
+/// um, o resumo só repetiria.
+pub fn shown(items: &[Item]) -> Vec<Item> {
+    let summary = items.iter().any(|item| item.name == "linux" && item.state == Found::Absent);
+    let detailed = summary && items.iter().any(Item::is_inner_pending);
+    let mut items = items.to_vec();
+    if detailed {
+        items.retain(|item| item.name != "linux");
+        for item in items.iter_mut().filter(|item| item.is_linux() && !item.title.is_empty()) {
+            item.title = format!("Ubuntu: {}", item.title);
+        }
+    }
+    items
+}
+
 /// O log traz a hora na frente de cada linha.
 fn without_time(line: &str) -> &str {
     let time = |c: (usize, char)| if c.0 == 2 || c.0 == 5 { c.1 == ':' } else { c.1.is_ascii_digit() };
@@ -158,12 +176,12 @@ fn title(name: &str) -> &'static str {
         "vscode" => "VS Code",
         "distro" => "Ubuntu",
         "linux" => "Programas dentro do Ubuntu",
-        "packages" => "Pacotes básicos do Ubuntu",
-        "wsl-conf" => "Serviços do Ubuntu (systemd)",
+        "packages" => "Pacotes básicos",
+        "wsl-conf" => "Serviços (systemd)",
         "docker" => "Docker",
         "nvidia" => "Placa de vídeo no Docker",
         "node" => "Node.js",
-        "shell" => "Terminal do Ubuntu",
+        "shell" => "Configuração do terminal",
         "claude" => "Claude Code",
         "codex" => "Codex",
         "codex-config" => "Configuração do Codex",
@@ -177,7 +195,7 @@ fn title(name: &str) -> &'static str {
         "workspace" => "Pastas de projetos",
         "rag-local" => "Busca local nos projetos",
         "skills" => "Skills dos agentes",
-        "ollama-link" => "Ollama visto do Ubuntu",
+        "ollama-link" => "Acesso ao Ollama",
         "compose" => "Docker Compose",
         "icone" => "Ícone na barra do GNOME",
         _ => "",
@@ -333,8 +351,9 @@ fn steps(host: &mut dyn Host, talk: &mut dyn Talk, profile: &Profile) -> Result<
             host.open_ollama()?;
             opened_ollama = true;
         } else {
-            // Sem a distro, a parte de dentro dela só daria erro. Com detalhes, vão só os que faltam lá dentro
-            let inner = pending.iter().any(|item| item.is_linux());
+            // Sem a distro, a parte de dentro dela só daria erro. Com detalhes, vão só os que faltam lá dentro, sem os que a
+            // pessoa preferiu manter
+            let inner = report.items.iter().any(Item::is_inner_pending);
             let now = names(pending.into_iter().filter(|item| item.name != "linux" || (has_distro && !inner)));
             if now.is_empty() || now == last {
                 break;

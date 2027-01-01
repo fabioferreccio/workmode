@@ -2,7 +2,7 @@
 
 use crate::cycle::{Memory, Prepared};
 use crate::plan::count;
-use crate::setup::{End, Found, Item, Report};
+use crate::setup::{End, Found, Item, Report, shown};
 use crate::{Action, Command, Distro, Profile, Snapshot, State, Usage};
 
 pub const NOTHING: &str = "Nada a fazer.";
@@ -138,13 +138,13 @@ fn attention(text: &str) -> String {
 
 /// O que o setup encontrou: primeiro o que falta, com o que seria feito; no fim, o que já está certo.
 pub fn found(report: &Report) -> Vec<String> {
-    let mut lines = vec![];
+    let (mut lines, all) = (vec![], shown(&report.items));
     for (state, title) in [
         (Found::Absent, "Falta:"),
         (Found::Different, "Diferente do perfil (só muda se você escolher):"),
         (Found::Failed, "Com problema:"),
     ] {
-        let items: Vec<_> = report.items.iter().filter(|item| item.state == state).collect();
+        let items: Vec<_> = all.iter().filter(|item| item.state == state).collect();
         if !items.is_empty() {
             lines.push(title.into());
             for item in items {
@@ -153,7 +153,7 @@ pub fn found(report: &Report) -> Vec<String> {
             }
         }
     }
-    let ready: Vec<_> = report.items.iter().filter(|item| item.state == Found::Ok).map(|item| &*item.name).collect();
+    let ready: Vec<_> = all.iter().filter(|item| item.state == Found::Ok).map(|item| &*item.name).collect();
     if !ready.is_empty() {
         lines.push(format!("Já está certo, e fica como está: {}", ready.join(", ")));
     }
@@ -168,7 +168,7 @@ pub fn setup_item(item: &Item) -> String {
 /// Como a preparação terminou.
 pub fn setup_end(end: &End) -> Vec<String> {
     let list = |title: &str, left: &[Item]| {
-        let items = left.iter().map(|item| format!("  - {}", setup_item(item)));
+        let items = shown(left).into_iter().map(|item| format!("  - {}", setup_item(&item)));
         if left.is_empty() { vec![] } else { std::iter::once(title.to_string()).chain(items).collect() }
     };
     match end {

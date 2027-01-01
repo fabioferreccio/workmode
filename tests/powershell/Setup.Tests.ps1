@@ -52,7 +52,7 @@ Describe 'Execução' {
     }
     BeforeEach {
         $script:Admin = $false; $script:UserEnv = @{}; $script:MachineEnv = @{}; $script:Tags = @(); $script:Apps = ''; $script:HasDistro = $false
-        $script:Writers = @('S-1-5-11'); $script:LinuxCode = 2; $script:Registry = @{}; $script:Vmp = $false
+        $script:Writers = @('S-1-5-11'); $script:LinuxCode = 2; $script:LinuxText = ''; $script:Registry = @{}; $script:Vmp = $false
         Mock Write-Host { $script:Out += "$Object" }
         Mock Test-Admin { $script:Admin }
         Mock Test-VirtualMachinePlatform { $script:Vmp }
@@ -65,7 +65,7 @@ Describe 'Execução' {
         Mock Get-ModelWriters { $script:Writers }
         Mock Get-AccountSid { 'S-1-5-21-1' }
         Mock Get-LocalUser { }
-        Mock Invoke-LinuxSetup { if ($Flag -eq '--apply') { $script:Mutations += 'linux' }; $script:LinuxCode }
+        Mock Invoke-LinuxSetup { if ($Flag -eq '--apply') { $script:Mutations += 'linux' }; [pscustomobject]@{ Code = $script:LinuxCode; Output = $script:LinuxText } }
         Mock Invoke-Native { if ("$Arguments" -notmatch '^(--version|--list)') { $script:Mutations += "$File $Arguments" }; [pscustomobject]@{ Code = 1; Output = '' } }
         Mock Invoke-Checked { $script:Mutations += "$File $Arguments" }
         Mock Set-EnvVar { $script:Mutations += "env $Target $Name=$Value"; if ($Target -eq 'User') { $script:UserEnv[$Name] = $Value } else { $script:MachineEnv[$Name] = $Value } }
@@ -120,6 +120,24 @@ Describe 'Execução' {
         $script:HasDistro = $true; $script:LinuxCode = 0
         Start-Run 'primary' 'Verify' -Only 'docker,git' | Should -Be 0; $script:LinuxOnly | Should -Be 'docker', 'git'
     }
+    It 'pendências do Ubuntu aparecem com nome e motivo (<Mode>)' -ForEach @{ Mode = 'Verify' }, @{ Mode = 'DryRun' } {
+        $script:HasDistro = $true
+        $script:LinuxText = "WSL | perfil primary | modo verify`r`n[ok]        node          versão 24`r`n[ausente]   skills        `r`n" +
+            "[divergente] git          diferente do perfil: user.name `r`n[ausente]   ollama-link   faltam modelos: bge-m3 `r`nResumo: 0 alterado(s), 3 pendente(s), 0 com erro"
+        Start-Run 'primary' $Mode -Only 'linux' | Should -Be 2
+        $line = @($script:Out -match '^\[ausente\] +linux ')
+        $line | Should -Be '[ausente]     linux          3 pendências no Ubuntu: skills; git (diferente do perfil: user.name); ollama-link (faltam modelos: bge-m3)'
+    }
+    It 'Ubuntu <Why>: <Text>' -ForEach @(
+        @{ Why = 'certo'; Distro = $true; Code = 0; Text = '[ok] linux todos os componentes do WSL'; Exit = 0 }
+        @{ Why = 'ausente'; Distro = $false; Code = 2; Text = '[ausente] linux depende da distribuição'; Exit = 2 }
+        @{ Why = 'com erro'; Distro = $true; Code = 1; Text = 'ERRO em linux: a verificação no WSL falhou'; Exit = 1 }
+        @{ Why = 'com pendência sem detalhe'; Distro = $true; Code = 2; Text = 'rode com -Verify -Only linux para ver quais'; Exit = 2 }
+    ) {
+        $script:HasDistro = $Distro; $script:LinuxCode = $Code
+        Start-Run 'primary' 'Verify' -Only 'linux' | Should -Be $Exit
+        ($script:Out -join "`n") -replace ' +', ' ' | Should -Match ([regex]::Escape($Text))
+    }
     It 'erro num componente não esconde os outros e sai com 1' {
         Mock Get-EnvNames { throw 'boom' }; Start-Run 'primary' 'Verify' -Only 'ollama-env,vscode' | Should -Be 1
         ($script:Out -join "`n") | Should -Match 'ERRO em ollama-env(.|\n)*vscode'
@@ -164,4 +182,22 @@ Describe 'Perfil' {
         @{ Why = 'variável fora de OLLAMA_*'; Edit = { param($p) $p.ollama.env | Add-Member PATH x } }
         @{ Why = 'secundário na 11434'; Edit = { param($p) $p.mode = 'secondary' } }
     ) { $f = New-TestProfile 'primary' $Edit; { Read-SetupProfile $f "$RepoRoot/schema/profile.schema.json" } | Should -Throw '*Perfil inválido*' }
+}
+Describe 'Saída do setup do Ubuntu' {
+    BeforeAll {
+        # No lugar do programa do Windows
+        function wsl.exe { '[ausente]   gh            ' + 'x' * 300; '[ok]        git           '; $global:LASTEXITCODE = 2 }
+        $script:P = [pscustomobject]@{ wsl = [pscustomobject]@{ distro = 'Ubuntu' } }; $script:Root = 'C:\s'; $script:ProfileFile = 'C:\p.json'
+        $script:LinuxOnly = @(); $script:LinuxOverwrite = @()
+        Mock ConvertTo-LinuxPath { '/x' }
+        Mock Write-Host { $script:Shown += @("$Object") }
+    }
+    BeforeEach { $script:Shown = @() }
+    It '<Flag> mostrando=<Show>: guarda a lista e não quebra linha longa' -ForEach @(
+        @{ Flag = '--verify'; Show = $false; Count = 0 }, @{ Flag = '--verify'; Show = $true; Count = 2 }, @{ Flag = '--dry-run'; Show = $true; Count = 2 }
+    ) {
+        $r = Invoke-LinuxSetup $Flag -Show:$Show
+        $r.Code | Should -Be 2; $r.Output | Should -Match 'x{300}'; $script:Shown.Count | Should -Be $Count
+        Get-LinuxPending $r.Output | Should -Match '^1 pendência no Ubuntu: gh \(x{300}\)$'
+    }
 }

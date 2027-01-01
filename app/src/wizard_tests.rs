@@ -281,3 +281,16 @@ fn falha_ao_ligar_e_explicada_e_pode_ser_repetida() {
     assert_eq!(scene.kinds(), ["welcome", "form", "end", "end"]);
     assert!(scene.last()["lines"][0].as_str().unwrap().contains("sem resposta"));
 }
+
+#[test]
+fn pendencias_do_ubuntu_aparecem_na_lista_e_no_fim() {
+    let items = [("distro", Found::Ok), ("linux", Found::Absent), ("git", Found::Different)];
+    let scene = Scene::new("ubuntu", &items);
+    scene.run(false, &[says("new"), new_profile(), says("apply")]);
+    for kind in ["review", "end"] {
+        let screen = scene.screen(kind);
+        let titles: Vec<_> = screen["items"].as_array().unwrap().iter().map(|item| &item["title"]).collect();
+        assert!(titles.contains(&&"Ubuntu: Nome e e-mail do Git".into()), "{kind}: {titles:?}");
+        assert!(!titles.contains(&&"Programas dentro do Ubuntu".into()), "{kind}: {titles:?}");
+    }
+}
