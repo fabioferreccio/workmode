@@ -2,10 +2,16 @@
 
 mod common;
 mod linux;
+mod setup;
 mod system;
 mod windows;
 
-use std::path::Path;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+use system::System;
+use workmode_core::draft::{self, Computer};
+use workmode_core::setup::Host;
 use workmode_core::{Platform, Profile};
 
 /// Lê e valida o perfil do disco.
@@ -44,4 +50,134 @@ pub fn supported() -> Result<(), String> {
         );
     }
     Ok(())
+}
+
+/// Quem abriu a preparação. Muda como ela continua depois de reiniciar e onde o setup pede as senhas.
+pub enum Door<'a> {
+    /// O argumento que abre a janela de preparação.
+    Window(&'a str),
+    /// `own_terminal`: a saída atual não pode receber o texto do setup.
+    Terminal { own_terminal: bool },
+}
+
+/// O que prepara este computador com o perfil dado, já gravado em `path`.
+pub fn setup(path: &Path, profile: &Profile, door: Door) -> Result<Box<dyn Host>, String> {
+    supported()?;
+    if !cfg!(windows) {
+        let gnome = std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|name| name.to_ascii_uppercase().contains("GNOME"));
+        return Ok(Box::new(setup::LinuxSetup { system: system::Real::new(), profile: profile.clone(), gnome }));
+    }
+    let user = std::env::var("USERNAME").unwrap_or_default();
+    if user.to_lowercase() != profile.windows_user.to_lowercase() {
+        return Err("este perfil é de outra conta do Windows. Use um perfil desta conta ou crie outro".into());
+    }
+    let program = std::env::current_exe().map_err(|e| format!("não foi possível localizar o Workmode: {e}"))?;
+    let script = program.with_file_name("setup").join("setup.ps1");
+    if !script.is_file() {
+        return Err(
+            "a pasta setup não está ao lado do programa. Instale o Workmode pelo instalador do Windows ou extraia \
+                    o .zip inteiro"
+                .into(),
+        );
+    }
+    // Caminho completo: a continuação começa em outra pasta
+    let path = std::path::absolute(path).map_err(|e| format!("não foi possível localizar o perfil: {e}"))?;
+    let program = program.display();
+    let (resume, own_terminal) = match door {
+        Door::Window(argument) => (format!("\"{program}\" {argument}"), true),
+        Door::Terminal { own_terminal } => {
+            (format!("\"{program}\" setup --wait --profile \"{}\"", path.display()), own_terminal)
+        }
+    };
+    let local =
+        std::env::var_os("LOCALAPPDATA").map(PathBuf::from).ok_or("o Windows não informou a pasta desta conta")?;
+    Ok(Box::new(setup::WindowsSetup {
+        system: system::Real::new(),
+        script,
+        profile: path,
+        distro: profile.distro().into(),
+        ollama_port: profile.ollama.port,
+        local,
+        entry: "WorkmodePreparar".into(),
+        resume,
+        own_terminal,
+    }))
+}
+
+/// O que dá para saber deste computador sem perguntar.
+pub fn computer() -> Result<Computer, String> {
+    let limit = Duration::from_secs(30);
+    let real = system::Real::new();
+    let processors = std::thread::available_parallelism().map_or(1, usize::from);
+    if cfg!(windows) {
+        let user = std::env::var("USERNAME").map_err(|_| "o Windows não informou o nome desta conta")?;
+        let command = "[math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)";
+        let memory = real.run("powershell.exe", &["-NoProfile", "-Command", command], limit);
+        let memory_gb = memory.ok().and_then(|output| String::from_utf8_lossy(&output.stdout).trim().parse().ok());
+        return Ok(Computer { system: draft::System::Windows, user, memory_gb, processors });
+    }
+    let user = real.run("id", &["-un"], limit)?;
+    let user = String::from_utf8_lossy(&user.stdout).trim().to_string();
+    Ok(Computer { system: draft::System::Linux, user, memory_gb: None, processors })
+}
+
+/// Onde o perfil criado aqui fica: fora da pasta do programa, para atualizar ou remover o Workmode não o apagar.
+pub fn default_profile() -> Result<PathBuf, String> {
+    let folder = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty()).map(PathBuf::from);
+    let base = if cfg!(windows) {
+        folder("USERPROFILE").map(|home| home.join(".workmode"))
+    } else {
+        folder("XDG_CONFIG_HOME")
+            .filter(|base| base.is_absolute())
+            .or_else(|| folder("HOME").map(|home| home.join(".config")))
+            .map(|base| base.join("workmode"))
+    };
+    Ok(base.ok_or("não foi possível localizar a sua pasta pessoal")?.join("perfil.json"))
+}
+
+/// O primeiro nome livre a partir de `path`: `perfil.json`, `perfil-2.json`…
+pub fn free_path(path: &Path) -> PathBuf {
+    let name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    let others = (2..).map(|number| path.with_file_name(format!("{name}-{number}.json")));
+    std::iter::once(path.to_path_buf()).chain(others).find(|path| !path.exists()).expect("os números não acabam")
+}
+
+/// Grava um perfil novo, que só a própria conta lê no Linux. Nunca troca um que já existe.
+pub fn save_profile(path: &Path, text: &str) -> Result<(), String> {
+    let failed = |e: std::io::Error| match e.kind() {
+        std::io::ErrorKind::AlreadyExists => {
+            format!("o perfil {} já existe e não foi trocado; use-o ou escolha outro nome", path.display())
+        }
+        _ => format!("não foi possível gravar o perfil {}: {e}", path.display()),
+    };
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder).map_err(failed)?;
+    }
+    let mut options = std::fs::File::options();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(path).and_then(|mut file| file.write_all(text.as_bytes())).map_err(failed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn perfil_novo_nao_troca_o_que_existe() {
+        let folder = std::env::temp_dir().join(format!("workmode-perfil-{}", std::process::id()));
+        let path = folder.join("nova pasta").join("perfil.json");
+        assert_eq!(free_path(&path), path);
+        save_profile(&path, "{}").unwrap();
+        assert!(save_profile(&path, "outro").unwrap_err().contains("já existe"));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "{}");
+        assert_eq!(free_path(&path), path.with_file_name("perfil-2.json"));
+        #[cfg(unix)]
+        {
+            let mode = std::os::unix::fs::MetadataExt::mode(&std::fs::metadata(&path).unwrap());
+            assert_eq!(mode & 0o777, 0o600);
+        }
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
 }

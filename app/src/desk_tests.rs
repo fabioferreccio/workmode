@@ -406,7 +406,8 @@ fn a_bandeja_e_a_cli_fazem_exatamente_o_mesmo() {
             let args = [name, "--profile", PROFILE].map(String::from);
             let (mut out, mut err) = (Vec::new(), Vec::new());
             let mut open = |_: &Profile| Ok(Box::new(fake.clone()) as Box<dyn Platform>);
-            workmode::app::run(&args, &mut open, &mut |_| Some(true), &mut out, &mut err);
+            let desk = &mut workmode::prepare::Real;
+            workmode::app::run(&args, &mut open, &mut |_| Some(true), desk, &mut out, &mut err);
             let (out, err) = (String::from_utf8(out).unwrap(), String::from_utf8(err).unwrap());
 
             assert_eq!(tray.done(), terminal.done(), "caso {case}, {name}");

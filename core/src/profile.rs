@@ -11,11 +11,23 @@ const SCHEMA: &str = include_str!("../../schema/profile.schema.json");
 /// Só os campos que o núcleo usa; o esquema confere os demais.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Profile {
+    pub mode: Mode,
+    /// Conta do Windows dona do perfil. O Linux nativo ignora.
+    #[serde(rename = "windowsUser")]
+    pub windows_user: String,
     /// Só o Windows usa, e lá é obrigatória: veja [`Profile::require_wsl`].
     pub wsl: Option<Wsl>,
     pub ollama: Ollama,
     #[serde(default)]
     pub lifecycle: Lifecycle,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Mode {
+    Primary,
+    /// Nunca altera a máquina.
+    Secondary,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]

@@ -26,7 +26,49 @@ workmode <status|on|pause|off> --profile <arquivo.json> [--dry-run] [--yes] [--j
 | `--yes` | Confirma o `off` sem perguntar: o que não foi salvo na distro se perde. O `on` e o `pause` aceitam a opção, mas nunca perguntam |
 | `--json` | Responde em JSON, em uma linha, e nunca pergunta |
 
+Todas valem para os quatro comandos acima. Para criar o perfil e preparar o computador, veja [abaixo](#preparar-o-computador).
+
 Passo a passo e solução de problemas: [usar a CLI](../guias/usar-a-cli.md).
+
+## Preparar o computador
+
+```
+workmode init  [--profile <arquivo.json>] [respostas] [--dry-run] [--yes] [--json]
+workmode setup [--profile <arquivo.json>] [--overwrite <a,b>] [--dry-run] [--yes] [--json] [--wait]
+```
+
+| Comando | O que faz |
+|---|---|
+| `init` | Pergunta o que precisa, confere e grava o perfil. Nunca troca um que já existe |
+| `setup` | No Windows, mostra o que está certo, falta ou difere do perfil, pede confirmação, instala o que falta e liga o ambiente. No Linux nativo, só confere os pré-requisitos e liga |
+
+Sem `--profile`, os dois usam `%USERPROFILE%\.workmode\perfil.json` no Windows e `~/.config/workmode/perfil.json` no Linux. Sem perfil nenhum,
+o `setup` começa pelas perguntas do `init`.
+
+**Respostas do `init`.** O que não vier como opção é perguntado. Com `--yes`, usa o padrão:
+
+| Opção | Valor | Onde |
+|---|---|---|
+| `--mode` | `primary` ou `secondary` | Windows |
+| `--contas-secundarias`, `--edge` | Lista; sim ou não | Windows, conta principal |
+| `--empresa`, `--areas`, `--git-nome`, `--git-email` | Texto; `--areas` é lista | Windows |
+| `--memoria` | GB inteiros para o Ubuntu. Padrão: metade da memória, até 12 (principal) ou 8 (secundária) | Windows |
+| `--modelos`, `--gpu`, `--chave-ssh` | Sim ou não | Windows |
+| `--servicos`, `--porta-ollama` | Serviços `systemd` da conta; porta | Linux |
+| `--compose` | Arquivos do Docker Compose, com o caminho completo no Linux | Os dois |
+
+Listas são separadas por vírgula. Os demais campos do [perfil](perfil-e-componentes.md) saem do exemplo do projeto e podem ser
+editados depois.
+
+**No `setup` do Windows:**
+- Quem instala é o `setup.ps1`, da pasta `setup` que fica ao lado do programa. O instalador e o `.zip` já a trazem.
+- Componente que existe diferente do perfil só muda se você confirmar, ou com `--overwrite`.
+- A permissão de administrador é pedida pelo Windows só na etapa da máquina, e a conta secundária nunca a pede. Aberto como
+  administrador, o comando se recusa.
+- Se faltar reiniciar, ele avisa e agenda a continuação para a próxima entrada na mesma conta (`RunOnce`). Rodar o `setup` de novo,
+  desistir ou falhar apaga esse agendamento. Ele não reinicia o computador nem encerra o WSL por você.
+- `--yes` dispensa a confirmação, mas não a permissão do Windows nem as senhas do Ubuntu e da chave SSH.
+- `--wait` espera Enter no fim. É como a continuação abre, para a janela não sumir antes de você ler.
 
 ## O que o `status` consulta
 - **Distros ligadas:** pergunta ao serviço do WSL, que não precisa da VM.
@@ -80,7 +122,7 @@ Não há distro nem VM, e o Docker é da máquina toda. Por isso os comandos alc
 |---|---|
 | `0` | Feito, ou nada a fazer |
 | `1` | Erro ou recusa, inclusive quando outra operação do Workmode está em andamento |
-| `2` | Simulação com algo a fazer, falta de confirmação, cancelamento ou ambiente que mudou durante a pergunta |
+| `2` | Simulação com algo a fazer, falta de confirmação, cancelamento, ambiente que mudou durante a pergunta ou, no `setup`, falta reiniciar |
 
 ## Proteções do `off`
 - Lista contêineres, sessões e modelos antes de perguntar.
@@ -109,12 +151,14 @@ espera, porque a VM não vai parar.
 
 | Campo | Conteúdo |
 |---|---|
-| `result` | `done`, `nothing`, `planned`, `needsConfirmation`, `cancelled`, `changed` ou `failed` |
+| `result` | `done`, `nothing`, `planned`, `needsConfirmation`, `cancelled`, `changed`, `restart` ou `failed` |
 | `state`, `snapshot`, `usage` | Estado, inventário e consumo |
 | `notes` | No `status`: o que explica um ambiente pela metade e o que fazer |
 | `plan` | `actions`, `warnings` e `needsConfirmation` |
 | `completed` | Quantas ações terminaram |
 | `gainedMb` | Variação da memória disponível no sistema. Pode ser negativa |
 | `error` | Motivo do erro ou da recusa |
+| `profile`, `draft` | No `init`: onde o perfil foi gravado; na simulação, o perfil que seria gravado |
+| `items` | No `setup`: cada componente, com `name`, `title`, `state` (`ok`, `absent`, `different` ou `failed`), `detail` e `changes`. Na simulação, todos; depois, só o que ficou faltando ou diferente |
 
 Erro de digitação no comando sai em texto, mesmo com `--json`, com código `1`.

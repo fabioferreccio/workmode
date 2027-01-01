@@ -5,6 +5,11 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 
 ## [Unreleased]
 
+### Adicionado
+- `workmode init` cria o perfil por perguntas ou opções, sem editar JSON, e o confere antes de gravar.
+- `workmode setup` prepara o computador: mostra o que está certo, falta ou difere do perfil, pede confirmação, instala no Windows e liga o ambiente. Pede administrador só na etapa da máquina e continua sozinho depois de reiniciar; desistir ou falhar não deixa nada agendado. No Linux nativo, só confere Docker, Ollama e a extensão do GNOME.
+- O `.zip` do Windows passa a trazer a pasta `setup`, usada pelo `workmode setup`.
+
 ## [0.2.0] - 2027-01-01
 
 Primeira versão do Workmode com programas para baixar: liga, pausa e desliga seu ambiente de desenvolvimento e IA (WSL, Docker, serviços e Ollama) pela bandeja do sistema ou pela linha de comando, no Windows 11 e no Ubuntu 24.04/26.04.

@@ -113,7 +113,7 @@ fn cli(world: &Rc<RefCell<World>>, args: &str, confirm: Confirm) -> (u8, String,
     }
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let mut open = |_: &Profile| Ok(Box::new(Fake(world.clone())) as Box<dyn Platform>);
-    let code = run(&args, &mut open, confirm, &mut out, &mut err);
+    let code = run(&args, &mut open, confirm, &mut crate::prepare::Real, &mut out, &mut err);
     (code, String::from_utf8(out).unwrap(), String::from_utf8(err).unwrap())
 }
 fn no_terminal(_: &str) -> Option<bool> {

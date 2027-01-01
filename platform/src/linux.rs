@@ -172,11 +172,13 @@ fn denied(output: &Output) -> bool {
     String::from_utf8_lossy(&output.stderr).to_ascii_lowercase().contains("permission denied")
 }
 
+pub const NO_DOCKER: &str =
+    "o Docker não está instalado, e o Workmode não o instala; veja https://docs.docker.com/engine/install/ubuntu/";
+
 /// Os dois tropeços comuns de quem acabou de instalar viram uma instrução.
-fn explain(output: &Output) -> String {
+pub fn explain(output: &Output) -> String {
     if output.code == NOT_FOUND {
-        "o Docker não está instalado, e o Workmode não o instala; veja https://docs.docker.com/engine/install/ubuntu/"
-            .into()
+        NO_DOCKER.into()
     } else if denied(output) {
         "sua conta não tem acesso ao Docker; quem administra a máquina decide se a inclui no grupo docker, que equivale a \
          dar acesso de administrador"
