@@ -54,8 +54,8 @@ rascunho() {
   PATH="$R/bin:$PATH" GH_REPO=a/b run packaging/rascunho.sh v0.2.0 notas saida; echo "$output"
 }
 @test "rascunho: cria se não existe, refaz se é rascunho e não toca no publicado" {
-  rascunho "true"; [ "$status" -eq 0 ]; grep -q "^release create v0.2.0 --draft --verify-tag" pedidos
-  rascunho "echo true"; [ "$status" -eq 0 ]; grep -q "^release upload v0.2.0 --clobber saida/a.zip" pedidos; ! grep -q create pedidos
+  rascunho "true"; [ "$status" -eq 0 ]; grep -q "^release create v0.2.0 --draft --verify-tag --title v0.2.0 --notes" pedidos
+  rascunho "echo true"; [ "$status" -eq 0 ]; grep -q "^release edit v0.2.0 --draft --verify-tag --title v0.2.0 --notes" pedidos; grep -q "^release upload v0.2.0 --clobber saida/a.zip" pedidos; ! grep -q create pedidos
   rascunho "echo false"; [ "$status" -eq 1 ]; ! grep -q "^release" pedidos
   rascunho "echo erro de rede >&2; exit 1"; [ "$status" -ne 0 ]; ! grep -q "^release" pedidos
 }

@@ -5,9 +5,9 @@ tag=$1 notes=$2 folder=$3
 # Lista em vez de consultar um só: assim, erro de rede não se confunde com "não existe"
 found=$(gh api --paginate "repos/$GH_REPO/releases" --jq ".[] | select(.tag_name == \"$tag\") | .draft")
 case "$found" in
-  "") gh release create "$tag" --draft --verify-tag --title "Workmode $tag" --notes-file "$notes" "$folder"/* ;;
+  "") gh release create "$tag" --draft --verify-tag --title "$tag" --notes-file "$notes" "$folder"/* ;;
   true)
-    gh release edit "$tag" --draft --verify-tag --title "Workmode $tag" --notes-file "$notes"
+    gh release edit "$tag" --draft --verify-tag --title "$tag" --notes-file "$notes"
     gh release upload "$tag" --clobber "$folder"/* ;;
   *) echo "o Release $tag já foi publicado ou está repetido; nada foi alterado" >&2; exit 1 ;;
 esac
