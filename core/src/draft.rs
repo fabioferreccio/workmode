@@ -119,7 +119,7 @@ const LINUX: [Entry; 2] = [
 const BOTH: [Entry; 1] = [(
     "compose",
     "Arquivos do Docker Compose para subir ao ligar",
-    "Caminho completo no Linux, como /home/ana/projetos/api/compose.yml, separados por vírgula. Vazio: nenhum",
+    "Caminho completo dentro do Linux, terminado em .yml ou .yaml. Separe por vírgula. Vazio: nenhum",
     Kind::List,
     "/lifecycle/composeFiles",
 )];
