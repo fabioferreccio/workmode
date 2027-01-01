@@ -5,6 +5,20 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-01
+
+Mostra quem mais ocupa memória, no ambiente e no resto do computador, e traz o **Liberar memória** (`workmode reclaim` e um botão na janela **Detalhes**), que recupera uma parte sem fechar nenhum programa, no Windows 11 e no Ubuntu 24.04/26.04.
+
+**Versão de pré-lançamento.** Foi testada com testes automatizados, com a janela em execução no Linux, em tela virtual e com um Docker simulado, com a consulta dos aplicativos, só para leitura, em um Windows 11 real e, em máquinas descartáveis do GitHub, liberando o cache de verdade no Linux com um contêiner de pé e enxugando um programa de verdade no Windows sem fechá-lo. Ainda **não** foram provados em uso real: quanta memória a VM do WSL devolve, a janela nova em um Windows em uso ou em um GNOME real, a memória recuperada ao desligar, a permissão de administrador e o reinício com retomada.
+
+**O que volta de fato ao liberar:** os modelos do Ollama e, no WSL, o cache do Linux voltam a ser memória livre. Enxugar os aplicativos do Windows só leva as páginas paradas para a espera ou para o arquivo de paginação: elas voltam quando o aplicativo as usa, o que pode deixá-lo mais lento por um instante. No Linux nativo, o cache já conta como memória disponível, e o número quase não muda.
+
+**Limites conhecidos:**
+- Os arquivos não têm assinatura paga: o Windows avisa que não reconhece o aplicativo. Siga o [guia para baixar e conferir](https://github.com/fabioferreccio/workmode/blob/v0.5.0/docs/guias/baixar-e-conferir.md) antes de abrir.
+- No Windows, as janelas usam o WebView2, que já vem com o Windows 11. Se faltar, a CLI `workmode` prepara, mostra o estado, liga, pausa, desliga e libera memória pelo terminal.
+- No GNOME, o ícone da bandeja depende da extensão AppIndicator ("Ubuntu AppIndicators"). Sem ela, a bandeja explica o que fazer, mostra o estado e fecha; a CLI continua completa.
+- Não há atualização automática nem versão para macOS.
+
 ### Adicionado
 - **Janela "Detalhes":** o cartão **Maior consumo de memória** mostra os 5 que mais ocupam no ambiente e os 5 do resto do computador, só com nome e tamanho, e o botão **Liberar memória** recupera uma parte sem fechar nada e mostra a memória antes e depois ([usar a bandeja](https://github.com/fabioferreccio/workmode/blob/v0.5.0/docs/guias/usar-a-bandeja.md#a-janela-de-detalhes)).
 - **CLI (`workmode reclaim`):** libera memória sem fechar nada: descarrega os modelos do Ollama, libera o cache do Linux e enxuga os aplicativos da sua conta do Windows. No Windows, as páginas dos aplicativos voltam quando eles as usam; no Linux nativo, o cache só é liberado se a conta puder usar o `sudo` sem senha ([referência](https://github.com/fabioferreccio/workmode/blob/v0.5.0/docs/referencia/cli.md#o-que-o-reclaim-faz)).
