@@ -77,7 +77,6 @@ editados depois.
 - **Modelos:** API do Ollama desta conta, na porta do perfil.
 - **Contêineres e sessões:** só com a distro já ligada, porque é preciso entrar nela. Entrar reinicia a contagem de
   ociosidade; por isso, não rode o `status` em laço se quiser que ela pare sozinha.
-
 - **Maior consumo de memória:** contador do Windows, para os aplicativos; `ps` e `docker stats`, para o que está na distro, também só
   se ela já estiver ligada.
 
