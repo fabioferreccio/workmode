@@ -1,12 +1,10 @@
 //! "Preparar este computador…": as telas, em ordem. Roda em um processo só dela, que acaba com a janela. O que instalar, em que ordem e
 //! quando parar é decisão do `core`.
 
+use crate::pane::{Closed, Page, Pane};
 use crate::settings;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::Receiver;
 use workmode_core::draft::{self, Answers, Computer, System};
 use workmode_core::setup::{self, End, Host, Report, Talk};
 use workmode_core::{Command, Consent, Finish, Mode, Platform, Prepared, Profile, text};
@@ -15,13 +13,6 @@ use workmode_core::{Command, Consent, Finish, Mode, Platform, Prepared, Profile,
 pub const PREPARE: &str = "--preparar";
 /// O mesmo, já com o perfil escolhido. É o que o Windows usa depois de reiniciar.
 pub const RESUME: &str = "--continuar";
-
-/// A janela.
-pub trait Page {
-    fn show(&self, screen: &Value);
-    fn pick_profile(&self) -> Option<PathBuf>;
-    fn close(&self);
-}
 
 /// O computador.
 pub trait Ground {
@@ -52,36 +43,27 @@ impl Ground for Real {
     }
 }
 
-/// O que a pessoa fez na página: `{"kind": "...", ...}`.
-pub type Messages = Receiver<Value>;
-
 pub struct Wizard<P, G> {
-    page: P,
+    pane: Pane<P>,
     ground: G,
     /// Onde a bandeja lembra o perfil.
     settings: PathBuf,
-    messages: Messages,
-    /// A janela foi fechada. Vale mesmo com uma etapa em andamento, que só termina o que já começou.
-    closed: Arc<AtomicBool>,
 }
 
-/// A pessoa fechou a janela.
-struct Closed;
-
 impl<P: Page, G: Ground> Wizard<P, G> {
-    pub fn new(page: P, ground: G, settings: PathBuf, messages: Messages, closed: Arc<AtomicBool>) -> Self {
-        Self { page, ground, settings, messages, closed }
+    pub fn new(pane: Pane<P>, ground: G, settings: PathBuf) -> Self {
+        Self { pane, ground, settings }
     }
 
     /// `resume`: continua com o perfil já escolhido, depois de reiniciar.
     pub fn run(mut self, resume: bool) {
         _ = self.screens(resume);
-        self.page.close();
+        self.pane.close();
     }
 
     fn screens(&mut self, resume: bool) -> Result<(), Closed> {
         // A página avisa quando pode receber a primeira tela
-        self.wait(&["ready"])?;
+        self.pane.wait(&["ready"])?;
         // O que ficou agendado era da tentativa anterior: quem fecha agora desiste dela
         let mut problem = self.ground.cancel_resume().err();
         let mut path = self.saved().filter(|_| resume && problem.is_none());
@@ -92,11 +74,11 @@ impl<P: Page, G: Ground> Wizard<P, G> {
             };
             loop {
                 let (screen, scheduled) = self.prepare(&chosen);
-                if self.closed.load(Ordering::Relaxed) {
+                if self.pane.is_closed() {
                     return Err(Closed);
                 }
-                self.page.show(&screen);
-                let answer = self.wait(&["retry", "back", "forget"])?;
+                self.pane.show(&screen);
+                let answer = self.pane.wait(&["retry", "back", "forget"])?;
                 match answer["kind"].as_str() {
                     Some("retry") => {}
                     Some("forget") if scheduled => {
@@ -104,8 +86,8 @@ impl<P: Page, G: Ground> Wizard<P, G> {
                             Ok(()) => "Nada ficou agendado. Abra esta janela de novo quando quiser continuar.".into(),
                             Err(error) => error,
                         };
-                        self.page.show(&end("Continuação cancelada", "ok", &[text], &[], &[]));
-                        self.wait(&[])?;
+                        self.pane.show(&end("Continuação cancelada", "ok", &[text], &[], &[]));
+                        self.pane.wait(&[])?;
                     }
                     _ => break,
                 }
@@ -117,35 +99,21 @@ impl<P: Page, G: Ground> Wizard<P, G> {
         settings::load(&self.settings).filter(|path| path.is_file())
     }
 
-    /// Espera uma destas respostas. Outras são de uma tela que já passou.
-    fn wait(&self, kinds: &[&str]) -> Result<Value, Closed> {
-        loop {
-            let message = self.messages.recv().map_err(|_| Closed)?;
-            let kind = message["kind"].as_str().unwrap_or_default();
-            if kind == "close" || self.closed.load(Ordering::Relaxed) {
-                return Err(Closed);
-            }
-            if kinds.contains(&kind) {
-                return Ok(message);
-            }
-        }
-    }
-
     /// Usar um perfil que existe ou criar um. Só devolve um perfil que abre.
     fn choose(&self, mut problem: Option<String>) -> Result<PathBuf, Closed> {
         let standard = self.ground.default_profile().ok().filter(|path| path.is_file());
         let existing = self.saved().or(standard);
         loop {
-            self.page.show(&json!({
+            self.pane.show(&json!({
                 "kind": "welcome",
                 "existing": existing.as_ref().map(|path| path.display().to_string()),
                 "windows": cfg!(windows),
                 "error": problem.take(),
             }));
-            let answer = self.wait(&["use", "pick", "new"])?;
+            let answer = self.pane.wait(&["use", "pick", "new"])?;
             let path = match answer["kind"].as_str() {
                 Some("use") => existing.clone(),
-                Some("pick") => self.page.pick_profile(),
+                Some("pick") => self.pane.pick_profile(),
                 _ => self.create()?,
             };
             let Some(path) = path else { continue };
@@ -161,18 +129,18 @@ impl<P: Page, G: Ground> Wizard<P, G> {
 
     /// As perguntas. `None` volta à primeira tela.
     fn create(&self) -> Result<Option<PathBuf>, Closed> {
-        self.busy("Vendo como é este computador.");
+        self.pane.busy("Vendo como é este computador.");
         let computer = match self.ground.computer() {
             Ok(computer) => computer,
             Err(error) => {
-                self.page.show(&end("Não deu para começar", "error", &[error], &[], &["back"]));
-                self.wait(&["back"])?;
+                self.pane.show(&end("Não deu para começar", "error", &[error], &[], &["back"]));
+                self.pane.wait(&["back"])?;
                 return Ok(None);
             }
         };
         let (mut mode, mut answers, mut errors) = (Mode::Primary, Answers::new(), vec![]);
         loop {
-            self.page.show(&json!({
+            self.pane.show(&json!({
                 "kind": "form",
                 "windows": computer.system == System::Windows,
                 "secondary": mode == Mode::Secondary,
@@ -180,7 +148,7 @@ impl<P: Page, G: Ground> Wizard<P, G> {
                 "answers": answers,
                 "errors": errors,
             }));
-            let answer = self.wait(&["mode", "save", "back"])?;
+            let answer = self.pane.wait(&["mode", "save", "back"])?;
             let kind = answer["kind"].as_str().unwrap_or_default();
             if kind == "back" {
                 return Ok(None);
@@ -204,10 +172,6 @@ impl<P: Page, G: Ground> Wizard<P, G> {
                 Err(list) => errors = list,
             }
         }
-    }
-
-    fn busy(&self, text: &str) {
-        self.page.show(&json!({ "kind": "busy", "text": text }));
     }
 
     /// Prepara e liga. Devolve a última tela e se há uma continuação agendada.
@@ -252,13 +216,13 @@ impl<P: Page, G: Ground> Wizard<P, G> {
     }
 
     fn turn_on(&self, profile: &Profile) -> Result<(), String> {
-        self.busy("Ligando o ambiente.");
+        self.pane.busy("Ligando o ambiente.");
         let mut platform = self.ground.platform(profile)?;
         let prepared = Prepared::new(Command::On, platform.as_ref(), profile)?;
         if prepared.is_nothing() {
             return Ok(());
         }
-        let mut progress = |step: workmode_core::Step| self.busy(&format!("Ligando o ambiente: {step}."));
+        let mut progress = |step: workmode_core::Step| self.pane.busy(&format!("Ligando o ambiente: {step}."));
         match prepared.run(platform.as_mut(), Consent::NotAsked, &mut progress)? {
             Finish::Done { .. } => Ok(()),
             Finish::Failed { error, .. } => Err(error),
@@ -269,12 +233,12 @@ impl<P: Page, G: Ground> Wizard<P, G> {
 
 impl<P: Page, G: Ground> Talk for Wizard<P, G> {
     fn step(&mut self, text: &str) {
-        self.busy(text);
+        self.pane.busy(text);
     }
 
     fn review(&mut self, report: &Report) -> Option<Vec<String>> {
-        self.page.show(&json!({ "kind": "review", "items": setup::shown(&report.items), "manual": report.manual }));
-        let answer = self.wait(&["apply", "back"]).ok()?;
+        self.pane.show(&json!({ "kind": "review", "items": setup::shown(&report.items), "manual": report.manual }));
+        let answer = self.pane.wait(&["apply", "back"]).ok()?;
         if answer["kind"] == "back" {
             return None;
         }
@@ -284,7 +248,7 @@ impl<P: Page, G: Ground> Talk for Wizard<P, G> {
     }
 
     fn cancelled(&self) -> bool {
-        self.closed.load(Ordering::Relaxed)
+        self.pane.is_closed()
     }
 }
 

@@ -13,8 +13,9 @@ use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use workmode_bandeja::desk::{Click, Desk, Face, Menu, OPEN_AT_LOGIN, Screen};
+use workmode_bandeja::pane::{Page, Pane};
 use workmode_bandeja::settings;
-use workmode_bandeja::wizard::{self, PREPARE, Page, RESUME, Wizard};
+use workmode_bandeja::wizard::{self, PREPARE, RESUME, Wizard};
 use workmode_core::Command;
 
 const TITLE: &str = "Workmode";
@@ -157,7 +158,8 @@ fn window(resume: bool) {
                         send.send(serde_json::json!({ "kind": "close" })).ok();
                     }
                 });
-                Wizard::new(Window(window), wizard::Real, settings.clone(), messages, closed).run(resume);
+                let pane = Pane::new(Window(window), messages, closed);
+                Wizard::new(pane, wizard::Real, settings.clone()).run(resume);
                 // Mostra o que mudou na bandeja que está aberta ou, se não houver, abre uma
                 if settings::load(&settings).is_some() {
                     start(&app, PREPARED);
@@ -180,8 +182,8 @@ fn open_window(app: &AppHandle) -> Result<WebviewWindow, String> {
     let window = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
         .title("Preparar este computador")
         // Com a barra de tarefas, cabe em telas de 768 pixels de altura
-        .inner_size(680.0, 620.0)
-        .min_inner_size(420.0, 400.0)
+        .inner_size(560.0, 600.0)
+        .min_inner_size(480.0, 500.0)
         .center()
         // Só aparece com a página criada: no Windows, fechar antes disso prenderia o programa, e a janela não abriria de novo
         .visible(false)

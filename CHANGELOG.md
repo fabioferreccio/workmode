@@ -7,6 +7,7 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 
 ### Alterado
 - **Nova identidade visual:** o ícone da bandeja muda de cor e de desenho conforme o ambiente está ligado, pausado, desligado ou com problema, e o aplicativo, o instalador e o atalho ganham a nova logo.
+- **Janela "Preparar este computador" redesenhada:** mostra em que etapa você está, separa o que será instalado do que já está certo e acompanha o tema claro ou escuro do sistema.
 
 ## [0.3.1] - 2027-01-01
 
