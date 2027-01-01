@@ -65,11 +65,11 @@ Uma branch por tarefa, em ordem, com testes e documentação.
 |---|---|---|---|
 | 5 ◐ | `build` | Instalador NSIS do Tauri, **para a conta atual, sem administrador**: bandeja, CLI, componentes do setup, menu Iniciar e avisos de licença | Conta comum instala em Windows 11 limpo; bandeja abre; `workmode` funciona em um terminal novo |
 | 6 ◐ | `feat` | Atualizar e desinstalar | Atualizar mantém perfil e preferências e não derruba o ambiente ligado; durante uma operação, o instalador espera ou desiste; versão mais antiga por cima é recusada; desinstalar não toca em distro, volumes, modelos nem perfil |
-| 7 | `feat` | "Preparar este computador…" na bandeja: mostra a simulação do setup, pede confirmação, aplica e retoma após o reinício | Windows limpo chega a "Ligado" sem digitar comando; cancelar em qualquer ponto não deixa retomada agendada |
+| 7 ◐ | `feat` | "Preparar este computador…" na bandeja e `workmode setup` na CLI: mostra a simulação do setup, pede confirmação, aplica e retoma após o reinício | Windows limpo chega a "Ligado" sem digitar comando; cancelar em qualquer ponto não deixa retomada agendada |
 | 8 | `docs` | Guia de instalação novo, provas registradas e primeira versão com instalador | Todas as provas abaixo com resultado |
 
-A tarefa 7 não começou: depende da [Fase 0](fase-0-checklist.md) aprovada. Até lá, o instalador leva o setup, mas quem quiser usá-lo
-roda o `setup.ps1` pelo [guia](../guias/instalar.md).
+A tarefa 7 foi antecipada pela [decisão 0018](../decisoes/0018-janela-so-para-preparar.md): está escrita e testada com simulações. Faltam as
+provas L3 e L4, em um Windows limpo, com a permissão de administrador, o reinício e o WSL de verdade.
 
 **Sai da Fase 4 quando** uma máquina limpa vai do download ao "Ligado" sem compilar nem digitar comandos, e uma atualização real
 entre duas versões publicadas funciona.
@@ -79,10 +79,10 @@ entre duas versões publicadas funciona.
 - **CLI no `PATH` da conta:** quem altera é um script do PowerShell, porque o NSIS corta textos longos.
 - **Não derruba uma operação:** antes de copiar ou apagar, confere a trava que a CLI e a bandeja usam, e espera ou desiste.
 - **Compilado com MSVC no Actions**, o alvo recomendado pelo Tauri. Assim não precisa do `WebView2Loader.dll` à parte.
-- **Primeiro uso sem perfil:** "Preparar este computador…" oferece abrir um perfil existente ou copiar o exemplo de conta principal
-  para a pasta da pessoa, com o usuário do Windows já preenchido, e abri-lo no editor. Só segue depois de o perfil ser validado.
+- **Primeiro uso sem perfil:** "Preparar este computador…" oferece usar um perfil existente ou criar um por perguntas, com o usuário do
+  Windows já preenchido. Só segue depois de o perfil ser validado.
 - **Retomada após reinício:** uma entrada `RunOnce` da conta, que o Windows apaga ao usar. O setup já confere tudo de novo, então
-  retomar é rodar outra vez.
+  retomar é rodar outra vez, com nova confirmação.
 - **O que fica ao desinstalar:** distro, volumes, modelos, `.wslconfig` e perfil. O guia mostra como remover cada um. Se o
   ambiente estiver ligado, o desinstalador avisa que ele continuará ligado.
 - **O que sai:** programa, atalhos, entrada no `PATH` da conta, e "abrir com o Windows". O caminho do perfil salvo só sai se a pessoa marcar a opção
@@ -143,7 +143,7 @@ O Windows do GitHub não substitui a VM: ele não prova WSL, reinício, SmartScr
 | Ação de terceiro ou dependência comprometida | Presas ao commit, poucas, permissão mínima, sem segredo |
 | Desinstalar ou atualizar causar perda de dados | O instalador nunca chama `wsl --unregister` nem `--shutdown`; provas L5 a L7 |
 | Antivírus acusar o instalador sem assinatura | Testar no Defender na VM; registrar no guia; enviar para análise se ocorrer |
-| Setup falhar em um Windows comum, como na Fase 0 | Tarefa 7 só começa com a [Fase 0](fase-0-checklist.md) aprovada |
+| Setup falhar em um Windows comum, como na Fase 0 | O assistente para, explica e não deixa retomada; só deixa de ser pré-lançamento com a [Fase 0](fase-0-checklist.md) e as provas L3 e L4 |
 | Regra da `main` travar o lançamento por falha do GitHub | Quem administra pode integrar com justificativa no PR; a tag continua exigindo o ensaio |
 
 ## Decisões
