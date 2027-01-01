@@ -474,6 +474,11 @@ fn ciclo_com_docker_real() {
         assert!(matches!(on, Ok(Finish::Done { memory: Some(_) })), "{on:?}");
         assert!(names(&linux).contains(&database));
         assert!(linux.measure().unwrap().containers_mb.unwrap() > 0);
+        let ranking = linux.ranking();
+        assert!(
+            ranking.problems.is_empty() && ranking.environment.iter().any(|heavy| heavy.name == database),
+            "{ranking:?}"
+        );
         sql("create table if not exists linhas (n int)");
         assert_eq!(sql("select count(*) from linhas"), ((cycle - 1) * 1000).to_string(), "dados do ciclo anterior");
         sql("insert into linhas select generate_series(1, 1000)");

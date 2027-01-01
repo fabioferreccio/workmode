@@ -68,6 +68,11 @@ jobs:
           grep -q 'Ollama.*não responde' "$RUNNER_TEMP/setup"
           target/debug/workmode setup --yes
           target/debug/workmode status --profile "$XDG_CONFIG_HOME/workmode/perfil.json" | grep '^Ligado'
+          # Aqui o sudo não pede senha: o cache é liberado de verdade, e o contêiner tem de continuar de pé
+          target/debug/workmode reclaim --json --profile "$XDG_CONFIG_HOME/workmode/perfil.json" | tee "$RUNNER_TEMP/liberar"
+          jq -e '.result == "done" and .reclaim.steps == [{"type": "dropCaches", "status": "done"}]' "$RUNNER_TEMP/liberar"
+          target/debug/workmode status --json --profile "$XDG_CONFIG_HOME/workmode/perfil.json" |
+            jq -e '.state == "on" and (.ranking.environment | length) > 0 and (.ranking.computer | length) > 0 and .ranking.problems == null'
           target/debug/workmode off --yes --profile "$XDG_CONFIG_HOME/workmode/perfil.json"
 
   dependencias:
