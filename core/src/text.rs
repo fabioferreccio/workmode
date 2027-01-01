@@ -3,7 +3,7 @@
 use crate::cycle::{Memory, Prepared};
 use crate::plan::count;
 use crate::setup::{End, Found, Item, Report, shown};
-use crate::{Action, Command, Distro, Profile, Snapshot, State, Usage};
+use crate::{Action, Command, Distro, Heavy, Profile, Ranking, Snapshot, State, Usage};
 
 pub const NOTHING: &str = "Nada a fazer.";
 pub const CHANGED: &str = "O ambiente mudou desde a lista acima. Nada foi alterado; rode de novo.";
@@ -36,6 +36,22 @@ pub fn status(now: &Snapshot, profile: &Profile, usage: &Usage, limit: Limit) ->
     ];
     lines.extend(inventory(now, limit));
     lines.extend(now.notes(profile, usage).iter().map(|note| attention(note)));
+    lines
+}
+
+/// Quem mais ocupa memória. Só nomes de programa e de contêiner.
+pub fn ranking(ranking: &Ranking, native: bool) -> Vec<String> {
+    let mut lines = vec![];
+    let mut add = |title: &str, items: &[Heavy]| {
+        if !items.is_empty() {
+            lines.push(format!("Maior consumo de memória {title}:"));
+            lines.extend(items.iter().map(|heavy| format!("  {:>6} MB  {}", heavy.mb, heavy.name)));
+        }
+    };
+    add("no ambiente", &ranking.environment);
+    add(if native { "no resto do computador" } else { "no Windows, fora do WSL" }, &ranking.computer);
+    lines.extend(ranking.cache_mb.map(|mb| format!("Cache do Linux que pode ser liberado: cerca de {mb} MB")));
+    lines.extend(ranking.problems.iter().map(|problem| attention(problem)));
     lines
 }
 

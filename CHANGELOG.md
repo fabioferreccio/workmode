@@ -5,6 +5,9 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 
 ## [Unreleased]
 
+### Adicionado
+- **CLI:** o `status` mostra os 5 que mais ocupam memória no ambiente e os 5 do resto do computador, e quanto do cache do Linux pode ser liberado. Sai só o nome do programa e o tamanho ([referência](docs/referencia/cli.md)).
+
 ## [0.4.0] - 2027-01-01
 
 Nova cara da bandeja e duas janelas sob demanda, **Detalhes** e **Configurações**, para ver o que está rodando, ligar ou desligar por lá, trocar de perfil e escolher se o ambiente liga sozinho ao entrar na conta, no Windows 11 e no Ubuntu 24.04/26.04.

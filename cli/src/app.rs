@@ -5,7 +5,9 @@ use std::io::Write;
 use std::path::Path;
 use workmode_core::setup::Item;
 use workmode_core::text::{self, Limit};
-use workmode_core::{Command, Consent, Finish, Plan, Platform, Prepared, Profile, Snapshot, State, Step, Usage};
+use workmode_core::{
+    Command, Consent, Distro, Finish, Plan, Platform, Prepared, Profile, Ranking, Snapshot, State, Step, Usage,
+};
 
 const VERSION: &str = include_str!("../../VERSION");
 
@@ -49,6 +51,9 @@ pub(crate) struct Report {
     snapshot: Option<Snapshot>,
     #[serde(skip_serializing_if = "Option::is_none")]
     usage: Option<Usage>,
+    /// Quem mais ocupa memória, no `status`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ranking: Option<Ranking>,
     /// O que explica um ambiente pela metade.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) notes: Vec<String>,
@@ -79,6 +84,7 @@ impl Report {
             state: None,
             snapshot: None,
             usage: None,
+            ranking: None,
             notes: vec![],
             plan: None,
             completed: None,
@@ -159,12 +165,15 @@ fn execute(options: &Options, open: Open, confirm: Confirm, out: &mut dyn Write)
     let Some(command) = options.command else {
         let now = platform.query()?;
         let usage = platform.measure()?;
+        let ranking = platform.ranking();
         say(text::status(&now, &profile, &usage, Limit::NONE));
+        say(text::ranking(&ranking, now.distro == Distro::Native));
         let mut report = Report::new(Outcome::Done);
         report.state = Some(now.state(&profile));
         report.notes = now.notes(&profile, &usage);
         report.snapshot = Some(now);
         report.usage = Some(usage);
+        report.ranking = Some(ranking);
         return Ok(report);
     };
 

@@ -4,7 +4,7 @@ use super::*;
 use serde_json::Value;
 use std::cell::RefCell;
 use std::rc::Rc;
-use workmode_core::{Action, Container, Distro, Glance, Lock, Session, SessionKind};
+use workmode_core::{Action, Container, Glance, Heavy, Lock, Session, SessionKind};
 
 const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../config/primary.example.json");
 
@@ -49,6 +49,11 @@ impl Platform for Fake {
     fn measure_after_off(&self) -> Result<Usage, String> {
         let vm_resident_mb = self.0.borrow().vm_left_mb;
         Ok(Usage { vm_resident_mb, ..self.measure()? })
+    }
+    fn ranking(&self) -> Ranking {
+        let heavy = |name: &str, mb| vec![Heavy { name: name.into(), mb }];
+        let problems = vec!["não deu para medir um deles".into()];
+        Ranking { environment: heavy("postgres", 900), cache_mb: Some(1500), computer: heavy("msedge", 1200), problems }
     }
     fn lock(&self) -> Result<Lock, String> {
         if self.0.borrow().locked { Err("outra operação em andamento".into()) } else { Ok(Box::new(())) }
@@ -164,12 +169,22 @@ fn status_mostra_estado_consumo_e_inventario_sem_alterar() {
     let world = busy();
     let (code, out, _) = cli(&world, "status", &mut no_terminal);
     assert_eq!(code, 0);
+    for text in [
+        "Maior consumo de memória no ambiente:\n     900 MB  postgres\n",
+        "no Windows, fora do WSL:\n    1200 MB  msedge\n",
+        "liberado: cerca de 1500 MB",
+        "Atenção: não deu para medir um deles.",
+    ] {
+        assert!(out.contains(text), "{text}: {out}");
+    }
     for text in ["Ligado | distro Ubuntu", "VM 2200 MB", "8000 MB", "db", "agente-1", "bge-m3:latest"] {
         assert!(out.contains(text), "{text}: {out}");
     }
     let (code, report) = json(&world, "status");
     assert_eq!((code, &report["state"], &report["usage"]["availableMb"]), (0, &"on".into(), &8000.into()));
     assert_eq!(report["snapshot"]["sessions"][0]["kind"], "agent");
+    assert_eq!(report["ranking"]["environment"][0], serde_json::json!({ "name": "postgres", "mb": 900 }));
+    assert_eq!((&report["ranking"]["cacheMb"], &report["ranking"]["computer"][0]["mb"]), (&1500.into(), &1200.into()));
     assert!(out.contains("Atenção: nada mantém a distro Ubuntu ligada"));
     assert_eq!(report["notes"].as_array().unwrap().len(), 1);
     assert!(world.borrow().done.is_empty());

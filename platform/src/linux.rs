@@ -4,18 +4,15 @@ use crate::common::{self, COMPOSE_LIMIT, DOCKER_LIMIT, DOCKER_VERSION, QUERY_LIM
 use crate::system::{Output, System};
 use std::time::Duration;
 use workmode_core::inventory;
-use workmode_core::{Action, Container, Distro, Glance, Lock, Platform, Profile, Snapshot, Usage};
-
-/// "125.4MiB / 7.6GiB" por contêiner.
-const DOCKER_STATS: [&str; 5] = ["docker", "stats", "--no-stream", "--format", "{{.MemUsage}}"];
+use workmode_core::ranking::{self, Resident};
+use workmode_core::{Action, Container, Distro, Glance, Lock, Platform, Profile, Ranking, Snapshot, Usage};
 
 /// O systemd dá 90 s, por padrão, para um serviço ligar ou parar.
 const SERVICE_LIMIT: Duration = Duration::from_secs(120);
 
 pub struct Linux<S> {
     system: S,
-    services: Vec<String>,
-    ollama_port: u16,
+    profile: Profile,
 }
 
 /// O kernel do WSL traz "microsoft" no nome. Lá, quem liga e desliga é o Workmode do Windows.
@@ -25,7 +22,7 @@ pub fn is_wsl(kernel: &str) -> bool {
 
 impl<S: System> Linux<S> {
     pub fn new(system: S, profile: &Profile) -> Self {
-        Self { system, services: profile.lifecycle.user_services.clone(), ollama_port: profile.ollama.port }
+        Self { system, profile: profile.clone() }
     }
 
     fn exec(&self, args: &[&str], limit: Duration) -> Result<Output, String> {
@@ -52,6 +49,46 @@ impl<S: System> Linux<S> {
         inventory::parse_containers(&self.text(&inventory::DOCKER_PS_ARGS, QUERY_LIMIT)?)
     }
 
+    /// Nome e KB de cada contêiner. Só com o Docker de pé.
+    fn stats(&self) -> Result<Vec<(String, u64)>, String> {
+        let text = self.text(&ranking::DOCKER_STATS_ARGS, QUERY_LIMIT)?;
+        Ok(ranking::parse_stats(&text).ok_or("resposta inesperada do docker stats")?)
+    }
+
+    /// Aqui não há VM separando as coisas: o ambiente é o que o perfil declara, mais o Docker, o Ollama e os agentes.
+    fn heavy(&self) -> Result<Ranking, String> {
+        let residents = ranking::parse_residents(&self.text(&ranking::PS_ARGS, QUERY_LIMIT)?)?;
+        let cache_mb = ranking::cache_mb(&self.text(&["cat", "/proc/meminfo"], QUERY_LIMIT)?);
+        let (ours, rest): (Vec<_>, Vec<_>) = residents.into_iter().partition(|item| self.is_environment(item));
+        // O serviço do perfil aparece com o nome que a pessoa deu a ele, não com o do programa que ele roda
+        let named = |item: Resident| (self.profile_service(&item).unwrap_or(item.name), item.kilobytes);
+        let mut environment: Vec<_> = ours.into_iter().map(named).collect();
+        let mut computer: Vec<_> = rest.into_iter().map(|item| (item.name, item.kilobytes)).collect();
+        let containers = self.containers()?;
+        if !containers.is_empty() {
+            let owned = |name: &str| containers.iter().any(|item| item.name == name && self.profile.owns(item));
+            let (ours, rest): (Vec<_>, Vec<_>) = self.stats()?.into_iter().partition(|(name, _)| owned(name));
+            environment.extend(ours);
+            computer.extend(rest);
+        }
+        Ok(Ranking {
+            environment: ranking::top(environment),
+            cache_mb,
+            computer: ranking::top(computer),
+            problems: vec![],
+        })
+    }
+
+    fn profile_service(&self, item: &Resident) -> Option<String> {
+        item.service.clone().filter(|name| self.profile.lifecycle.user_services.contains(name))
+    }
+
+    fn is_environment(&self, item: &Resident) -> bool {
+        item.agent
+            || ["dockerd", "containerd", "containerd-shim", "ollama"].contains(&item.name.as_str())
+            || self.profile_service(item).is_some()
+    }
+
     /// O estado de cada serviço, na ordem pedida. O código de saída só diz se algum está parado.
     fn service_states(&self, names: &[String]) -> Result<Vec<String>, String> {
         if names.is_empty() {
@@ -69,8 +106,9 @@ impl<S: System> Linux<S> {
     }
 
     fn active_services(&self) -> Result<Vec<String>, String> {
-        let states = self.service_states(&self.services)?;
-        Ok(self.services.iter().zip(states).filter(|(_, state)| is_up(state)).map(|(name, _)| name.clone()).collect())
+        let services = &self.profile.lifecycle.user_services;
+        let states = self.service_states(services)?;
+        Ok(services.iter().zip(states).filter(|(_, state)| is_up(state)).map(|(name, _)| name.clone()).collect())
     }
 
     /// Só com "--user": o gerenciador da conta não alcança serviço do sistema nem pede senha.
@@ -118,25 +156,30 @@ impl<S: System> Platform for Linux<S> {
             // Nada disso é encerrado aqui: listar só exporia o que está aberto e faria o "off" recusar por uma aba nova
             sessions: vec![],
             services: self.active_services()?,
-            models: common::models(&self.system, self.ollama_port)?,
+            models: common::models(&self.system, self.profile.ollama.port)?,
         })
     }
 
     fn measure(&self) -> Result<Usage, String> {
         let text = self.text(&["cat", "/proc/meminfo"], QUERY_LIMIT)?;
-        let (available_mb, total_mb) = parse_meminfo(&text, "MemAvailable:")
-            .zip(parse_meminfo(&text, "MemTotal:"))
+        let megabytes = |field| ranking::meminfo(&text, field).map(|kilobytes| kilobytes / 1024);
+        let (available_mb, total_mb) = megabytes("MemAvailable")
+            .zip(megabytes("MemTotal"))
             .ok_or("não foi possível medir a memória: resposta inesperada de /proc/meminfo")?;
-        let containers_mb = if self.docker_is_up()? {
-            parse_stats(&self.text(&DOCKER_STATS, QUERY_LIMIT)?).ok_or("resposta inesperada do docker stats")?
-        } else {
-            0
-        };
+        let kilobytes: u64 = if self.docker_is_up()? { self.stats()?.iter().map(|(_, used)| used).sum() } else { 0 };
+        let containers_mb = kilobytes / 1024;
         Ok(Usage { available_mb, total_mb, containers_mb: Some(containers_mb), ..Usage::default() })
     }
 
+    fn ranking(&self) -> Ranking {
+        self.heavy().unwrap_or_else(|error| Ranking {
+            problems: vec![format!("não foi possível ver quem mais ocupa memória: {error}")],
+            ..Ranking::default()
+        })
+    }
+
     fn model_sizes(&self) -> Vec<(String, u64)> {
-        common::model_sizes(&self.system, self.ollama_port)
+        common::model_sizes(&self.system, self.profile.ollama.port)
     }
 
     fn measure_after_off(&self) -> Result<Usage, String> {
@@ -156,7 +199,7 @@ impl<S: System> Platform for Linux<S> {
             Action::StopContainer { name, timeout_seconds } => {
                 common::stop(name, *timeout_seconds, |args, limit| self.exec(args, limit))
             }
-            Action::UnloadModel { name } => common::unload(&self.system, self.ollama_port, name),
+            Action::UnloadModel { name } => common::unload(&self.system, self.profile.ollama.port, name),
             Action::StartService { name } => self.service("start", name),
             Action::StopService { name } => self.service("stop", name),
             Action::HoldDistro { .. } | Action::TerminateDistro { .. } => {
@@ -192,35 +235,6 @@ pub fn explain(output: &Output) -> String {
     } else {
         reason(output)
     }
-}
-
-fn parse_meminfo(meminfo: &str, field: &str) -> Option<u64> {
-    let line = meminfo.lines().find_map(|line| line.strip_prefix(field))?;
-    let kilobytes: u64 = line.trim().strip_suffix("kB")?.trim().parse().ok()?;
-    Some(kilobytes / 1024)
-}
-
-/// Soma a saída de [`DOCKER_STATS`], em MB.
-fn parse_stats(output: &str) -> Option<u64> {
-    let mut total = 0.0;
-    for line in output.lines().filter(|line| !line.trim().is_empty()) {
-        let used = line.split('/').next()?.trim();
-        // Contêiner que parou durante a medida
-        if used == "--" {
-            continue;
-        }
-        let (number, unit) = used.split_at(used.find(|c: char| c.is_ascii_alphabetic())?);
-        let factor = match unit {
-            "B" => 1.0 / 1024.0 / 1024.0,
-            "KiB" => 1.0 / 1024.0,
-            "MiB" => 1.0,
-            "GiB" => 1024.0,
-            "TiB" => 1024.0 * 1024.0,
-            _ => return None,
-        };
-        total += number.trim().parse::<f64>().ok()? * factor;
-    }
-    Some(total.round() as u64)
 }
 
 #[cfg(test)]
