@@ -3,6 +3,7 @@
 use crate::system::{Output, System};
 use serde_json::Value;
 use std::time::Duration;
+use workmode_core::reclaim::Answer;
 
 /// Para consultas. Só passa disso o que travou.
 pub const QUERY_LIMIT: Duration = Duration::from_secs(30);
@@ -11,6 +12,12 @@ pub const QUERY_LIMIT: Duration = Duration::from_secs(30);
 pub const DOCKER_LIMIT: Duration = Duration::from_secs(120);
 pub const COMPOSE_LIMIT: Duration = Duration::from_secs(15 * 60);
 const UNLOAD_LIMIT: Duration = Duration::from_secs(30);
+const IDLE_LIMIT: Duration = Duration::from_secs(10);
+
+/// O `sync` grava o que falta: o Linux só solta do cache o que já está no disco.
+pub const SYNC_LIMIT: Duration = Duration::from_secs(120);
+/// Caminho completo: no `--exec` do WSL, a pasta dele não está no PATH.
+pub const DROP_CACHES: [&str; 3] = ["/usr/sbin/sysctl", "-w", "vm.drop_caches=3"];
 
 pub const DOCKER_VERSION: [&str; 6] = ["timeout", "10", "docker", "version", "--format", "{{.Server.Version}}"];
 
@@ -73,11 +80,28 @@ pub fn model_sizes(system: &impl System, port: u16) -> Vec<(String, u64)> {
 }
 
 pub fn unload(system: &impl System, port: u16, name: &str) -> Result<(), String> {
+    ask_to_unload(system, port, name, UNLOAD_LIMIT)?
+}
+
+/// No "Liberar memória": modelo que ainda está respondendo sai quando terminar, e isso não é falha.
+pub fn unload_idle(system: &impl System, port: u16, name: &str) -> Result<Answer, String> {
+    Ok(match ask_to_unload(system, port, name, IDLE_LIMIT)? {
+        Ok(()) => Answer::Done(1),
+        Err(_) => Answer::Skipped("ele está em uso e sai da memória quando terminar a resposta".into()),
+    })
+}
+
+/// O erro de fora é o Ollama que não respondeu; o de dentro, o modelo que continua lá no fim do prazo.
+fn ask_to_unload(system: &impl System, port: u16, name: &str, limit: Duration) -> Result<Result<(), String>, String> {
     let body = serde_json::json!({ "model": name, "keep_alive": 0 }).to_string();
     system.ollama(port, "POST", "/api/generate", &body)?;
-    wait(system, "o modelo continua carregado", UNLOAD_LIMIT, || {
+    let result = wait(system, "o modelo continua carregado", limit, || {
         Ok(!models(system, port)?.iter().any(|item| item == name))
-    })
+    });
+    if result.is_err() {
+        models(system, port)?;
+    }
+    Ok(result)
 }
 
 /// Última linha com texto, de preferência a do erro.

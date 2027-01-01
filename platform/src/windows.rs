@@ -1,10 +1,11 @@
 //! O ambiente no Windows: distro no WSL, Docker dentro dela e Ollama fora.
 
-use crate::common::{self, COMPOSE_LIMIT, DOCKER_LIMIT, DOCKER_VERSION, QUERY_LIMIT, reason};
+use crate::common::{self, COMPOSE_LIMIT, DOCKER_LIMIT, DOCKER_VERSION, DROP_CACHES, QUERY_LIMIT, SYNC_LIMIT, reason};
 use crate::system::{Output, System};
 use std::time::Duration;
 use workmode_core::inventory::{self, Processes};
 use workmode_core::ranking;
+use workmode_core::reclaim::{Answer, Step};
 use workmode_core::{Action, Container, Distro, Glance, Lock, Platform, Profile, Ranking, Snapshot, Usage};
 
 /// Para a distro ficar pronta.
@@ -12,6 +13,12 @@ const BOOT_LIMIT: Duration = Duration::from_secs(60);
 const TERMINATE_LIMIT: Duration = Duration::from_secs(60);
 /// O padrão documentado para a VM ociosa parar é 60 s.
 const VM_STOP_LIMIT: Duration = Duration::from_secs(120);
+
+/// A VM devolve a memória aos poucos.
+const SETTLE_LIMIT: Duration = Duration::from_secs(20);
+const SETTLE_STEP: Duration = Duration::from_secs(2);
+/// Variação, em MB, que já conta como parada.
+const SETTLED_MB: u64 = 64;
 
 /// Memória disponível e memória da VM, em MB. São as mesmas medidas da Fase 0 (`tests/fase-0/provas.ps1`).
 const MEASURE: &str = "$ErrorActionPreference = 'Stop'; \
@@ -54,7 +61,12 @@ impl<S: System> Windows<S> {
 
     /// Igual a [`Self::in_distro`], mas quem chama decide o que fazer com o código de saída.
     fn exec(&self, args: &[&str], limit: Duration) -> Result<Output, String> {
-        let mut all = vec!["-d", &self.distro, "--cd", "/", "--exec"];
+        self.enter(&["--cd", "/", "--exec"], args, limit)
+    }
+
+    fn enter(&self, options: &[&str], args: &[&str], limit: Duration) -> Result<Output, String> {
+        let mut all = vec!["-d", &self.distro];
+        all.extend(options);
         all.extend(args);
         self.system.run("wsl.exe", &all, limit)
     }
@@ -95,6 +107,22 @@ impl<S: System> Windows<S> {
             items.extend(ranking::parse_stats(&stats).ok_or("resposta inesperada do docker stats")?);
         }
         Ok(Ranking { environment: ranking::top(items), cache_mb, ..Ranking::default() })
+    }
+
+    /// Como root, o que o próprio WSL permite à conta dona da distro, sem senha. Só estes dois valores do kernel são escritos.
+    fn drop_caches(&self) -> Result<Answer, String> {
+        if !self.is_running()? {
+            return Ok(Answer::Skipped("a distro parou, e a memória dela volta sozinha".into()));
+        }
+        self.in_distro(&["sync"], SYNC_LIMIT)?;
+        let root = |args: &[&str]| self.enter(&["-u", "root", "--cd", "/", "--exec"], args, QUERY_LIMIT);
+        let output = root(&DROP_CACHES)?;
+        if output.code != 0 {
+            return Err(reason(&output));
+        }
+        // Junta os pedaços livres, para a VM devolver mais. Nem todo kernel tem: sem isto, ela só devolve menos
+        root(&[DROP_CACHES[0], "-w", "vm.compact_memory=1"]).ok();
+        Ok(Answer::Done(1))
     }
 
     fn heavy_apps(&self) -> Result<Vec<(String, u64)>, String> {
@@ -225,6 +253,31 @@ impl<S: System> Platform for Windows<S> {
 
     fn lock(&self) -> Result<Lock, String> {
         self.system.lock()
+    }
+
+    fn reclaim(&mut self, step: &Step) -> Result<Answer, String> {
+        match step {
+            Step::UnloadModel { name } => common::unload_idle(&self.system, self.ollama_port, name),
+            Step::DropCaches => self.drop_caches(),
+            Step::TrimApps => self.system.trim_apps().map(Answer::Done),
+        }
+    }
+
+    /// Espera a memória da VM parar de cair. Ela demora alguns segundos para começar: antes disso, a espera é maior.
+    fn measure_after_reclaim(&self) -> Result<Usage, String> {
+        let (start, mut last) = (self.system.now(), self.measure()?);
+        let (mut quiet, mut enough) = (0, 4);
+        while last.vm_resident_mb > 0 && quiet < enough && self.system.now().saturating_sub(start) < SETTLE_LIMIT {
+            self.system.sleep(SETTLE_STEP);
+            let now = self.measure()?;
+            if now.vm_resident_mb + SETTLED_MB < last.vm_resident_mb {
+                (quiet, enough) = (0, 2);
+            } else {
+                quiet += 1;
+            }
+            last = now;
+        }
+        Ok(last)
     }
 
     fn execute(&mut self, action: &Action) -> Result<(), String> {

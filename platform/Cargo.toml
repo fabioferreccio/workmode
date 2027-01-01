@@ -9,5 +9,17 @@ publish.workspace = true
 serde_json.workspace = true
 workmode-core = { path = "../core" }
 
-[lints]
-workspace = true
+[target.'cfg(windows)'.dependencies.windows-sys]
+version = "0.61"
+features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_ProcessStatus",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_Threading",
+]
+
+# Os outros pacotes proíbem "unsafe". Aqui, só o src/trim.rs o libera (decisão 0020)
+[lints.rust]
+unsafe_code = "deny"

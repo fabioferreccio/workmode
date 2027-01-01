@@ -24,6 +24,7 @@ situação da antiga.
 | [0017](0017-pre-lancamento-antes-das-provas.md) | Pré-lançamento `0.2.0` antes das provas reais | Aceita |
 | [0018](0018-janela-so-para-preparar.md) | Janela sob demanda, só para preparar o computador | Aceita; janelas de detalhes e configurações definidas pela 0019 |
 | [0019](0019-janelas-de-detalhes-e-configuracoes.md) | Janelas sob demanda para detalhes e configurações | Aceita |
+| [0020](0020-liberar-memoria-sem-fechar-nada.md) | Liberar memória sem fechar nada, e ranking de consumo | Aceita |
 
 ## Modelo
 

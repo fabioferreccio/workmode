@@ -25,6 +25,8 @@ pub trait System {
     fn show(&self, program: &str, args: &[&str], own_window: bool) -> Result<i32, String>;
     /// Pede algo ao Ollama desta conta. `None` quando ele está fechado.
     fn ollama(&self, port: u16, method: &str, path: &str, body: &str) -> Result<Option<String>, String>;
+    /// Tira da memória as páginas paradas dos aplicativos da conta, sem fechar nenhum, e devolve quantos foram. Só no Windows.
+    fn trim_apps(&self) -> Result<usize, String>;
     /// Reserva o ambiente para uma operação, entre todos os programas desta conta.
     fn lock(&self) -> Result<Lock, String>;
     /// Relógio que só anda para a frente.
@@ -123,6 +125,16 @@ impl System for Real {
             Some("200") => Ok(Some(content.to_string())),
             code => Err(format!("o Ollama recusou o pedido (código {})", code.unwrap_or("ausente"))),
         }
+    }
+
+    #[cfg(windows)]
+    fn trim_apps(&self) -> Result<usize, String> {
+        crate::trim::trim()
+    }
+
+    #[cfg(not(windows))]
+    fn trim_apps(&self) -> Result<usize, String> {
+        Err("só existe no Windows".into())
     }
 
     fn lock(&self) -> Result<Lock, String> {

@@ -8,6 +8,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, channel};
+use workmode_core::reclaim::{Answer, Step};
 use workmode_core::setup::{Elevated, Found, Item};
 use workmode_core::{Action, Distro, Glance, Lock, Snapshot, Usage};
 
@@ -116,6 +117,9 @@ impl Platform for Fake {
     }
     fn lock(&self) -> Result<Lock, String> {
         Ok(Box::new(()))
+    }
+    fn reclaim(&mut self, _: &Step) -> Result<Answer, String> {
+        Err("não usado".into())
     }
     fn execute(&mut self, _: &Action) -> Result<(), String> {
         let mut world = self.0.borrow_mut();

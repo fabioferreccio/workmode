@@ -8,6 +8,7 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
+use workmode_core::reclaim::{Answer, Step};
 use workmode_core::{Action, Container, Glance, Lock, Platform, Session};
 
 const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../config/primary.example.json");
@@ -42,6 +43,9 @@ impl Platform for Fake {
     }
     fn lock(&self) -> Result<Lock, String> {
         if self.0.lock().unwrap().locked { Err("outra operação em andamento".into()) } else { Ok(Box::new(())) }
+    }
+    fn reclaim(&mut self, _: &Step) -> Result<Answer, String> {
+        Err("não usado".into())
     }
     fn execute(&mut self, action: &Action) -> Result<(), String> {
         let mut world = self.0.lock().unwrap();

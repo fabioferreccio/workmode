@@ -6,6 +6,7 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 ## [Unreleased]
 
 ### Adicionado
+- **CLI:** o `workmode reclaim` libera memória sem fechar nada: descarrega os modelos do Ollama, libera o cache do Linux e enxuga os aplicativos da sua conta do Windows, com a memória antes e depois. No Windows, as páginas dos aplicativos voltam quando eles as usam ([referência](docs/referencia/cli.md#o-que-o-reclaim-faz)).
 - **CLI:** o `status` mostra os 5 que mais ocupam memória no ambiente e os 5 do resto do computador, e quanto do cache do Linux pode ser liberado. Sai só o nome do programa e o tamanho ([referência](docs/referencia/cli.md)).
 
 ## [0.4.0] - 2027-01-01

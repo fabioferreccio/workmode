@@ -1,12 +1,14 @@
-use crate::args::{self, Options, Request};
+use crate::args::{self, Options, Request, Task};
 use crate::prepare::{self, Desk};
 use serde::Serialize;
 use std::io::Write;
 use std::path::Path;
+use workmode_core::reclaim;
 use workmode_core::setup::Item;
 use workmode_core::text::{self, Limit};
 use workmode_core::{
-    Command, Consent, Distro, Finish, Plan, Platform, Prepared, Profile, Ranking, Snapshot, State, Step, Usage,
+    Command, Consent, Distro, Finish, Plan, Platform, Prepared, Profile, Ranking, Reclaimed, Snapshot, State, Step,
+    Usage,
 };
 
 const VERSION: &str = include_str!("../../VERSION");
@@ -54,6 +56,12 @@ pub(crate) struct Report {
     /// Quem mais ocupa memória, no `status`.
     #[serde(skip_serializing_if = "Option::is_none")]
     ranking: Option<Ranking>,
+    /// O que o `reclaim` fez, com a memória antes e depois.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reclaim: Option<Reclaimed>,
+    /// O que o `reclaim --dry-run` faria.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    reclaim_plan: Vec<reclaim::Step>,
     /// O que explica um ambiente pela metade.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) notes: Vec<String>,
@@ -85,6 +93,8 @@ impl Report {
             snapshot: None,
             usage: None,
             ranking: None,
+            reclaim: None,
+            reclaim_plan: vec![],
             notes: vec![],
             plan: None,
             completed: None,
@@ -153,7 +163,7 @@ pub fn run(
 /// Liga, como o comando `on`.
 pub(crate) fn on(profile: &Path, open: Open, json: bool, out: &mut dyn Write) -> Result<Report, String> {
     let profile = profile.to_str().ok_or("o caminho do perfil tem caracteres que não podem ser usados")?.into();
-    let options = Options { command: Some(Command::On), profile, json, dry_run: false, yes: true };
+    let options = Options { task: Task::Run(Command::On), profile, json, dry_run: false, yes: true };
     execute(&options, open, &mut |_| None, out)
 }
 
@@ -162,7 +172,12 @@ fn execute(options: &Options, open: Open, confirm: Confirm, out: &mut dyn Write)
     let mut platform = open(&profile)?;
     let mut say = |lines: Vec<String>| lines.iter().for_each(|line| _ = writeln!(out, "{line}"));
 
-    let Some(command) = options.command else {
+    let command = match options.task {
+        Task::Run(command) => Some(command),
+        Task::Reclaim => return reclaim(options, platform.as_mut(), out),
+        Task::Status => None,
+    };
+    let Some(command) = command else {
         let now = platform.query()?;
         let usage = platform.measure()?;
         let ranking = platform.ranking();
@@ -236,6 +251,30 @@ fn execute(options: &Options, open: Open, confirm: Confirm, out: &mut dyn Write)
             Ok(report)
         }
     }
+}
+
+/// Não pergunta: nada é fechado, e o que sai da memória volta quando for usado.
+fn reclaim(options: &Options, platform: &mut dyn Platform, out: &mut dyn Write) -> Result<Report, String> {
+    let mut say = |lines: Vec<String>| lines.iter().for_each(|line| _ = writeln!(out, "{line}"));
+    let now = platform.query()?;
+    let native = now.distro == Distro::Native;
+    if options.dry_run {
+        let steps = reclaim::plan(&now);
+        say(text::reclaim_plan(&steps, native));
+        say(vec!["Simulação: nada foi alterado.".into()]);
+        let mut report = Report::new(Outcome::Planned);
+        report.reclaim_plan = steps;
+        return Ok(report);
+    }
+    let result = reclaim::run(platform, &mut |step| say(vec![format!("-> {step}")]))?;
+    say(text::reclaimed(&result, native));
+    let mut report = Report::new(if result.failed() { Outcome::Failed } else { Outcome::Done });
+    if result.failed() {
+        report.error = Some("parte da liberação falhou; o resto foi feito, e repetir é seguro".into());
+    }
+    report.gained_mb = result.before.zip(result.after).map(|(before, after)| before.gained_mb(&after));
+    report.reclaim = Some(result);
+    Ok(report)
 }
 
 #[cfg(test)]

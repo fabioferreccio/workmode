@@ -9,6 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use workmode_core::draft::{Computer, System};
+use workmode_core::reclaim::{Answer, Step};
 use workmode_core::setup::{Elevated, Found, Host, Item, Report};
 use workmode_core::{Action, Distro, Glance, Lock, Platform, Profile, Snapshot, Usage};
 
@@ -74,6 +75,9 @@ impl Platform for Pc {
     }
     fn lock(&self) -> Result<Lock, String> {
         Ok(Box::new(()))
+    }
+    fn reclaim(&mut self, _: &Step) -> Result<Answer, String> {
+        Err("não usado".into())
     }
     fn execute(&mut self, action: &Action) -> Result<(), String> {
         self.0.borrow_mut().1.push(action.to_string());

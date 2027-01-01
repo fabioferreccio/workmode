@@ -6,6 +6,7 @@ pub mod inventory;
 pub mod plan;
 pub mod profile;
 pub mod ranking;
+pub mod reclaim;
 pub mod setup;
 pub mod state;
 pub mod text;
@@ -15,6 +16,7 @@ pub use cycle::{Consent, Finish, Memory, Prepared, Step};
 pub use plan::{Action, Command, Plan, Refusal, plan};
 pub use profile::{Mode, Profile};
 pub use ranking::{Heavy, Ranking};
+pub use reclaim::Reclaimed;
 pub use state::{Container, Distro, Session, SessionKind, Snapshot, State, Usage};
 pub use watch::{Glance, Look, View, Watch};
 
@@ -42,6 +44,12 @@ pub trait Platform {
     }
     /// Reserva o ambiente para uma operação. É erro se outro programa, ou outra janela, já estiver em uma.
     fn lock(&self) -> Result<Lock, String>;
-    /// Executa uma ação do plano. É o único ponto que altera o sistema.
+    /// Executa uma ação do plano. Só aqui e em [`Self::reclaim`] o sistema é alterado.
     fn execute(&mut self, action: &Action) -> Result<(), String>;
+    /// Executa uma etapa de "Liberar memória". Nunca fecha um programa nem liga o ambiente.
+    fn reclaim(&mut self, step: &reclaim::Step) -> Result<reclaim::Answer, String>;
+    /// Mede depois de liberar, dando tempo para a VM devolver a memória.
+    fn measure_after_reclaim(&self) -> Result<Usage, String> {
+        self.measure()
+    }
 }

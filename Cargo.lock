@@ -4344,6 +4344,7 @@ name = "workmode-platform"
 version = "0.0.0"
 dependencies = [
  "serde_json",
+ "windows-sys 0.61.2",
  "workmode-core",
 ]
 

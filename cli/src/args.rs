@@ -14,6 +14,8 @@ Comandos:
   on          liga o ambiente e sobe os serviços do perfil
   pause       para os contêineres e descarrega os modelos do Ollama
   off         pausa e, no Windows, encerra a distro do perfil
+  reclaim     libera memória sem fechar nada: modelos do Ollama, cache do Linux e, no
+              Windows, páginas paradas dos aplicativos
 
 Opções:
   --profile <arquivo>  perfil usado no setup
@@ -60,13 +62,20 @@ pub struct Prepare {
 enum Name {
     Init,
     Setup,
-    Run(Option<Command>),
+    Run(Task),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Task {
+    Status,
+    Run(Command),
+    /// Liberar memória.
+    Reclaim,
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Options {
-    /// `None` é o `status`.
-    pub command: Option<Command>,
+    pub task: Task,
     pub profile: String,
     pub json: bool,
     pub dry_run: bool,
@@ -108,10 +117,11 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
                 let parsed = match name {
                     "init" => Name::Init,
                     "setup" => Name::Setup,
-                    "status" => Name::Run(None),
-                    "on" => Name::Run(Some(Command::On)),
-                    "pause" => Name::Run(Some(Command::Pause)),
-                    "off" => Name::Run(Some(Command::Off)),
+                    "status" => Name::Run(Task::Status),
+                    "on" => Name::Run(Task::Run(Command::On)),
+                    "pause" => Name::Run(Task::Run(Command::Pause)),
+                    "off" => Name::Run(Task::Run(Command::Off)),
+                    "reclaim" => Name::Run(Task::Reclaim),
                     _ => return Err(format!("comando desconhecido: {name}")),
                 };
                 if command.replace(parsed).is_some() {
@@ -127,15 +137,15 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
     if !matches!(command, Name::Setup) && (prepare.wait || !prepare.overwrite.is_empty()) {
         return Err("--overwrite e --wait só valem para o setup".into());
     }
-    let command = match command {
+    let task = match command {
         Name::Init => return Ok(Request::Prepare(Prepare { init: true, ..prepare })),
         Name::Setup => return Ok(Request::Prepare(prepare)),
-        Name::Run(command) => command,
+        Name::Run(task) => task,
     };
     let Prepare { profile, json, dry_run, yes, .. } = prepare;
-    if command.is_none() && (dry_run || yes) {
+    if task == Task::Status && (dry_run || yes) {
         return Err("--dry-run e --yes não valem para o status".into());
     }
     let profile = profile.ok_or("falta --profile <arquivo.json>")?;
-    Ok(Request::Run(Options { command, profile, json, dry_run, yes }))
+    Ok(Request::Run(Options { task, profile, json, dry_run, yes }))
 }

@@ -1,6 +1,6 @@
 # CLI `workmode`
 
-> **Ainda não provada em uso real.** No Windows, os quatro comandos só foram testados com um WSL simulado; as provas que faltam estão
+> **Ainda não provada em uso real.** No Windows, os comandos só foram testados com um WSL simulado; as provas que faltam estão
 > na [Fase 2](../planos/fase-2-ciclo-na-cli.md). No Linux nativo, o ciclo passou com um Docker de verdade em um contêiner, mas não em
 > uma máquina em uso; o que falta está na [Fase 5](../planos/fase-5-linux.md).
 
@@ -9,7 +9,7 @@ Roda no Windows e no Linux nativo. **Dentro do WSL, recusa**: lá, quem controla
 As seções abaixo descrevem o Windows. O que muda está em [No Linux nativo](#no-linux-nativo).
 
 ```
-workmode <status|on|pause|off> --profile <arquivo.json> [--dry-run] [--yes] [--json]
+workmode <status|on|pause|off|reclaim> --profile <arquivo.json> [--dry-run] [--yes] [--json]
 ```
 
 | Comando | O que faz | Pede confirmação |
@@ -18,15 +18,16 @@ workmode <status|on|pause|off> --profile <arquivo.json> [--dry-run] [--yes] [--j
 | `on` | Liga a distro, a mantém ligada e sobe os serviços do perfil | Não |
 | `pause` | Para os contêineres e descarrega os modelos do Ollama | Não |
 | `off` | Faz o mesmo que `pause` e encerra a distro do perfil | **Sim** |
+| `reclaim` | Libera memória sem fechar nada. [Detalhes](#o-que-o-reclaim-faz) | Não |
 
 | Opção | Efeito |
 |---|---|
 | `--profile` | Perfil do setup. Obrigatório. Campos em [perfil e componentes](perfil-e-componentes.md) |
-| `--dry-run` | Só mostra o que seria feito (só `on`, `pause` e `off`). Vale mais que `--yes` |
-| `--yes` | Confirma o `off` sem perguntar: o que não foi salvo na distro se perde. O `on` e o `pause` aceitam a opção, mas nunca perguntam |
+| `--dry-run` | Só mostra o que seria feito (menos no `status`). Vale mais que `--yes` |
+| `--yes` | Confirma o `off` sem perguntar: o que não foi salvo na distro se perde. O `on`, o `pause` e o `reclaim` aceitam a opção, mas nunca perguntam |
 | `--json` | Responde em JSON, em uma linha, e nunca pergunta |
 
-Todas valem para os quatro comandos acima. Para criar o perfil e preparar o computador, veja [abaixo](#preparar-o-computador).
+Valem para os comandos acima, com as exceções da tabela. Para criar o perfil e preparar o computador, veja [abaixo](#preparar-o-computador).
 
 Passo a passo e solução de problemas: [usar a CLI](../guias/usar-a-cli.md).
 
@@ -103,6 +104,22 @@ termina com o `off` ou ao sair da conta do Windows.
 Passou do prazo, o `on` para ali e diz o motivo. Rodar de novo continua de onde parou, sem duplicar nada. O `on` não espera
 cada serviço ficar saudável: só o `docker compose up -d` terminar.
 
+## O que o `reclaim` faz
+Nenhum terminal, editor, agente, contêiner ou aplicativo é fechado, e uma distro parada continua parada
+([decisão 0020](../decisoes/0020-liberar-memoria-sem-fechar-nada.md)). As etapas não dependem uma da outra:
+
+| Etapa | O que acontece | A memória volta de fato? |
+|---|---|---|
+| Modelos do Ollama | Saem da memória. O que estiver respondendo termina antes | Sim |
+| Cache do Linux, com a distro ligada | É gravado o que falta, e a VM do WSL devolve o cache ao Windows | Sim |
+| Aplicativos da sua conta do Windows | O Windows tira da memória as páginas paradas | **Em parte:** elas vão para a espera ou para o arquivo de paginação e voltam quando o aplicativo as usa |
+
+- Depois dele, os aplicativos e a leitura de arquivos no Linux podem ficar mais lentos por alguns instantes.
+- Ficam como estão as partes do Windows, o WSL, o Ollama, o próprio Workmode e o que roda em outra conta ou como administrador.
+- No fim, mostra a memória da VM e a memória livre, antes e depois. A medida espera até 20 s a VM devolver a memória.
+- Se uma etapa falhar, as outras são feitas mesmo assim, e o código de saída é `1`. Etapa que não cabia fazer não é falha.
+- Não roda junto com outra operação do Workmode.
+
 ## No Linux nativo
 Não há distro nem VM, e o Docker é da máquina toda. Por isso os comandos alcançam menos coisa
 (decisões [0015](../decisoes/0015-perfil-e-desligar-no-linux.md) e [0016](../decisoes/0016-servicos-da-conta-no-linux.md)):
@@ -113,6 +130,7 @@ Não há distro nem VM, e o Docker é da máquina toda. Por isso os comandos alc
 | `on` | Espera o Docker, sobe os contêineres do perfil e liga os serviços da conta. Se o Docker estiver parado, o próprio sistema costuma iniciá-lo |
 | `pause` | Para **só os contêineres dos serviços do perfil** e descarrega os modelos do Ollama. Não mexe nos serviços da conta |
 | `off` | Para os serviços da conta e faz o mesmo que `pause`, com confirmação. No fim, diz quantos parou |
+| `reclaim` | Descarrega os modelos e libera o cache, este só se a sua conta puder usar o `sudo` sem senha. O Linux já conta o cache como memória disponível, e por isso o número quase não muda |
 
 - No ranking do `status`, o ambiente é o que o perfil declara, mais o Docker, o Ollama e os agentes. O resto, inclusive contêiner de outro
   uso, fica na lista do computador.
@@ -167,6 +185,8 @@ espera, porque a VM não vai parar.
 | `notes` | No `status`: o que explica um ambiente pela metade e o que fazer |
 | `plan` | `actions`, `warnings` e `needsConfirmation` |
 | `completed` | Quantas ações terminaram |
+| `reclaim` | No `reclaim`: `before` e `after`, iguais ao `usage`, e `steps`, com `type`, `status` (`done`, `skipped` ou `failed`), `apps`, quantos aplicativos foram enxugados, e `reason` |
+| `reclaimPlan` | No `reclaim --dry-run`: as etapas |
 | `gainedMb` | Variação da memória disponível no sistema. Pode ser negativa |
 | `error` | Motivo do erro ou da recusa |
 | `profile`, `draft` | No `init`: onde o perfil foi gravado; na simulação, o perfil que seria gravado |

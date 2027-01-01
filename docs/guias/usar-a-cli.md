@@ -83,6 +83,18 @@ editores e agentes, mesmo os que não aparecem na lista. Volumes, imagens, cont�
 terminais, editores, agentes e outros contêineres continuam abertos. Detalhes na
 [referência](../referencia/cli.md#no-linux-nativo).
 
+## 5. Ver e liberar memória
+O `status` mostra quem mais ocupa memória no ambiente e no resto do computador. Para recuperar uma parte **sem fechar nada**:
+
+```powershell
+.\workmode.exe reclaim --profile primary.json --dry-run   # só mostra
+.\workmode.exe reclaim --profile primary.json
+```
+
+Ele descarrega os modelos do Ollama, libera o cache do Linux e enxuga os aplicativos da sua conta do Windows. Os dois primeiros devolvem
+memória de fato. O terceiro só tira da memória as páginas paradas: elas voltam quando você usa o aplicativo, que pode demorar um instante.
+Para recuperar tudo, use o `off`. Etapa por etapa: [referência](../referencia/cli.md#o-que-o-reclaim-faz).
+
 ## Se algo falhar
 Rode o `status`: ele mostra como o ambiente ficou e o que fazer. Repetir o comando é seguro, porque ele confere tudo de novo e
 só faz o que falta.
@@ -96,6 +108,7 @@ só faz o que falta.
 | `o Docker não ficou pronto` | No Ubuntu, veja `systemctl status docker` |
 | `nada mantém a distro ligada` | Ela foi aberta por um terminal, ou o `on` parou no começo. Rode o `on` |
 | `a VM do WSL ainda ocupa` | Espere 1 minuto e veja o `status`. Se continuar, confira se há outra distro ligada |
+| `parte da liberação falhou` | As linhas que começam com "Falha ao" dizem o que e por quê. O resto foi feito; repetir é seguro |
 | `o Ollama não respondeu` | Feche e abra o Ollama pela bandeja |
 | `está rodando dentro da distro` | Use um terminal do Windows |
 | `aqui dentro do WSL` | O programa do Linux foi aberto no WSL. Use o `workmode.exe`, em um terminal do Windows |

@@ -3,6 +3,7 @@
 use super::*;
 use std::cell::RefCell;
 use std::rc::Rc;
+use workmode_core::reclaim::{self, Status};
 use workmode_core::{Command, Consent, Finish, Prepared, State, Watch, text};
 
 const FILE: &str = "/srv/compose.yaml";
@@ -28,6 +29,10 @@ struct Machine {
     no_manager: bool,
     /// O pedido de número N, a contar de 0, e todos depois dele falham: o Workmode "caiu" ali.
     dies_at: usize,
+    /// A conta pode usar o sudo sem digitar a senha.
+    sudo: bool,
+    /// Modelo que está no meio de uma resposta.
+    answering: bool,
     calls: Vec<String>,
     clock: Duration,
 }
@@ -118,6 +123,9 @@ impl System for Fake {
                 }
                 ok("")
             }
+            ["sync"] => ok(""),
+            ["sudo", "-n", "/usr/sbin/sysctl", "-w", "vm.drop_caches=3"] if machine.sudo => ok(""),
+            ["sudo", "-n", ..] => Ok(Output { code: 1, stderr: b"sudo: a password is required".to_vec(), ..ok("")? }),
             _ => panic!("pedido inesperado: {command:?}"),
         }
     }
@@ -130,10 +138,13 @@ impl System for Fake {
         if machine.calls.len() > machine.dies_at {
             return Err("queda forcada".into());
         }
-        if path == "/api/generate" && machine.ollama.is_some() {
+        if path == "/api/generate" && machine.ollama.is_some() && !machine.answering {
             machine.ollama = Some(r#"{"models":[]}"#.into());
         }
         Ok(machine.ollama.clone())
+    }
+    fn trim_apps(&self) -> Result<usize, String> {
+        panic!("só existe no Windows")
     }
     fn lock(&self) -> Result<Lock, String> {
         Ok(Box::new(()))
@@ -165,6 +176,8 @@ fn machine() -> Machine {
         broken: "",
         no_manager: false,
         dies_at: usize::MAX,
+        sudo: false,
+        answering: false,
         calls: vec![],
         clock: Duration::ZERO,
     }
@@ -234,6 +247,35 @@ fn ranking_separa_o_que_e_do_perfil_do_resto_do_computador() {
     assert_eq!(list(&all.computer), ["firefox 500", "avulso 100", "cron 100"]);
     assert_eq!((all.cache_mb, all.problems.len()), (Some(1000), 0));
     assert!(!format!("{all:?}").contains("segredo"));
+}
+#[test]
+fn liberar_so_descarrega_modelos_e_solta_o_cache_sem_pedir_senha() {
+    for sudo in [true, false] {
+        let (mut linux, shared) = start(Machine { sudo, ..busy() });
+        let containers = shared.borrow().containers.clone();
+        let result = reclaim::run(&mut linux, &mut |_| {}).unwrap();
+        let cache = if sudo { Status::Done } else { Status::Skipped };
+        assert_eq!(result.steps.iter().map(|step| step.status).collect::<Vec<_>>(), [Status::Done, cache]);
+        assert!(!result.failed() && result.before.is_some() && result.after.is_some());
+        let lines = text::reclaimed(&result, true).join("\n");
+        assert_eq!(lines.contains("que o Workmode não pede"), !sudo, "{lines}");
+        assert!(lines.contains("Modelo descarregado: bge-m3:latest.") && !lines.contains("VM"), "{lines}");
+        assert_eq!(shared.borrow().containers, containers);
+        let calls = &shared.borrow().calls;
+        assert!(
+            !calls.iter().any(|call| ["stop", "kill", "systemctl"].iter().any(|word| call.contains(word))),
+            "{calls:?}"
+        );
+    }
+}
+#[test]
+fn modelo_que_esta_respondendo_nao_e_falha_e_ollama_que_cai_e() {
+    let (mut linux, _) = start(Machine { answering: true, ..busy() });
+    let step = Step::UnloadModel { name: "bge-m3:latest".into() };
+    let Ok(Answer::Skipped(reason)) = linux.reclaim(&step) else { panic!("deveria ficar de fora") };
+    assert!(reason.contains("terminar a resposta"));
+    let (mut linux, _) = start(Machine { dies_at: 0, ..busy() });
+    assert!(linux.reclaim(&step).is_err());
 }
 #[test]
 fn ranking_que_falha_vira_aviso_e_nao_liga_o_docker() {
