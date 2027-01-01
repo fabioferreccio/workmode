@@ -247,7 +247,9 @@ fn setup_desistindo_ou_faltando_reiniciar_sai_com_dois_e_nao_liga() {
     assert_eq!((code, &report["result"]), (2, &"restart".into()));
     assert_eq!(scene.did(), ["aplicar wsl trocando ", "agendar"]);
 }
+/// O perfil do Linux não tem a seção `wsl`, e o Windows o recusa ao ler.
 #[test]
+#[cfg(not(windows))]
 fn setup_sem_perfil_cria_um_antes_e_no_linux_so_confere() {
     let mut scene = Scene::new("linux", System::Linux).needs(&[("docker", Found::Failed)]).types(&["", "", "", ""]);
     let (code, out, err) = scene.cli(&["setup"]);
