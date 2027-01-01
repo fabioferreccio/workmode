@@ -65,7 +65,7 @@ pub const CACHE_NOTE: &str = "No Linux, o cache já conta como memória disponí
 /// O mesmo, em uma linha, para ficar ao lado do botão.
 pub fn reclaim_hint(native: bool) -> &'static str {
     if native {
-        "Liberar não fecha nada: descarrega os modelos e, se a sua conta puder, solta o cache do Linux."
+        "Liberar não fecha nada: descarrega os modelos e, se a sua conta puder, libera o cache do Linux."
     } else {
         "Liberar não fecha nada. A parte dos aplicativos do Windows volta quando eles a usarem."
     }
@@ -91,6 +91,7 @@ pub fn reclaim_steps(result: &Reclaimed) -> Vec<String> {
         (None, _) => match (&outcome.step, outcome.apps) {
             (Step::UnloadModel { name }, _) => format!("Modelo descarregado: {name}."),
             (Step::DropCaches, _) => "Cache do Linux liberado.".into(),
+            (Step::TrimApps, Some(0)) => "Nenhum aplicativo precisou ser enxugado.".into(),
             (Step::TrimApps, apps) => {
                 format!("{}.", count(apps.unwrap_or(0), "aplicativo enxugado", "aplicativos enxugados"))
             }
