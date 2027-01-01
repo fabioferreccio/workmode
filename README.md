@@ -21,11 +21,14 @@ Pode rodar quantas vezes quiser: só mexe no que falta.
 
 **Em construção (Fases 2 e 3):** a [CLI `workmode`](docs/referencia/cli.md) e a [bandeja](docs/guias/usar-a-bandeja.md). Estão
 implementadas, mas só foram testadas com um ambiente simulado: a bandeja nunca foi aberta em um Windows real. As provas serão
-feitas [em bloco](docs/decisoes/0014-validacao-real-em-bloco.md). A `0.2.0` sai antes delas, como
-[pré-lançamento](docs/decisoes/0017-pre-lancamento-antes-das-provas.md).
+feitas [em bloco](docs/decisoes/0014-validacao-real-em-bloco.md). Os
+[pré-lançamentos](docs/decisoes/0017-pre-lancamento-antes-das-provas.md) saem antes delas.
 
-**Em preparação (Fase 4):** o [instalador do Windows](docs/planos/fase-4-lancamentos-e-instalador-windows.md). Ele já instala,
-reinstala por cima e remove em um Windows descartável do GitHub, mas não foi provado em um Windows em uso.
+**Em preparação (Fase 4):** o [instalador do Windows](docs/planos/fase-4-lancamentos-e-instalador-windows.md) e a
+[preparação guiada](docs/guias/usar-a-bandeja.md#3-preparar-o-computador), que cria o perfil, mostra o que falta, instala e liga, pela janela ou
+pelo terminal. O instalador já instala, reinstala por cima e remove em um Windows descartável do GitHub. A preparação só teve a
+simulação testada nele: instalar de verdade, pedir administrador, continuar depois de reiniciar, criar o usuário do
+Ubuntu e abrir a janela em um Windows em uso ainda não foram provados.
 
 **Em preparação (Fase 5):** o [Linux nativo](docs/planos/fase-5-linux.md). A CLI e a bandeja já funcionam em contêiner, com Docker de
 verdade, mas não foram provadas em uma máquina em uso nem em um GNOME real. O pacote
@@ -35,7 +38,13 @@ verdade, mas não foram provadas em uma máquina em uso nem em um GNOME real. O 
 
 ## Começar
 
-Em um PowerShell na pasta do projeto:
+1. [Baixe, confira](docs/guias/baixar-e-conferir.md) e instale o Workmode. Ainda é pré-lançamento: use em uma máquina de teste.
+2. Abra-o. No primeiro uso, a janela **Preparar este computador** pergunta o que precisa, mostra o que falta e só instala depois que você
+   confirmar. No Linux nativo, ela só confere.
+
+Prefere o terminal? `workmode setup` faz o mesmo, e `workmode setup --dry-run` só mostra.
+
+Para usar o setup direto do código, em um PowerShell na pasta do projeto:
 
 ```powershell
 copy config\primary.example.json config\primary.json

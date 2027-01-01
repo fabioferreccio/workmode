@@ -4,19 +4,20 @@ Leia também os [passos manuais](passos-manuais.md), com o que nenhum script con
 perfil, veja [perfil e componentes](../referencia/perfil-e-componentes.md).
 
 ## O caminho curto
-Pelo ícone do Workmode, sem digitar nada: [Preparar este computador…](usar-a-bandeja.md#3-preparar-o-computador).
+Pelo ícone do Workmode, sem usar comandos no terminal: [Preparar este computador…](usar-a-bandeja.md#3-preparar-o-computador).
 
 Pelo terminal, com o Workmode [instalado](baixar-e-conferir.md), abra um terminal novo, **sem** ser de administrador:
 
 ```powershell
-workmode setup --dry-run   # depois do perfil criado: só mostra o que falta
-workmode setup             # cria o perfil, se não houver, mostra o que falta, pergunta, instala e liga
+workmode init              # cria o perfil, por perguntas
+workmode setup --dry-run   # só mostra o que falta
+workmode setup             # mostra o que falta, pergunta, instala e liga. Sem perfil, começa pelas perguntas
 ```
 
 1. **Responda às perguntas.** Enter aceita o que está entre colchetes. O perfil fica em `%USERPROFILE%\.workmode\perfil.json`.
 2. **Confira a lista.** O que já está certo fica como está. O que existe diferente só muda se você disser sim.
 3. **Autorize a etapa de administrador** quando o Windows pedir. Se nada aparecer, clique no escudo que pisca na barra de tarefas.
-4. **Reinicie pelo Menu Iniciar**, se ele pedir. Ao entrar de novo na mesma conta, a preparação continua: confirme outra vez.
+4. **Reinicie pelo Menu Iniciar**, se a preparação pedir. Ao entrar de novo na mesma conta, ela continua: confirme outra vez.
 5. **Crie o seu usuário do Ubuntu** na janela que se abre e feche-a. Depois, digite as senhas que forem pedidas.
 
 No fim, o ambiente está ligado. Se parar no meio, leia o motivo, resolva e rode de novo: o que já foi feito não é refeito, e nada fica
@@ -24,8 +25,8 @@ agendado. Detalhes e opções: [referência](../referencia/cli.md#preparar-o-com
 
 No Linux nativo, os mesmos comandos criam o perfil e conferem Docker, Ollama e a extensão do GNOME, **sem instalar nada**.
 
-> **Ainda sem prova em uso real.** A etapa de administrador, o reinício e o WSL só foram testados com simulações. Até as
-> [provas](../planos/fase-4-lancamentos-e-instalador-windows.md#provas-na-vm), use em uma máquina de teste.
+> **Ainda sem prova em uso real.** Instalar de verdade no Windows, a etapa de administrador, o reinício com retomada e criar o
+> usuário do Ubuntu só foram testados com simulações. Até as [provas](../planos/fase-4-lancamentos-e-instalador-windows.md#provas-na-vm), use em uma máquina de teste.
 
 As seções abaixo são o mesmo processo à mão, pelo `setup.ps1`.
 

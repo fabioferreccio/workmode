@@ -30,9 +30,10 @@ Caminhos com `%`, como esse, podem ser colados direto na barra de endereço do E
 existir, crie-a antes.
 
 ## 2. Abrir pela primeira vez
-1. Abra o `workmode-bandeja.exe` pelo Explorador de Arquivos, não de dentro do Ubuntu.
-2. O Windows pode avisar que o aplicativo não é reconhecido, porque ele não tem assinatura. Se foi você quem gerou o arquivo,
-   escolha **Mais informações → Executar assim mesmo**.
+1. Abra o **Workmode** pelo Menu Iniciar ou, se gerou os arquivos à mão, o `workmode-bandeja.exe` pelo Explorador de Arquivos. Nunca de
+   dentro do Ubuntu.
+2. O Windows pode avisar que o aplicativo não é reconhecido, porque ele não tem assinatura. Se você baixou e
+   [conferiu](baixar-e-conferir.md) o arquivo, ou o gerou, escolha **Mais informações → Executar assim mesmo**.
 3. Na janela que se abre, crie o perfil ou escolha o que você já tem. A bandeja lembra só o caminho dele.
 
 Não viu o ícone? Procure na setinha **^** ao lado do relógio e arraste-o para fora.

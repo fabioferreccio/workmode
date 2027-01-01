@@ -1,6 +1,6 @@
 # Baixar e conferir
 
-> Vale a partir da `v0.2.0`, a primeira com programas: a `v0.1.0` traz só o código do setup. A `v0.2.0` é um **pré-lançamento**, ainda
+> Vale a partir da `v0.2.0`, a primeira com programas: a `v0.1.0` traz só o código do setup. A `v0.2.0` e a `v0.3.0` são **pré-lançamentos**, ainda
 > [sem prova em uso real](../decisoes/0017-pre-lancamento-antes-das-provas.md). Até lá, use em uma máquina de teste.
 
 ## 1. Baixar
@@ -10,7 +10,7 @@ e o `SHA256SUMS`. Use só essa página: não aceite o arquivo por mensagem ou po
 | Arquivo | Para |
 |---|---|
 | `workmode-X.Y.Z-windows-x64-setup.exe` | Windows 11: instala a bandeja e a CLI na sua conta, sem administrador |
-| `workmode-X.Y.Z-windows-x64.zip` | Windows 11: só a CLI, sem instalar |
+| `workmode-X.Y.Z-windows-x64.zip` | Windows 11: só a CLI e o setup, sem instalar. Extraia a pasta inteira |
 | `workmode_X.Y.Z_amd64.deb` | Ubuntu 24.04 ou 26.04 de 64 bits, instalado direto na máquina: bandeja e CLI. Dentro do WSL, use o do Windows |
 
 ## 2. Conferir se o arquivo está inteiro

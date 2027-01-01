@@ -27,7 +27,7 @@ em um menu nem em diálogos do sistema.
 
 Esta decisão também libera a tarefa 7 da [Fase 4](../planos/fase-4-lancamentos-e-instalador-windows.md) antes da
 [Fase 0](../planos/fase-0-checklist.md) aprovada, com o mesmo cuidado da [0017](0017-pre-lancamento-antes-das-provas.md): até as provas,
-é pré-lançamento, e os textos dizem isso.
+a versão que a trouxer, `0.3.0`, é pré-lançamento, e os textos dizem isso.
 
 ## Alternativas descartadas
 - Só a CLI: não atende quem não usa terminal.
