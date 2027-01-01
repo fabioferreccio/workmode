@@ -54,21 +54,35 @@ Remove-Item $settings
 # Procura pelo título: o MainWindowHandle do PowerShell devolve uma janela interna do Tauri, sem título
 Add-Type -Namespace Workmode -Name Native -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string type, string title);
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
 [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
 '@
-$window = Start-Process "$folder\workmode-bandeja.exe" '--preparar' -PassThru
-$handle = [IntPtr]::Zero
-for ($i = 0; $i -lt 60 -and $handle -eq [IntPtr]::Zero; $i++) {
-    Start-Sleep -Milliseconds 500
-    $handle = [Workmode.Native]::FindWindow([NullString]::Value, 'Preparar este computador')
+function Open-Window {
+    $script:window = Start-Process "$folder\workmode-bandeja.exe" '--preparar' -PassThru
+    $script:handle = [IntPtr]::Zero
+    for ($i = 0; $i -lt 300 -and -not [Workmode.Native]::IsWindowVisible($handle); $i++) {
+        Start-Sleep -Milliseconds 200
+        $script:handle = [Workmode.Native]::FindWindow([NullString]::Value, 'Preparar este computador')
+    }
+    Assert ([Workmode.Native]::IsWindowVisible($handle)) "a janela de preparação abre (programa encerrado: $($window.HasExited))"
 }
-Assert ($handle -ne [IntPtr]::Zero) "a janela de preparação abre (programa encerrado: $($window.HasExited))"
+# WM_SYSCOMMAND com SC_CLOSE, o mesmo do X, do Alt+F4 e da barra de tarefas. Insiste, como faria quem tem pressa
+function Close-Window([string]$What) {
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        [void][Workmode.Native]::PostMessage($handle, 0x112, [IntPtr]0xF060, [IntPtr]::Zero)
+        $ended = $window.WaitForExit(500)
+    } until ($ended -or $clock.Elapsed.TotalSeconds -gt 60)
+    Assert $ended "$What ($($clock.ElapsedMilliseconds) ms)"
+}
+# A primeira vez é a mais lenta. Fecha assim que a janela aparece, com a página ainda carregando
+Open-Window
+Close-Window 'fechar antes de a página carregar encerra o programa'
+Open-Window
 Start-Sleep 5
 $page = @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object CommandLine -match 'dev\.workmode\.preparar')
 Assert ($page.Count -gt 0) 'a página dela carrega'
-# 0x10 é WM_CLOSE, o mesmo do X
-[void][Workmode.Native]::PostMessage($handle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero)
-Assert ($window.WaitForExit(20000)) 'fechar a janela encerra o programa'
+Close-Window 'fechar a janela encerra o programa'
 for ($i = 0; $i -lt 40 -and @($page | Where-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }); $i++) { Start-Sleep -Milliseconds 500 }
 Assert (-not @($page | Where-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue })) 'nenhum processo da página fica'
 Assert (-not (Get-Process workmode-bandeja -ErrorAction SilentlyContinue)) 'sem perfil, não sobra bandeja aberta'

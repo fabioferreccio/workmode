@@ -177,13 +177,20 @@ fn window(resume: bool) {
 }
 
 fn open_window(app: &AppHandle) -> Result<WebviewWindow, String> {
-    WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
+    let window = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
         .title("Preparar este computador")
-        .inner_size(680.0, 720.0)
+        // Com a barra de tarefas, cabe em telas de 768 pixels de altura
+        .inner_size(680.0, 620.0)
         .min_inner_size(420.0, 400.0)
         .center()
+        // Só aparece com a página criada: no Windows, fechar antes disso prenderia o programa, e a janela não abriria de novo
+        .visible(false)
         .build()
-        .map_err(|e| format!("Não foi possível abrir a janela: {e}\n\nEm um terminal, \"workmode setup\" faz o mesmo."))
+        .map_err(|e| {
+            format!("Não foi possível abrir a janela: {e}\n\nEm um terminal, \"workmode setup\" faz o mesmo.")
+        })?;
+    window.show().and_then(|()| window.set_focus()).ok();
+    Ok(window)
 }
 
 /// A única coisa que a página pode pedir. Quem decide o que fazer com o pedido é o `wizard`.

@@ -127,6 +127,7 @@ leve: entrar na distro enquanto ela é encerrada poderia ligá-la de novo.
 | Assunto | Como é |
 |---|---|
 | **Processo** | O mesmo executável, com `--preparar` ou, depois de reiniciar, `--continuar`. Ao fechar, termina inteiro. Dentro da bandeja, a página deixava cerca de 80 MB para trás |
+| **Abrir** | A janela só aparece com a página criada: no Windows, fechar antes disso prendia o processo. Na primeira vez, o WebView2 pode levar quase dez segundos |
 | **Página** | `app/janela/`, embutida no programa. Só desenha: recebe a tela pronta e devolve o que a pessoa fez, por um único comando. Sem rede, pela política de conteúdo, e sem permissão do Tauri |
 | **Textos do computador** | Entram sempre como texto, nunca como HTML |
 | **Simulação** | A saída do `setup.ps1 -DryRun`. Sem a linha de resumo, é erro, não lista vazia |
@@ -137,7 +138,8 @@ leve: entrar na distro enquanto ela é encerrada poderia ligá-la de novo.
 | **Ao terminar** | Abre a bandeja ou, se ela já estiver aberta, a atualiza |
 
 Conferido em 01/01/2027, em contêiner, com tela virtual: criar o perfil, lista, fechar pelo botão e pelo X, segunda abertura e abertura sem bandeja.
-Aberta, a janela ocupou cerca de 280 MB em um executável sem otimização; fechada, nada. **Falta o Windows de verdade**: provas L3 e L4 da
+Aberta, a janela ocupou cerca de 280 MB em um executável sem otimização; fechada, nada. Em um Windows descartável do GitHub: abrir, desenhar a primeira tela, fechar
+logo na primeira abertura e não deixar processo. **Falta o Windows em uso**: provas L3 e L4 da
 [Fase 4](../planos/fase-4-lancamentos-e-instalador-windows.md#provas-na-vm).
 
 ## No Linux nativo
