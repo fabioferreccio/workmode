@@ -1,7 +1,8 @@
 # Fase 4: lançamentos e instalador do Windows
 
 **Objetivo:** publicar versões conferíveis no GitHub e instalar o Workmode no Windows sem compilar nada.
-**Situação:** em implementação. Nada rodou no GitHub ainda. O instalador do Linux está na [Fase 5](fase-5-linux.md).
+**Situação:** em implementação. O ensaio da `0.2.0` passou no GitHub em 01/01/2027: gerou todos os arquivos e instalou, reinstalou por cima e
+removeu o programa em um Windows descartável. Faltam as provas em um Windows em uso. O instalador do Linux está na [Fase 5](fase-5-linux.md).
 
 | Parte | Depende de |
 |---|---|
