@@ -28,6 +28,10 @@ Além da cor, **cada estado muda também a geometria**, garantindo leitura acess
 | **Desligado** | Cápsula apenas **contornada** com pino à **esquerda** | `#94A3B8` (Ardósia claro; `#64748B` em barras claras) | [`assets/tray-desligado.svg`](assets/tray-desligado.svg) |
 | **Erro / Aviso** | Cápsula neutra com **ponto de alerta** destacado no canto inferior direito | `#EF4444` (Erro) / `#F59E0B` (Aviso) | [`assets/tray-erro.svg`](assets/tray-erro.svg) |
 
+> Para refazer `app/icons` depois de mudar um desenho: `packaging/icones.sh`. Ele parte dos `tray-*.svg` e da logo em vetor:
+> [`logo.svg`](assets/logo.svg) e, para 24 e 32 pixels, [`logo-pequena.svg`](assets/logo-pequena.svg). As versões `-claro` são as
+> das barras de tarefas claras do Windows.
+
 ### Recomendações de Exportação para Build
 - **Windows (`.ico` multi-resolução):** incluir quadros rasterizados diretamente dos SVGs em `16×16`, `20×20` (125% DPI), `24×24` (150% DPI), `32×32` (200% DPI), `48×48` e `256×256` (este último usando o ícone completo com *squircle*).
 - **Ubuntu GNOME (AppIndicator / StatusNotifier):** fornecer PNGs em `22×22` e `44×44` (2x) com fundo transparente e alto contraste para o painel escuro padrão do GNOME.

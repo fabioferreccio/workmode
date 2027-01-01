@@ -214,6 +214,7 @@ fn mostra_estado_e_memoria_sem_entrar_na_distro() {
     assert_eq!(
         on.menu(),
         Menu {
+            face: Face::On,
             headline: "Ligado · VM 2,2 GB · livres 9,8 GB".into(),
             notes: vec![],
             ready: true,
@@ -271,6 +272,7 @@ fn cancelar_no_primeiro_uso_deixa_a_bandeja_esperando_um_perfil() {
     assert_eq!(
         tray.menu(),
         Menu {
+            face: Face::Off,
             headline: "Escolha um perfil".into(),
             notes: vec![],
             ready: false,
@@ -298,6 +300,7 @@ fn perfil_que_sumiu_e_explicado_e_pode_ser_trocado() {
     settings::save(&tray.settings(), &tray.folder.join("apagado.json")).unwrap();
     tray.desk.start();
     assert!(!tray.menu().ready && tray.menu().notes[0].contains("não foi possível ler o perfil"));
+    assert_eq!(tray.menu().face, Face::Problem);
     tray.seen.borrow_mut().picks.push_back(PROFILE.into());
     tray.desk.click(Click::ChooseProfile);
     assert!(tray.menu().ready);
@@ -308,6 +311,7 @@ fn consulta_que_falha_aparece_no_menu_e_se_recupera() {
     tray.world.lock().unwrap().fails = true;
     tray.desk.start();
     assert_eq!(tray.menu().notes, ["sem resposta do WSL"]);
+    assert_eq!(tray.menu().face, Face::Problem);
     tray.desk.click(Click::Details);
     assert!(tray.seen.borrow().told[0].contains("sem resposta do Docker"));
     tray.world.lock().unwrap().fails = false;
@@ -587,4 +591,15 @@ fn sem_onde_mostrar_o_icone_explica_e_mostra_o_estado() {
     let mut first = setup(Distro::Native);
     let text = first.desk.without_icon();
     assert!(text.contains("Escolha um perfil") && first.seen.borrow().asked_file == 0, "{text}");
+}
+
+#[test]
+fn o_icone_acompanha_o_estado_e_nao_muda_no_meio_da_operacao() {
+    let mut tray = with_profile(Distro::Running);
+    tray.seen.borrow_mut().accepts = true;
+    tray.desk.start();
+    tray.desk.click(Click::Run(Command::Off));
+    let faces: Vec<_> = tray.seen.borrow().menus.iter().map(|menu| menu.face).collect();
+    let (last, before) = faces.split_last().unwrap();
+    assert!(*last == Face::Off && before.iter().all(|face| *face == Face::On), "{faces:?}");
 }

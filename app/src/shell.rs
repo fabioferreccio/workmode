@@ -12,7 +12,7 @@ use tauri::menu::{CheckMenuItem, IsMenuItem, Menu as TrayMenu, MenuItem, Predefi
 use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
-use workmode_bandeja::desk::{Click, Desk, Menu, OPEN_AT_LOGIN, Screen};
+use workmode_bandeja::desk::{Click, Desk, Face, Menu, OPEN_AT_LOGIN, Screen};
 use workmode_bandeja::settings;
 use workmode_bandeja::wizard::{self, PREPARE, Page, RESUME, Wizard};
 use workmode_core::Command;
@@ -66,7 +66,7 @@ fn tray() {
             let settings = app.path().app_config_dir()?.join("bandeja.json");
             app.manage(Clicks(Mutex::new(send.clone())));
             let icon = TrayIconBuilder::new()
-                .icon(tauri::include_image!("icons/icon.png"))
+                .icon(picture(Face::Off))
                 .tooltip(TITLE)
                 .show_menu_on_left_click(true)
                 .on_menu_event(move |_, event| forward(event.id().as_ref(), &send))
@@ -248,6 +248,31 @@ fn startup_entry() -> Result<AutoLaunch, String> {
     Ok(entry)
 }
 
+/// Desenhos de `docs/design`, refeitos por `packaging/icones.sh`. O Windows reduz 32 para 16 sem borrar, e o GNOME usa 22 ou 44.
+fn picture(face: Face) -> tauri::image::Image<'static> {
+    #[cfg(windows)]
+    {
+        use tauri::include_image;
+        match face {
+            Face::On => include_image!("icons/bandeja/ligado-32.png"),
+            Face::Paused => include_image!("icons/bandeja/pausado-32.png"),
+            // Os outros dois têm traço cinza, que some em uma barra clara
+            Face::Off if workmode_platform::light_taskbar() => include_image!("icons/bandeja/desligado-claro-32.png"),
+            Face::Off => include_image!("icons/bandeja/desligado-32.png"),
+            Face::Problem if workmode_platform::light_taskbar() => include_image!("icons/bandeja/erro-claro-32.png"),
+            Face::Problem => include_image!("icons/bandeja/erro-32.png"),
+        }
+    }
+    // O painel do GNOME é escuro nos dois temas
+    #[cfg(target_os = "linux")]
+    match face {
+        Face::On => tauri::include_image!("icons/bandeja/ligado-44.png"),
+        Face::Paused => tauri::include_image!("icons/bandeja/pausado-44.png"),
+        Face::Off => tauri::include_image!("icons/bandeja/desligado-44.png"),
+        Face::Problem => tauri::include_image!("icons/bandeja/erro-44.png"),
+    }
+}
+
 impl Tray {
     fn draw(&self, menu: &Menu) -> tauri::Result<()> {
         let app = &self.app;
@@ -278,6 +303,7 @@ impl Tray {
         items.push(Box::new(item("quit", "Sair (o ambiente continua como está)", free)?));
         let items: Vec<&dyn IsMenuItem<_>> = items.iter().map(AsRef::as_ref).collect();
         self.icon.set_menu(Some(TrayMenu::with_items(app, &items)?))?;
+        self.icon.set_icon(Some(picture(menu.face)))?;
         // O Windows aceita até 127 caracteres. O Linux não mostra a dica: lá, tudo está no menu
         self.icon.set_tooltip(Some(format!("{TITLE}: {}", menu.headline).chars().take(120).collect::<String>()))
     }
