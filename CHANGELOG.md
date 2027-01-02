@@ -5,23 +5,40 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 
 ## [Unreleased]
 
+## [0.6.0] - 2027-01-01
+
+Controle mais fino do ambiente, no Windows 11 e no Ubuntu 24.04/26.04: janela **Detalhes** em quatro abas com atualização ao vivo e memória de vídeo (NVIDIA), ações em um item por vez (`stop`, `unload` e `end`), compactação do disco virtual do WSL (`compact`), controle opcional do servidor do Ollama, automação por ociosidade ou horário, troca rápida de perfil e atalho para abrir o terminal nos projetos.
+
+**Versão de pré-lançamento.** Foi testada com testes automatizados, com o programa em execução no Linux em tela virtual (com Docker, Ollama e placa de vídeo simulados) e em Windows descartável do GitHub: compactar um disco virtual de verdade (420 MB para 132 MB, com arquivos intactos), encerrar um programa de verdade, tirar e devolver o início automático com atalho e registro de verdade, parar só os processos da pasta do Ollama e disparar o aviso de atualização de ícones. Ainda **não** foram provados em uso real: em um Windows 11 em uso, compactar o disco de uma distro real, o aplicativo do Ollama de verdade, abrir o Terminal do Windows, a memória de vídeo que volta, um dia inteiro de automação, as janelas novas e a barra de tarefas com o programa fixado; no Linux, um GNOME real.
+
+**Para quem atualiza:** a v0.5.1 não existe — a correção dos ícones do Windows sai nesta versão. Quem instalou a v0.5.0 ou anterior vê o ícone certo ao instalar a v0.6.0 por cima (a barra de tarefas com o programa fixado ainda não foi provada). Se você ativar o controle do Ollama pelo Workmode e depois decidir remover o Workmode, volte o Ollama antes para **Iniciar com o sistema** (ou `workmode ollama system`) para recuperar o início automático.
+
+**Limites conhecidos:**
+- A automação vem desligada e, por padrão, só pausa (sem fechar nada). O servidor do Ollama fica como está até você escolher.
+- Compactar o disco virtual do WSL só funciona com o ambiente desligado e não apaga nenhum arquivo.
+- Encerrar (`end`) só atinge programas da própria conta, nunca partes do sistema, Docker, WSL, Ollama ou terminais.
+- Os arquivos não têm assinatura paga: o Windows avisa que não reconhece o aplicativo. Siga o [guia para baixar e conferir](https://github.com/fabioferreccio/workmode/blob/v0.6.0/docs/guias/baixar-e-conferir.md) antes de abrir.
+- No Windows, as janelas usam o WebView2, que já vem com o Windows 11; se faltar, a CLI (`workmode`) faz tudo pelo terminal.
+- No GNOME, o ícone da bandeja depende da extensão AppIndicator ("Ubuntu AppIndicators"). Sem ela, a bandeja explica o que fazer, mostra o estado e fecha; a CLI continua completa.
+- Não há atualização automática nem versão para macOS.
+
 ### Adicionado
-- **CLI (`workmode status`):** mostra a memória de vídeo das placas NVIDIA, em uso e total, e quanto volta ao descarregar os modelos do Ollama. O `pause`, o `off` e o `reclaim` dizem quanto dela voltou ([referência](docs/referencia/cli.md#o-que-o-status-consulta)).
-- **CLI:** `workmode stop`, `unload` e `end` param um contêiner, descarregam um modelo do Ollama ou encerram um programa da sua conta, um de cada vez. Parar e encerrar perguntam antes, e partes do sistema nunca são encerradas ([referência](docs/referencia/cli.md#o-que-o-end-pode-encerrar)).
-- **CLI (`workmode compact`):** com o ambiente desligado, diminui o disco virtual do WSL (`.vhdx`) e mostra quanto voltou ao Windows, sem apagar nada e sem pedir administrador. O `status` mostra o tamanho dele ([referência](docs/referencia/cli.md#o-que-o-compact-faz)).
-- **Agir sozinho:** a bandeja pode pausar o ambiente depois de um tempo sem uso ou em um horário. Vem desligado e, por padrão, só pausa. Desligar sozinho só acontece sem sessões abertas, a menos que você permita. Na CLI, `workmode automation` ([referência](docs/referencia/cli.md#agir-sozinho)).
-- **Janela "Detalhes":** dá para parar um contêiner, descarregar um modelo, encerrar um programa da sua conta e compactar o disco do WSL por ela. Parar e encerrar perguntam na própria linha ([usar a bandeja](docs/guias/usar-a-bandeja.md#a-janela-de-detalhes)).
-- **Troca rápida de perfil:** no topo de Detalhes ou em **Configurações → Perfis**, com um clique. Trocar não liga nem desliga nada, e a janela diz o que muda ([usar a bandeja](docs/guias/usar-a-bandeja.md#as-configurações)).
-- **Servidor do Ollama:** dá para ligar e parar em Detalhes ou com `workmode ollama start` e `stop`, sem mexer no resto. Em **Configurações → Geral**, você escolhe se ele inicia com o sistema, como hoje, ou se o Workmode o liga e desliga com o ambiente. Nada muda sem você escolher ([referência](docs/referencia/cli.md#o-servidor-do-ollama)).
-- **Abrir terminal nos projetos:** no menu do ícone e em Detalhes, abre o seu terminal já na pasta dos projetos. Nunca liga o ambiente ([guia](docs/guias/usar-a-bandeja.md)).
-- **Detalhes ao vivo:** a janela se atualiza sozinha enquanto está aberta, sem perder a aba, a rolagem nem o que você ia clicar ([guia](docs/guias/usar-a-bandeja.md#a-janela-de-detalhes)).
+- **CLI (`workmode status`):** mostra a memória de vídeo das placas NVIDIA (em uso e total) e quanto volta ao descarregar os modelos do Ollama; `pause`, `off` e `reclaim` dizem quanto dela voltou ([referência](https://github.com/fabioferreccio/workmode/blob/v0.6.0/docs/referencia/cli.md#o-que-o-status-consulta)).
+- **CLI (`workmode stop`, `unload` e `end`):** param um contêiner, descarregam um modelo do Ollama ou encerram um programa da sua conta, um de cada vez; parar e encerrar perguntam antes, e partes do sistema nunca são encerradas ([referência](https://github.com/fabioferreccio/workmode/blob/v0.6.0/docs/referencia/cli.md#o-que-o-end-pode-encerrar)).
+- **CLI (`workmode compact`):** com o ambiente desligado, diminui o disco virtual do WSL (`.vhdx`) e mostra quanto voltou ao Windows, sem apagar nada e sem pedir administrador; o `status` mostra o tamanho atual ([referência](https://github.com/fabioferreccio/workmode/blob/v0.6.0/docs/referencia/cli.md#o-que-o-compact-faz)).
+- **Agir sozinho (`workmode automation`):** a bandeja pode pausar o ambiente depois de um tempo sem uso ou em um horário; vem desligado e, por padrão, só pausa, e desligar sozinho só acontece sem sessões abertas, a menos que você permita ([referência](https://github.com/fabioferreccio/workmode/blob/v0.6.0/docs/referencia/cli.md#agir-sozinho)).
+- **Janela "Detalhes":** permite parar um contêiner, descarregar um modelo, encerrar um programa da sua conta e compactar o disco do WSL; parar e encerrar perguntam na própria linha ([usar a bandeja](https://github.com/fabioferreccio/workmode/blob/v0.6.0/docs/guias/usar-a-bandeja.md#a-janela-de-detalhes)).
+- **Troca rápida de perfil:** no topo de Detalhes ou em **Configurações → Perfis**, com um clique; trocar não liga nem desliga nada, e a janela diz o que muda ([usar a bandeja](https://github.com/fabioferreccio/workmode/blob/v0.6.0/docs/guias/usar-a-bandeja.md#as-configurações)).
+- **Servidor do Ollama:** dá para ligar e parar em Detalhes ou com `workmode ollama start` e `stop`, sem mexer no resto; em **Configurações → Geral**, você escolhe se ele inicia com o sistema (padrão) ou se o Workmode o liga e desliga com o ambiente ([referência](https://github.com/fabioferreccio/workmode/blob/v0.6.0/docs/referencia/cli.md#o-servidor-do-ollama)).
+- **Abrir terminal nos projetos:** no menu do ícone e em Detalhes, abre o seu terminal já na pasta dos projetos e nunca liga o ambiente ([usar a bandeja](https://github.com/fabioferreccio/workmode/blob/v0.6.0/docs/guias/usar-a-bandeja.md)).
+- **Detalhes ao vivo:** a janela se atualiza sozinha enquanto está aberta, sem perder a aba, a rolagem nem o que você ia clicar ([usar a bandeja](https://github.com/fabioferreccio/workmode/blob/v0.6.0/docs/guias/usar-a-bandeja.md#a-janela-de-detalhes)).
 
 ### Alterado
-- **Janela "Detalhes":** maior e em quatro abas, com três medidores sempre à vista: memória da VM, memória livre e memória de vídeo. Maximizada, o conteúdo fica no centro.
-- **Janela "Configurações":** três abas: Geral, Automação e Perfis.
+- **Janela "Detalhes":** maior e organizada em quatro abas, com três medidores sempre à vista (memória da VM, memória livre e memória de vídeo); maximizada, o conteúdo fica no centro.
+- **Janela "Configurações":** organizada em três abas: Geral, Automação e Perfis.
 
 ### Corrigido
-- **Windows:** ao instalar por cima de uma versão anterior, o atalho da Área de Trabalho e a barra de tarefas continuavam com o ícone antigo até o Windows reiniciar. Agora o instalador manda o Windows refazer os ícones.
+- **Windows:** ao instalar por cima de uma versão anterior, o atalho da Área de Trabalho e a barra de tarefas podiam manter o ícone antigo até o Windows reiniciar; agora o instalador avisa o Windows para refazer os ícones.
 - **Windows:** o desinstalador passa a usar o ícone do Workmode.
 
 ## [0.5.0] - 2027-01-01
