@@ -188,6 +188,7 @@ public static class Wizard {
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 function Get-AtLogin { (Get-Item $run).GetValue('Workmode') }
 function Update-ByWindow([string]$What) {
+    New-Item -ItemType Directory -Force (Split-Path $settings) | Out-Null
     Set-Content $settings '{"profile":"C:\\perfil.json"}'
     Set-ItemProperty $uninstallKey DisplayVersion '0.0.1'
     Wait-Free $What
@@ -211,6 +212,7 @@ Assert ($null -eq (Get-AtLogin)) 'o início automático desativado continua desa
 Set-ItemProperty $run Workmode "`"$program`" --ao-entrar"
 Update-ByWindow 'atualiza com início automático'
 Assert ((Get-AtLogin) -eq "`"$program`" --ao-entrar") "o início automático volta (atual: $(Get-AtLogin))"
+New-Item -ItemType Directory -Force (Split-Path $settings) | Out-Null
 Set-Content $settings '{"profile":"C:\\perfil.json"}'
 ./tests/preparacao-no-windows.ps1 "$folder\workmode.exe"
 Remove-Item "$folder\simulacao.json"
