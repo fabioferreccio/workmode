@@ -46,6 +46,10 @@ pub trait Platform {
     fn loaded(&self) -> Vec<Loaded> {
         vec![]
     }
+    /// Imagem e tempo ativo de cada contêiner. Só informa: sem resposta, a lista vem vazia.
+    fn about_containers(&self) -> Vec<(String, String)> {
+        vec![]
+    }
     /// As placas de vídeo NVIDIA. Vazio se não houver; é erro se há e ela não respondeu.
     fn gpus(&self) -> Result<Vec<Gpu>, String> {
         Ok(vec![])

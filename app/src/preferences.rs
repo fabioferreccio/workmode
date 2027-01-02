@@ -3,14 +3,17 @@
 
 use crate::details::CHANGED;
 use crate::pane::{Closed, Page, Pane};
+use crate::profiles;
 use crate::settings;
 use crate::wizard::CREATE;
 use serde_json::{Value, json};
-use std::fs;
 use std::path::{Path, PathBuf};
+use workmode_core::routine::Automation;
 
 /// Argumento que abre esta janela em vez da bandeja.
 pub const SETTINGS: &str = "--configuracoes";
+/// Abre direto na aba da automação.
+pub const AUTOMATION: &str = "--automacao";
 
 /// O que só o sistema sabe fazer.
 pub trait System {
@@ -27,11 +30,13 @@ pub struct Preferences<P, S> {
     pane: Pane<P>,
     system: S,
     file: PathBuf,
+    /// A aba em que a janela abre.
+    tab: &'static str,
 }
 
 impl<P: Page, S: System> Preferences<P, S> {
-    pub fn new(pane: Pane<P>, system: S, file: PathBuf) -> Self {
-        Self { pane, system, file }
+    pub fn new(pane: Pane<P>, system: S, file: PathBuf, tab: &'static str) -> Self {
+        Self { pane, system, file, tab }
     }
 
     pub fn run(self) {
@@ -53,18 +58,19 @@ impl<P: Page, S: System> Preferences<P, S> {
                 self.pane.show(&screen);
                 shown = screen;
             }
-            let answer = self.pane.wait(&["focus", "pick", "new", "save"])?;
+            let answer = self.pane.wait(&["focus", "pick", "new", "activate", "save"])?;
             if answer["draft"].is_object() {
                 draft = answer["draft"].clone();
             }
             match answer["kind"].as_str() {
                 Some("pick") => {
                     if let Some(path) = self.pane.pick_profile() {
-                        match workmode_platform::load_profile(&path) {
-                            Ok(_) => draft["profile"] = json!(path.to_string_lossy()),
-                            Err(error) => result = json!({ "tone": "error", "text": error }),
-                        }
+                        result = self.activate(&path);
                     }
+                    shown = Value::Null;
+                }
+                Some("activate") => {
+                    result = self.activate(Path::new(answer["path"].as_str().unwrap_or_default()));
                     shown = Value::Null;
                 }
                 Some("new") => self.system.start(CREATE),
@@ -87,48 +93,47 @@ impl<P: Page, S: System> Preferences<P, S> {
 
     fn screen(&self, draft: &Value) -> Value {
         let saved = settings::read(&self.file);
-        let mut paths: Vec<PathBuf> = draft["profile"].as_str().map(PathBuf::from).into_iter().collect();
-        paths.extend(saved.profile.iter().chain(&saved.recent).cloned());
-        paths.extend(self.created());
-        let mut profiles: Vec<Value> = vec![];
-        for path in &paths {
-            let text = path.to_string_lossy();
-            let error = workmode_platform::load_profile(path).err();
-            // Na pasta pode haver outro JSON: só entra o que funciona. Entre os usados, só o atual aparece com problema
-            let current = saved.profile.as_ref() == Some(path);
-            if (error.is_some() && !current) || profiles.iter().any(|item| item["path"] == *text) {
-                continue;
-            }
-            let name = path.file_stem().unwrap_or_default().to_string_lossy();
-            profiles.push(json!({ "path": text, "name": name, "error": error }));
-        }
-        // A ordem não pode mudar só porque a pessoa escolheu outro
-        profiles
-            .sort_by(|a, b| (a["name"].as_str(), a["path"].as_str()).cmp(&(b["name"].as_str(), b["path"].as_str())));
+        let profiles = profiles::known(&self.file, self.system.profiles().as_deref());
+        let profiles: Vec<_> = profiles
+            .iter()
+            .map(|known| {
+                json!({
+                    "path": known.path.to_string_lossy(),
+                    "name": known.name(),
+                    "current": known.current,
+                    "summary": known.profile.as_ref().ok().map(profiles::summary),
+                    "error": known.profile.as_ref().err(),
+                })
+            })
+            .collect();
         json!({
             "kind": "settings",
+            "tab": self.tab,
             "windows": cfg!(windows),
             "saved": {
                 "startup": self.system.opens_at_login(),
                 "turnOn": saved.turn_on,
-                "profile": saved.profile.map(|path| path.to_string_lossy().into_owned()),
+                "automation": saved.automation,
             },
             "draft": draft,
             "profiles": profiles,
         })
     }
 
-    /// Os que o assistente criou.
-    fn created(&self) -> Vec<PathBuf> {
-        let files = self.system.profiles().and_then(|folder| fs::read_dir(folder).ok()).into_iter().flatten().flatten();
-        files.map(|file| file.path()).filter(|path| path.extension().is_some_and(|name| name == "json")).collect()
+    /// Vale na hora, sem esperar o "Salvar": é um clique só.
+    fn activate(&self, path: &Path) -> Value {
+        let result = profiles::choose(&self.file, path);
+        if result.is_ok() {
+            self.system.start(CHANGED);
+        }
+        result.unwrap_or_else(|error| json!({ "tone": "error", "text": error }))
     }
 
     fn save(&self, draft: &Value) -> Result<(), String> {
-        if let Some(path) = draft["profile"].as_str().map(Path::new) {
-            // Pode ter mudado desde que foi mostrado
-            workmode_platform::load_profile(path)?;
-            settings::save(&self.file, path)?;
+        if draft["automation"].is_object() {
+            let automation: Automation = serde_json::from_value(draft["automation"].clone())
+                .map_err(|_| "as regras da automação vieram em um formato que não dá para usar")?;
+            settings::save_automation(&self.file, &automation)?;
         }
         if let Some(on) = draft["turnOn"].as_bool() {
             settings::save_turn_on(&self.file, on)?;

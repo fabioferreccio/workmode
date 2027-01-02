@@ -15,7 +15,7 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use workmode_bandeja::desk::{Click, Desk, Face, Menu, Screen};
 use workmode_bandeja::details::{CHANGED, DETAILS, Details};
 use workmode_bandeja::pane::{Page, Pane};
-use workmode_bandeja::preferences::{Preferences, SETTINGS, System};
+use workmode_bandeja::preferences::{AUTOMATION, Preferences, SETTINGS, System};
 use workmode_bandeja::settings;
 use workmode_bandeja::wizard::{self, CREATE, PREPARE, RESUME, Start, Wizard};
 use workmode_core::Command;
@@ -55,15 +55,15 @@ const PREPARATION: Kind = Kind {
 const DETAILS_WINDOW: Kind = Kind {
     title: "Workmode — Detalhes",
     identifier: "dev.workmode.detalhes",
-    size: (520.0, 580.0),
-    smallest: (460.0, 480.0),
+    size: (820.0, 640.0),
+    smallest: (640.0, 520.0),
     instead: "workmode status",
 };
 const SETTINGS_WINDOW: Kind = Kind {
     title: "Workmode — Configurações",
     identifier: "dev.workmode.configuracoes",
-    size: (520.0, 600.0),
-    smallest: (460.0, 440.0),
+    size: (640.0, 590.0),
+    smallest: (540.0, 460.0),
     instead: "workmode --help",
 };
 
@@ -97,10 +97,13 @@ pub fn run() {
         window(DETAILS_WINDOW, |app, pane, settings| {
             let starter = app.clone();
             let start = Box::new(move |argument: &str| start(&starter, argument));
-            Details::new(pane, Box::new(workmode_platform::open), settings, start).run();
+            Details::new(pane, Box::new(workmode_platform::open), settings, profiles(), start).run();
         });
-    } else if asked(SETTINGS) {
-        window(SETTINGS_WINDOW, |app, pane, settings| Preferences::new(pane, Account(app.clone()), settings).run());
+    } else if asked(SETTINGS) || asked(AUTOMATION) {
+        let tab = if asked(AUTOMATION) { "automation" } else { "general" };
+        window(SETTINGS_WINDOW, move |app, pane, settings| {
+            Preferences::new(pane, Account(app.clone()), settings, tab).run();
+        });
     } else {
         tray();
     }
@@ -192,8 +195,11 @@ fn window(kind: Kind, run: impl FnOnce(&AppHandle, Pane<Window>, PathBuf) + Send
     let mut context = context();
     let settings_folder = std::mem::replace(&mut context.config_mut().identifier, kind.identifier.into());
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
             if let Some(window) = app.get_webview_window(WINDOW) {
+                if args.iter().any(|arg| arg == AUTOMATION) {
+                    window.eval("irPara('automation')").ok();
+                }
                 window.unminimize().ok();
                 window.set_focus().ok();
             }
@@ -311,12 +317,17 @@ impl System for Account {
     }
 
     fn profiles(&self) -> Option<PathBuf> {
-        workmode_platform::default_profile().ok()?.parent().map(PathBuf::from)
+        profiles()
     }
 
     fn start(&self, argument: &str) {
         start(&self.0, argument);
     }
+}
+
+/// Pasta em que o assistente grava os perfis.
+fn profiles() -> Option<PathBuf> {
+    workmode_platform::default_profile().ok()?.parent().map(PathBuf::from)
 }
 
 /// Aponta para o executável que está aberto agora, em `HKCU\...\Run` ou em `~/.config/autostart`.

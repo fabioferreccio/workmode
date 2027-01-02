@@ -1,16 +1,21 @@
 //! "Detalhes": o que está aberto e quanto ocupa, com as ações que cabem no momento. Roda em um processo só dela e só consulta quando a
-//! pessoa abre, atualiza ou age: em laço, impediria a distro de parar sozinha.
+//! pessoa abre, atualiza ou age: em laço, impediria a distro de parar sozinha. A página só desenha e pergunta; quem confere é o `core`.
 
 use crate::desk::{Open, gigabytes, read_profile};
 use crate::operation::{self, Asker};
 use crate::pane::{Closed, Page, Pane};
-use crate::preferences::SETTINGS;
+use crate::preferences::{AUTOMATION, SETTINGS};
+use crate::profiles;
+use crate::settings;
 use crate::wizard::PREPARE;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use workmode_core::reclaim::{self, Reclaimed};
-use workmode_core::text::{self, Limit};
-use workmode_core::{Command, Distro, Heavy, Loaded, Prepared, Profile, Ranking, SessionKind, Snapshot, State, Usage};
+use workmode_core::single::{self, Place, Target, Way};
+use workmode_core::text::{self, Limit, size};
+use workmode_core::{
+    Command, Disk, Distro, Heavy, Loaded, Prepared, Profile, Ranking, SessionKind, Snapshot, State, Usage, Vram, disk,
+};
 
 /// Argumento que abre esta janela em vez da bandeja.
 pub const DETAILS: &str = "--detalhes";
@@ -24,11 +29,19 @@ pub struct Details<P> {
     settings: PathBuf,
     /// Abre outra janela do Workmode, ou avisa a bandeja, pelo argumento.
     start: Box<dyn Fn(&str)>,
+    /// Pasta em que o assistente grava os perfis.
+    profiles: Option<PathBuf>,
 }
 
 impl<P: Page> Details<P> {
-    pub fn new(pane: Pane<P>, open: Open, settings: PathBuf, start: Box<dyn Fn(&str)>) -> Self {
-        Self { pane, open, settings, start }
+    pub fn new(
+        pane: Pane<P>,
+        open: Open,
+        settings: PathBuf,
+        profiles: Option<PathBuf>,
+        start: Box<dyn Fn(&str)>,
+    ) -> Self {
+        Self { pane, open, settings, start, profiles }
     }
 
     pub fn run(self) {
@@ -45,20 +58,21 @@ impl<P: Page> Details<P> {
             let mut screen = self.look().unwrap_or_else(|error| problem(&error));
             screen["result"] = result.take();
             self.pane.show(&screen);
-            let answer = self.pane.wait(&["refresh", "prepare", "settings", "reclaim", "on", "pause", "off"])?;
-            let command = match answer["kind"].as_str() {
-                Some("on") => Command::On,
-                Some("pause") => Command::Pause,
-                Some("off") => Command::Off,
-                Some("reclaim") => {
-                    let outcome = self.reclaim();
-                    (self.start)(CHANGED);
-                    if self.pane.is_closed() {
-                        return Err(Closed);
-                    }
-                    result = outcome.unwrap_or_else(|error| json!({ "tone": "error", "text": error }));
-                    continue;
+            let answer = self.pane.wait(&ANSWERS)?;
+            let text = |key: &str| answer[key].as_str().unwrap_or_default().to_string();
+            let outcome = match answer["kind"].as_str() {
+                Some("on") => self.operate(Command::On),
+                Some("pause") => self.operate(Command::Pause),
+                Some("off") => self.operate(Command::Off),
+                Some("reclaim") => self.reclaim(),
+                Some("compact") => self.compact(),
+                Some("stop") => self.one(&Target::Container { name: text("name") }),
+                Some("unload") => self.one(&Target::Model { name: text("name") }),
+                Some("end") => {
+                    let place = if answer["place"] == "environment" { Place::Environment } else { Place::Computer };
+                    self.one(&Target::Program { place, name: text("name") })
                 }
+                Some("profile") => profiles::choose(&self.settings, Path::new(&text("path"))),
                 Some("prepare") => {
                     (self.start)(PREPARE);
                     return Ok(());
@@ -67,18 +81,17 @@ impl<P: Page> Details<P> {
                     (self.start)(SETTINGS);
                     continue;
                 }
+                Some("automation") => {
+                    (self.start)(AUTOMATION);
+                    continue;
+                }
                 _ => continue,
             };
-            let outcome = self.operate(command);
             (self.start)(CHANGED);
             if self.pane.is_closed() {
                 return Err(Closed);
             }
-            result = match outcome {
-                Ok(Some(text)) => json!({ "tone": "ok", "text": text }),
-                Ok(None) => Value::Null,
-                Err(error) => json!({ "tone": "error", "text": error }),
-            };
+            result = outcome.unwrap_or_else(|error| json!({ "tone": "error", "text": error }));
         }
     }
 
@@ -98,7 +111,61 @@ impl<P: Page> Details<P> {
         let now = platform.query()?;
         let usage = platform.measure()?;
         self.progress("Vendo quem mais ocupa memória");
-        Ok(view(&path, &profile, &now, &usage, &platform.loaded(), &platform.ranking()))
+        let loaded = platform.loaded();
+        let seen = Seen {
+            vram: Vram::look(platform.as_ref(), &loaded),
+            loaded,
+            ranking: platform.ranking(),
+            about: platform.about_containers(),
+            disk: platform.disk(),
+            now,
+            usage,
+        };
+        let mut screen = view(&profile, &seen);
+        screen["profile"] = json!(profiles::name(&path));
+        screen["profiles"] = self.profiles(&profile);
+        screen["automation"] = json!(settings::read(&self.settings).automation.summary());
+        Ok(screen)
+    }
+
+    fn profiles(&self, now: &Profile) -> Value {
+        let all = profiles::known(&self.settings, self.profiles.as_deref());
+        let item = |known: &profiles::Known| {
+            let other = known.profile.as_ref().ok()?;
+            Some(json!({
+                "path": known.path.to_string_lossy(),
+                "name": known.name(),
+                "current": known.current,
+                "change": profiles::change(Some(now), other),
+            }))
+        };
+        all.iter().filter_map(item).collect()
+    }
+
+    /// A pergunta já foi feita na página. O `core` confere o alvo de novo, com a trava na mão.
+    fn one(&self, target: &Target) -> Result<Value, String> {
+        let (_, profile) = self.profile()?;
+        let mut platform = (self.open)(&profile)?;
+        self.progress(&format!("Em andamento: {target}"));
+        let done = single::run(platform.as_mut(), &profile, target)?;
+        Ok(json!({ "tone": if done.left == 0 { "ok" } else { "warning" }, "text": single::done(target, &done) }))
+    }
+
+    fn compact(&self) -> Result<Value, String> {
+        let (_, profile) = self.profile()?;
+        let mut platform = (self.open)(&profile)?;
+        let result = disk::compact(platform.as_mut(), &mut |step| self.progress(&format!("Disco do WSL: {step}")))?;
+        let freed = result.freed_mb();
+        Ok(json!({
+            "tone": "ok",
+            "text": text::compacted(&result),
+            // A aba do disco mostra o antes e o depois em destaque
+            "compacted": {
+                "before": size(result.before.mb),
+                "after": size(result.after.mb),
+                "freed": if freed == 0 { "Nada a devolver".into() } else { format!("{} devolvidos ao {}", size(freed), result.after.drive) },
+            },
+        }))
     }
 
     /// Sem pergunta: nada é fechado. O texto que explica fica ao lado do botão.
@@ -111,11 +178,40 @@ impl<P: Page> Details<P> {
         Ok(shown)
     }
 
-    fn operate(&self, command: Command) -> Result<Option<String>, String> {
+    /// Vazio quando a pessoa desistiu.
+    fn operate(&self, command: Command) -> Result<Value, String> {
         let (_, profile) = self.profile()?;
         let mut platform = (self.open)(&profile)?;
-        operation::run(command, platform.as_mut(), &profile, Limit::NONE, &mut Person(self))
+        let text = operation::run(command, platform.as_mut(), &profile, Limit::NONE, &mut Person(self))?;
+        Ok(text.map_or(Value::Null, |text| json!({ "tone": "ok", "text": text })))
     }
+}
+
+const ANSWERS: [&str; 13] = [
+    "refresh",
+    "prepare",
+    "settings",
+    "automation",
+    "reclaim",
+    "on",
+    "pause",
+    "off",
+    "stop",
+    "unload",
+    "end",
+    "compact",
+    "profile",
+];
+
+/// Tudo o que uma consulta trouxe.
+struct Seen {
+    now: Snapshot,
+    usage: Usage,
+    loaded: Vec<Loaded>,
+    vram: Vram,
+    ranking: Ranking,
+    about: Vec<(String, String)>,
+    disk: Result<Option<Disk>, String>,
 }
 
 struct Person<'a, P>(&'a Details<P>);
@@ -168,20 +264,30 @@ fn reclaimed(result: &Reclaimed) -> Value {
     })
 }
 
-fn size(megabytes: u64) -> String {
-    if megabytes < 1000 { format!("{megabytes} MB") } else { format!("{} GB", gigabytes(megabytes)) }
-}
-
 fn heavy(ranking: &Ranking, native: bool) -> Value {
-    let list = |title: &str, empty: &str, items: &[Heavy]| {
-        let items: Vec<_> = items.iter().map(|item| json!({ "name": item.name, "detail": size(item.mb) })).collect();
-        json!({ "title": title, "empty": empty, "items": items })
+    let list = |title: &str, place: Place, origin: &str, empty: &str, items: &[Heavy]| {
+        let item = |item: &Heavy| {
+            // Contêiner de mesmo nome que um programa não pode virar o outro: cada um leva a própria ação
+            let action = match item.way {
+                Some(Way::End) => "end",
+                Some(Way::Stop) => "stop",
+                None => "",
+            };
+            json!({ "name": item.name, "detail": size(item.mb), "action": action, "mb": item.mb })
+        };
+        let items: Vec<_> = items.iter().map(item).collect();
+        // Só no Windows há o pedido de fechar que deixa salvar
+        let windows = place == Place::Computer && !native;
+        let note = single::END_NOTE.split_inclusive(". ").take(if windows { 2 } else { 1 }).collect::<String>();
+        let note = format!("{}{}.", note[..1].to_uppercase(), note[1..].trim_end_matches(['.', ' ']));
+        json!({ "title": title, "place": place, "origin": origin, "empty": empty, "items": items, "endNote": note })
     };
+    let (inside, outside) = if native { ("no ambiente", "no resto do PC") } else { ("no WSL", "no Windows") };
     let computer = if native { "No resto do PC" } else { "No Windows" };
     json!({
         "lists": [
-            list("No ambiente", "Nada em execução", &ranking.environment),
-            list(computer, "Sem medida", &ranking.computer),
+            list(if native { "No ambiente" } else { "No ambiente (WSL)" }, Place::Environment, inside, "Nada em execução", &ranking.environment),
+            list(computer, Place::Computer, outside, "Sem medida", &ranking.computer),
         ],
         "cache": ranking.cache_mb.map(|mb| format!("Cache do Linux que pode ser liberado: cerca de {}", size(mb))),
         "problems": ranking.problems.iter().map(|problem| format!("Atenção: {problem}.")).collect::<Vec<_>>(),
@@ -189,75 +295,124 @@ fn heavy(ranking: &Ranking, native: bool) -> Value {
     })
 }
 
-fn view(path: &Path, profile: &Profile, now: &Snapshot, usage: &Usage, sizes: &[Loaded], ranking: &Ranking) -> Value {
+fn view(profile: &Profile, seen: &Seen) -> Value {
+    let Seen { now, usage, .. } = seen;
     let state = now.state(profile);
+    let native = now.distro == Distro::Native;
     let notes = now.notes(profile, usage);
-    let mut lists = vec![];
-    let mut add = |title: &str, empty: &str, items: Vec<Value>| {
-        // Desligado, lista vazia é o esperado. Nos outros casos, dizer que não há nada evita a dúvida
-        if !items.is_empty() || (!empty.is_empty() && state != State::Off) {
-            lists.push(json!({ "title": title, "empty": empty, "items": items }));
-        }
-    };
-    let plain = |names: &[String]| names.iter().map(|name| json!({ "name": name })).collect::<Vec<_>>();
-    let containers = now.containers.iter().map(|container| json!({ "name": container.name })).collect();
-    add("Contêineres ativos", "Nenhum contêiner em execução", containers);
-    // No Linux nativo o Workmode não as lê: dizer "nenhuma" seria falso
-    if now.distro != Distro::Native {
-        let sessions = now.sessions.iter().map(|s| json!({ "name": s.name, "detail": kind(s.kind) })).collect();
-        add("Sessões e agentes abertos", "Nenhuma sessão aberta", sessions);
-    }
-    add("Serviços da conta", "", plain(&now.services));
-    let models = now.models.iter().map(|name| {
-        let size = sizes.iter().find(|model| model.name == *name).map(|model| format!("{} GB", gigabytes(model.mb)));
-        json!({ "name": name, "detail": size })
+    let containers = now.containers.iter().map(|container| {
+        let about = seen.about.iter().find(|(name, _)| *name == container.name).map(|(_, about)| about);
+        json!({ "name": container.name, "detail": about, "foreign": !profile.owns(container) })
     });
-    add("Modelos do Ollama na memória", "Nenhum modelo carregado", models.collect());
-    add("Outras distros ligadas", "", plain(&now.other_distros));
-    let calm = (state == State::Off && lists.is_empty() && usage.vm_resident_mb == 0)
+    let models = now.models.iter().map(|name| {
+        let model = seen.loaded.iter().find(|model| model.name == *name);
+        let detail = model.map(|model| match model.vram_mb {
+            0 => format!("{} de memória", size(model.mb)),
+            vram => format!("{} VRAM", size(vram)),
+        });
+        json!({ "name": name, "detail": detail })
+    });
+    let sessions = now.sessions.iter().map(|s| json!({ "name": s.name, "detail": kind(s.kind) }));
+    let calm = (state == State::Off && now.containers.is_empty() && now.models.is_empty() && usage.vm_resident_mb == 0)
         .then_some("Ambiente desligado. A memória que ele usava está livre.");
     json!({
         "kind": "details",
         "state": state,
         "label": text::state(state),
-        "profile": path.file_stem().map(|name| name.to_string_lossy()),
         "notes": notes.iter().map(|note| format!("Atenção: {note}.")).collect::<Vec<_>>(),
         // Ligado, mas pela metade: as observações dizem o que o "on" resolve, e o rodapé só traz pausar e desligar
         "incomplete": state == State::On && !notes.is_empty(),
         "offers": state.offers(),
-        "used": used(profile, usage),
-        "free": {
-            "title": "Memória livre no PC",
-            "value": format!("{} GB", gigabytes(usage.available_mb)),
-            "caption": match usage.total_mb {
-                0 => "disponíveis para uso".into(),
-                total => format!("de {} GB, disponíveis para uso", gigabytes(total)),
-            },
-        },
-        "heavy": heavy(ranking, now.distro == Distro::Native),
-        "lists": lists,
+        "meters": [used(profile, usage, &seen.ranking, state), free(usage), video(&seen.vram)],
+        "heavy": heavy(&seen.ranking, native),
+        // No Linux nativo o Workmode não as lê: dizer "nenhuma" seria falso
+        "sessions": (!native).then(|| sessions.collect::<Vec<_>>()),
+        "containers": containers.collect::<Vec<_>>(),
+        "models": models.collect::<Vec<_>>(),
+        "services": now.services,
+        "otherDistros": now.other_distros,
+        "disk": virtual_disk(now.distro, &seen.disk),
         "calm": calm,
     })
 }
 
+/// A aba do disco. `refusal` é o motivo de não compactar agora; `mustBeOff`, quando desligar resolve.
+fn virtual_disk(distro: Distro, disk: &Result<Option<Disk>, String>) -> Value {
+    match disk {
+        Ok(None) => json!({ "refusal": format!("{}{}.", disk::NATIVE[..1].to_uppercase(), &disk::NATIVE[1..]) }),
+        Err(error) => json!({ "refusal": error }),
+        Ok(Some(disk)) => json!({
+            "path": disk.path,
+            "size": size(disk.mb),
+            "drive": disk.drive,
+            "free": size(disk.free_mb),
+            "mustBeOff": distro == Distro::Running,
+            "refusal": disk::refusal(distro, disk).map(|text| format!("{}{}.", text[..1].to_uppercase(), &text[1..])),
+        }),
+    }
+}
+
 /// A memória do ambiente. A da VM tem o limite do perfil; no Linux, é a soma dos contêineres, sem limite.
-fn used(profile: &Profile, usage: &Usage) -> Value {
+fn used(profile: &Profile, usage: &Usage, ranking: &Ranking, state: State) -> Value {
     if let Some(containers) = usage.containers_mb {
         let value = format!("{} GB", gigabytes(containers));
-        return json!({ "title": "Memória dos contêineres", "value": value, "caption": "soma dos que estão rodando" });
+        return json!({ "title": "Memória dos contêineres", "value": value, "caption": "Soma dos que estão rodando" });
     }
     let (title, value) = ("Memória da VM", format!("{} GB", gigabytes(usage.vm_resident_mb)));
+    let caption = match ranking.cache_mb {
+        _ if state == State::Off => "Ambiente desligado".into(),
+        Some(mb) if mb > 0 => format!("Cerca de {} de cache liberável", size(mb)),
+        _ => String::new(),
+    };
     let Some(limit) = profile.wsl.as_ref().and_then(|wsl| wsl.memory_mb()).filter(|limit| *limit > 0) else {
-        return json!({ "title": title, "value": value, "caption": "" });
+        return json!({ "title": title, "value": value, "caption": caption });
     };
     let percent = (usage.vm_resident_mb * 100 / limit).min(100);
-    let tone = match percent {
+    json!({
+        "title": title, "value": value, "total": format!("/ {} GB", limit / 1024), "caption": caption, "percent": percent,
+        "tone": tone(percent),
+    })
+}
+
+fn free(usage: &Usage) -> Value {
+    let (title, value) = ("Memória livre no PC", format!("{} GB", gigabytes(usage.available_mb)));
+    if usage.total_mb == 0 {
+        return json!({ "title": title, "value": value, "caption": "Disponível para uso" });
+    }
+    json!({
+        "title": title, "value": value, "total": format!("de {} GB", gigabytes(usage.total_mb)), "caption": "Disponível para uso",
+        // A barra acompanha o número ao lado: quanto mais cheia, mais memória livre
+        "percent": (usage.available_mb * 100 / usage.total_mb).min(100), "tone": "info",
+    })
+}
+
+/// Sem placa, o cartão continua no lugar, neutro.
+fn video(vram: &Vram) -> Value {
+    let title = "GPU / VRAM (NVIDIA)";
+    let Some((used, total)) = vram.total() else {
+        let caption = vram
+            .problem
+            .as_ref()
+            .map_or("Nenhuma GPU NVIDIA detectada".into(), |error| format!("Não respondeu: {error}"));
+        return json!({ "title": title, "value": "Indisponível", "caption": caption, "muted": true });
+    };
+    let percent = (used * 100 / total).min(100);
+    json!({
+        "title": title, "value": format!("{} GB", gigabytes(used)), "total": format!("/ {} GB", gigabytes(total)), "percent": percent,
+        "tone": tone(percent),
+        "caption": match vram.recoverable_mb {
+            0 => "Nenhum modelo carregado".into(),
+            mb => format!("{} recuperáveis ao descarregar", size(mb)),
+        },
+    })
+}
+
+fn tone(percent: u64) -> &'static str {
+    match percent {
         0..70 => "ok",
         70..90 => "warning",
         _ => "error",
-    };
-    let caption = format!("de {} GB do perfil", limit / 1024);
-    json!({ "title": title, "value": value, "caption": caption, "percent": percent, "tone": tone })
+    }
 }
 
 fn kind(kind: SessionKind) -> &'static str {

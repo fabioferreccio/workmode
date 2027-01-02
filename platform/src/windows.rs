@@ -350,6 +350,14 @@ impl<S: System> Platform for Windows<S> {
         common::loaded(&self.system, self.ollama_port)
     }
 
+    fn about_containers(&self) -> Vec<(String, String)> {
+        // Entrar na distro parada a ligaria, e chamar o Docker parado também
+        if !self.is_running().unwrap_or(false) || !self.processes().is_ok_and(|all| all.docker) {
+            return vec![];
+        }
+        self.in_distro(&inventory::DOCKER_ABOUT_ARGS, QUERY_LIMIT).map_or(vec![], |text| inventory::parse_about(&text))
+    }
+
     fn gpus(&self) -> Result<Vec<Gpu>, String> {
         common::gpus(&self.system)
     }

@@ -23,8 +23,9 @@ A marca traduz a proposta central do Workmode em um símbolo geométrico único:
 | Documento / Asset | Conteúdo |
 |---|---|
 | [Sistema de Design](design-system.md) | Paleta de cores (escuro + claro), tokens CSS prontos, tipografia nativa, espaçamento, raios e componentes |
+| [Janelas da v0.6.0](janelas-v06.md) | Abas, medidores e as telas de **Detalhes** e **Configurações** em vigor |
 | [Logo e Ícones da Bandeja](icones-bandeja.md) | Anatomia da marca, matriz de estados 16×16 / 32×32 e especificações vetoriais |
-| [Especificação das 3 Janelas](janelas.md) | Direção de layout, wireframes, estados e interações para **Detalhes**, **Configurações** e **Preparar este computador** |
+| [Especificação das 3 Janelas](janelas.md) | Direção de layout, wireframes, estados e interações para **Detalhes**, **Configurações** e **Preparar este computador**. As duas primeiras foram substituídas pelas da v0.6.0 |
 | [`assets/logo.svg`](assets/logo.svg) | Logo completa, em vetor |
 | [`assets/logo-pequena.svg`](assets/logo-pequena.svg) | Logo simplificada, para 24 e 32 pixels |
 | [`assets/tray-*.svg`](assets/) | Matrizes vetoriais 16×16 (`ligado`, `pausado`, `desligado`, `erro`) para rasterização nítida em `.ico` e `.png` |
