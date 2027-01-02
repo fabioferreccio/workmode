@@ -1,20 +1,23 @@
 // O que as janelas têm em comum. Elas só desenham a tela que recebem e devolvem o que a pessoa fez. Nenhuma regra aqui.
-"use strict";
 
-const tela = document.getElementById("tela");
-const etapas = document.getElementById("etapas");
-const botoes = document.getElementById("botoes");
-/** Uma função por tela. Cada arquivo acrescenta as suas. */
-const telas = {};
+export const tela = document.getElementById("tela");
+export const etapas = document.getElementById("etapas");
+export const botoes = document.getElementById("botoes");
 /** A tela está sendo refeita sem a pessoa pedir: nada de mudar o foco, a rolagem nem de falar no leitor de tela. */
 let discreto = false;
 
-function enviar(kind, extra) {
+/** Refaz a tela com `desenhar`, sem chamar a atenção da pessoa. */
+export function semChamarAtencao(desenhar) {
+  discreto = true;
+  try { desenhar(); } finally { discreto = false; }
+}
+
+export function enviar(kind, extra) {
   window.__TAURI__.core.invoke("pedir", { pedido: { kind, ...extra } });
 }
 
 // Sempre com textContent: nada que venha do computador vira HTML
-function criar(nome, atributos = {}, ...filhos) {
+export function criar(nome, atributos = {}, ...filhos) {
   const item = document.createElement(nome);
   for (const [chave, valor] of Object.entries(atributos)) {
     if (chave in item) item[chave] = valor;
@@ -24,25 +27,25 @@ function criar(nome, atributos = {}, ...filhos) {
   return item;
 }
 
-function botao(texto, aoClicar, classe = "") {
+export function botao(texto, aoClicar, classe = "") {
   return criar("button", { type: "button", className: classe, onclick: aoClicar }, texto);
 }
 
-function selo(texto, classe = "") {
+export function selo(texto, classe = "") {
   return criar("span", { className: "selo " + classe }, texto);
 }
 
 /** Cartão com título e, à direita, um selo. */
-function cartao(titulo, marca, ...conteudo) {
+export function cartao(titulo, marca, ...conteudo) {
   return criar("section", { className: "card" }, criar("header", {}, criar("h2", {}, titulo), ...(marca ? [marca] : [])), ...conteudo);
 }
 
 /** Faixa de aviso. `tom`: ok, warning ou error. */
-function faixa(tom, ...conteudo) {
+export function faixa(tom, ...conteudo) {
   return criar("div", { className: "card faixa " + tom, role: tom === "error" ? "alert" : "status" }, ...conteudo);
 }
 
-function espera() {
+export function espera() {
   return criar("div", { className: "espera", role: "progressbar", "aria-label": "Em andamento" });
 }
 
@@ -50,7 +53,7 @@ function espera() {
  * Abas acessíveis: Tab entra nelas, e as setas andam de uma para outra.
  * `lista`: [{ nome, titulo, conta, painel }]. Devolve a barra, seguida dos painéis.
  */
-function abas(lista, atual, aoTrocar) {
+export function abas(lista, atual, aoTrocar) {
   const barra = criar("div", { className: "abas", role: "tablist" });
   const partes = lista.map(({ nome, titulo, conta, painel }, indice) => {
     const aba = criar("button", { type: "button", className: "aba", role: "tab", id: "aba-" + nome, "aria-controls": "painel-" + nome,
@@ -81,14 +84,14 @@ function abas(lista, atual, aoTrocar) {
 }
 
 /** Vai para uma aba da tela atual. */
-function irPara(nome) {
+export function irPara(nome) {
   document.getElementById("aba-" + nome)?.click();
 }
 
 /**
  * Troca `lugar` por uma pergunta na própria tela. O foco começa em "Cancelar", e Esc também desiste. Só o botão vermelho responde "sim".
  */
-function perguntar(lugar, texto, sim, aoConfirmar, aoDesistir = () => {}) {
+export function perguntar(lugar, texto, sim, aoConfirmar, aoDesistir = () => {}) {
   document.querySelector(".pergunta .desistir")?.click();
   const voltar = document.activeElement;
   const fechar = () => { pergunta.replaceWith(lugar); aoDesistir(); (voltar?.isConnected ? voltar : lugar).focus?.(); };
@@ -102,7 +105,7 @@ function perguntar(lugar, texto, sim, aoConfirmar, aoDesistir = () => {}) {
 }
 
 /** `topo`: onde o título fica, se não for sozinho. */
-function trocar(cabeca, conteudo, rodape, topo) {
+export function trocar(cabeca, conteudo, rodape, topo) {
   tela.className = "";
   const titulo = typeof cabeca === "string" ? criar("h1", {}, cabeca) : cabeca;
   titulo.tabIndex = -1;
@@ -112,9 +115,3 @@ function trocar(cabeca, conteudo, rodape, topo) {
   tela.scrollTop = 0;
   titulo.focus();
 }
-
-// Chamada pelo programa
-window.mostrar = (dados) => telas[dados.kind](dados);
-
-// Só depois de todos os arquivos
-window.addEventListener("DOMContentLoaded", () => enviar("ready"));

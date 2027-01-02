@@ -1,9 +1,7 @@
 // No lugar do programa: guarda o que a página pede e anota qualquer erro dela
 window.pedidos = [];
 window.erros = [];
-window.prontos = [];
 window.__TAURI__ = { core: { invoke: (_, { pedido }) => { window.pedidos.push(pedido); } } };
-window.addEventListener("load", () => { window.prontos = window.pedidos.map(({ kind }) => kind); });
 window.addEventListener("error", (evento) => window.erros.push(evento.message));
 window.addEventListener("unhandledrejection", (evento) => window.erros.push(String(evento.reason)));
 window.addEventListener("securitypolicyviolation", (evento) => window.erros.push("política de conteúdo: " + evento.violatedDirective));

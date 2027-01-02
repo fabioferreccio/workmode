@@ -1,5 +1,8 @@
 // A tela de "Configurações": Geral, Automação e Perfis
-"use strict";
+import { abas, botao, cartao, criar, enviar, faixa, selo, tela, trocar } from "./janela.js";
+
+/** Uma função por tela. */
+export const telas = {};
 
 let abaDasConfiguracoes = null;
 

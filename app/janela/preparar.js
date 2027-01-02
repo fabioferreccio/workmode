@@ -1,5 +1,8 @@
 // As telas de "Preparar este computador"
-"use strict";
+import { botao, cartao, criar, enviar, espera, etapas, faixa, selo, trocar } from "./janela.js";
+
+/** Uma função por tela. */
+export const telas = {};
 
 /** `atual`: 1 a 3; 4 é tudo feito, e sem número as etapas somem. */
 function mostrarEtapas(atual) {
