@@ -1,6 +1,5 @@
 // As telas de "Detalhes". A aba aberta e o que foi expandido ficam como estavam quando a tela é refeita
-import { abas, botao, cartao, faixa, perguntar, selo } from "./antigas.js";
-import { Banner, List, Meter, Tabs } from "./componentes.js";
+import { Badge, Banner, Button, Card, Confirm, List, Meter, Tabs } from "./componentes.js";
 import { botoes, criar, enviar, espera, semChamarAtencao, tela, trocar } from "./janela.js";
 
 /** Uma função por tela. */
@@ -11,10 +10,10 @@ let abaAberta = "geral";
 const INTERVALO = 5000;
 let proxima;
 
-function acao(nome, classe) {
-  return botao(nome === "on" && estadoAtual === "paused" ? "Retomar" : ACOES[nome], () => enviar(nome), classe);
+function acao(nome, estado) {
+  const variant = { on: "primary", off: "danger" }[nome];
+  return Button({ onClick: () => enviar(nome), variant }, nome === "on" && estado === "paused" ? "Retomar" : ACOES[nome]);
 }
-let estadoAtual = "";
 
 /** Cinco terminais são uma linha só: "bash (5)". */
 function agrupar(sessoes) {
@@ -27,17 +26,20 @@ function agrupar(sessoes) {
 }
 
 function ligacao(texto, aba) {
-  return botao(texto + " →", () => { Tabs.open(aba); document.getElementById("aba-" + aba).focus(); }, "ligacao");
+  const ir = () => { Tabs.open(aba); document.getElementById("aba-" + aba).focus(); };
+  return Button({ onClick: ir, variant: "link" }, texto + " →");
 }
 
 function pararContainer(item, celula) {
   const aviso = item.foreign ? " Ele não é dos serviços do perfil, e o Ligar não o traz de volta." : "";
-  return botao("Parar", () => perguntar(celula(), `Parar o contêiner ${item.name}?${aviso}`, "Parar contêiner", () => enviar("stop", { name: item.name })), "pequeno");
+  const perguntar = () => Confirm({ place: celula(), text: `Parar o contêiner ${item.name}?${aviso}`, yes: "Parar contêiner", onConfirm: () => enviar("stop", { name: item.name }) });
+  return Button({ onClick: perguntar, small: true }, "Parar");
 }
 
 function encerrarPrograma(parte, item, celula) {
-  const texto = `Encerrar ${item.name} (${parte.origin}, cerca de ${item.detail})? ${parte.endNote}`;
-  return botao("Encerrar", () => perguntar(celula(), texto, "Encerrar processo", () => enviar("end", { place: parte.place, name: item.name })), "pequeno");
+  const text = `Encerrar ${item.name} (${parte.origin}, cerca de ${item.detail})? ${parte.endNote}`;
+  const perguntar = () => Confirm({ place: celula(), text, yes: "Encerrar processo", onConfirm: () => enviar("end", { place: parte.place, name: item.name }) });
+  return Button({ onClick: perguntar, small: true }, "Encerrar");
 }
 
 /** Uma linha com um botão que pergunta no lugar dela. */
@@ -54,25 +56,25 @@ function visaoGeral(dados) {
     const sessoes = agrupar(dados.sessions);
     const resto = sessoes.slice(4).map((item) => List.Item(item));
     const lista = List({}, ...sessoes.slice(0, 4).map((item) => List.Item(item)));
-    const todas = botao("Ver todas", () => { lista.append(...resto); todas.remove(); }, "ligacao");
-    esquerda.push(cartao("Sessões abertas", selo(String(dados.sessions.length)), dados.sessions.length ? lista : List.Empty("Nenhuma sessão aberta"),
-      ...(!dados.sessions.length && dados.terminal ? [botao("Abrir terminal nos projetos →", () => enviar("terminal"), "ligacao")] : []), ...(resto.length ? [todas] : [])));
+    const todas = Button({ onClick: () => { lista.append(...resto); todas.remove(); }, variant: "link" }, "Ver todas");
+    esquerda.push(Card(Card.Header("Sessões abertas", Badge({}, String(dados.sessions.length))), dados.sessions.length ? lista : List.Empty("Nenhuma sessão aberta"),
+      ...(!dados.sessions.length && dados.terminal ? [Button({ onClick: () => enviar("terminal"), variant: "link" }, "Abrir terminal nos projetos →")] : []), ...(resto.length ? [todas] : [])));
   }
   if (!dados.calm) {
     const quantos = (numero, um, varios) => (numero === 0 ? `Nenhum ${um}` : numero === 1 ? `1 ${um}` : `${numero} ${varios}`);
     const modelo = dados.models.length === 1 && dados.models[0].detail ? " · " + dados.models[0].detail : "";
-    esquerda.push(cartao("Contêineres e modelos", ligacao("Gerenciar", "conteineres"),
+    esquerda.push(Card(Card.Header("Contêineres e modelos", ligacao("Gerenciar", "conteineres")),
       criar("p", { className: "curto" }, quantos(dados.containers.length, "contêiner em execução", "contêineres em execução")),
       criar("p", { className: "curto" }, quantos(dados.models.length, "modelo do Ollama carregado", "modelos do Ollama carregados") + modelo)));
   }
   for (const [titulo, nomes] of [["Serviços da conta", dados.services], ["Outras distros ligadas", dados.otherDistros]]) {
-    if (nomes.length) esquerda.push(cartao(titulo, selo(String(nomes.length)), List({}, ...nomes.map((name) => List.Item({ name })))));
+    if (nomes.length) esquerda.push(Card(Card.Header(titulo, Badge({}, String(nomes.length))), List({}, ...nomes.map((name) => List.Item({ name })))));
   }
   const maiores = dados.heavy.lists.flatMap((parte) => parte.items).sort((a, b) => b.mb - a.mb).slice(0, 3);
-  direita.push(cartao("Maiores consumidores", botao("Liberar memória", () => enviar("reclaim"), "pequeno"),
+  direita.push(Card(Card.Header("Maiores consumidores", Button({ onClick: () => enviar("reclaim"), small: true }, "Liberar memória")),
     maiores.length ? List({ ordered: true }, ...maiores.map((item) => List.Item(item))) : List.Empty("Sem medida"), ligacao("Ver todos", "memoria")));
   if (dados.disk.size) {
-    direita.push(cartao("Disco do WSL (.vhdx)", ligacao("Compactar", "disco"), criar("p", { className: "curto" }, `${dados.disk.size} em ${dados.disk.drive}`)));
+    direita.push(Card(Card.Header("Disco do WSL (.vhdx)", ligacao("Compactar", "disco")), criar("p", { className: "curto" }, `${dados.disk.size} em ${dados.disk.drive}`)));
   }
   return [criar("div", { className: "lado" }, criar("div", {}, ...esquerda), criar("div", {}, ...direita))];
 }
@@ -81,11 +83,11 @@ function memoriaEProcessos({ heavy }) {
   const coluna = (parte) => {
     const criarBotao = { end: (item) => (celula) => encerrarPrograma(parte, item, celula), stop: (item) => (celula) => pararContainer(item, celula) };
     const itens = parte.items.map((item) => linhaComAcao(item, criarBotao[item.action]?.(item)));
-    return cartao(parte.title, null, itens.length ? List({ ordered: true }, ...itens) : List.Empty(parte.empty));
+    return Card(Card.Header(parte.title), itens.length ? List({ ordered: true }, ...itens) : List.Empty(parte.empty));
   };
   return [
     criar("section", { className: "card chamada" }, criar("div", {}, criar("strong", {}, heavy.cache ?? "Liberar o que está parado"), criar("small", {}, heavy.hint)),
-      botao("Liberar memória", () => enviar("reclaim"))),
+      Button({ onClick: () => enviar("reclaim") }, "Liberar memória")),
     ...heavy.problems.map((texto) => criar("p", { className: "motivo" }, texto)),
     criar("div", { className: "lado" }, ...heavy.lists.map(coluna)),
   ];
@@ -94,51 +96,52 @@ function memoriaEProcessos({ heavy }) {
 function conteineresEModelos(dados) {
   const conteineres = dados.containers.map((item) => linhaComAcao(item, (celula) => pararContainer(item, celula)));
   return [criar("div", { className: "lado" },
-    cartao("Contêineres Docker", selo(String(conteineres.length)), conteineres.length ? List({ roomy: true }, ...conteineres) : List.Empty("Nenhum contêiner em execução")),
+    Card(Card.Header("Contêineres Docker", Badge({}, String(conteineres.length))), conteineres.length ? List({ roomy: true }, ...conteineres) : List.Empty("Nenhum contêiner em execução")),
     ollama(dados))];
 }
 
 // O servidor e os modelos carregados nele
 function ollama(dados) {
-  const modelos = dados.models.map((item) => List.Item(item, botao("Descarregar", () => enviar("unload", { name: item.name }), "pequeno")));
+  const modelos = dados.models.map((item) => List.Item(item, Button({ onClick: () => enviar("unload", { name: item.name }), small: true }, "Descarregar")));
   const lista = List({ roomy: true }, ...modelos);
   const servidor = dados.ollama;
-  if (!servidor) return cartao("Ollama", null, List.Empty("O Ollama não está instalado neste computador."));
-  const estado = servidor.unknown ? selo("Não respondeu", "warning") : servidor.running ? selo("Ligado", "ok ponto") : selo("Desligado", "ponto");
+  if (!servidor) return Card(Card.Header("Ollama"), List.Empty("O Ollama não está instalado neste computador."));
+  const estado = servidor.unknown ? Badge({ tone: "warning" }, "Não respondeu") : servidor.running ? Badge({ tone: "ok", dot: true }, "Ligado") : Badge({ dot: true }, "Desligado");
   const linhaDoServidor = criar("div", { className: "pontas" }, estado);
   if (!servidor.refusal) {
     const parar = () => {
       if (!dados.models.length) return enviar("server", { on: false });
       const nomes = dados.models.map((item) => item.name).join(", ");
-      perguntar(linhaDoServidor, `Parar o servidor? ${nomes} ${servidor.stopNote}.`, "Parar servidor", () => enviar("server", { on: false }));
+      Confirm({ place: linhaDoServidor, text: `Parar o servidor? ${nomes} ${servidor.stopNote}.`, yes: "Parar servidor", onConfirm: () => enviar("server", { on: false }) });
     };
-    linhaDoServidor.append(servidor.running ? botao("Parar servidor", parar, "pequeno") : botao("Ligar servidor", () => enviar("server", { on: true }), "pequeno"));
+    linhaDoServidor.append(servidor.running ? Button({ onClick: parar, small: true }, "Parar servidor")
+      : Button({ onClick: () => enviar("server", { on: true }), small: true }, "Ligar servidor"));
   }
   const frase = servidor.running ? "Servidor pronto, sem nenhum modelo carregado." : "Servidor desligado: a memória e a memória de vídeo dele estão livres.";
-  return cartao("Ollama", modelos.length ? selo(String(modelos.length)) : null, linhaDoServidor,
+  return Card(Card.Header("Ollama", ...(modelos.length ? [Badge({}, String(modelos.length))] : [])), linhaDoServidor,
     ...(servidor.refusal ? [criar("small", { className: "dica" }, servidor.refusal)] : []),
     ...(modelos.length ? [lista, criar("small", { className: "dica" }, "Descarregar devolve a memória na hora e deixa o servidor pronto. O modelo volta no próximo uso.")]
       : servidor.unknown ? [] : [List.Empty(frase)]));
 }
 
 function disco({ disk }, compactado) {
-  if (!disk.size) return [criar("section", { className: "card" }, criar("p", { className: "fraco" }, disk.refusal))];
+  if (!disk.size) return [Card(criar("p", { className: "fraco" }, disk.refusal))];
   const partes = [criar("div", { className: "pontas" }, criar("small", {}, disk.path), criar("small", {}, `Livres em ${disk.drive} ${disk.free}`))];
   if (compactado) {
     partes.push(criar("div", { className: "card faixa ok pontas", role: "status" }, criar("span", {}, "Compactação concluída"),
-      criar("strong", { className: "valor" }, `${compactado.before} → ${compactado.after}`), selo(compactado.freed, "ok")));
+      criar("strong", { className: "valor" }, `${compactado.before} → ${compactado.after}`), Badge({ tone: "ok" }, compactado.freed)));
   } else {
     partes.push(criar("p", { className: "valor" }, disk.size));
   }
   if (disk.refusal) {
-    partes.push(faixa("warning", criar("p", {}, disk.refusal)));
-    if (disk.mustBeOff) partes.push(botao("Desligar ambiente para compactar…", () => enviar("off")));
+    partes.push(Banner({ tone: "warning" }, criar("p", {}, disk.refusal)));
+    if (disk.mustBeOff) partes.push(Button({ onClick: () => enviar("off") }, "Desligar ambiente para compactar…"));
   } else {
     partes.push(criar("div", { className: "pontas" },
       criar("small", {}, "Devolve ao Windows o espaço do que você já apagou no Linux. Nenhum arquivo é removido. Pode levar minutos: não abra o Ubuntu nem desligue o computador até terminar."),
-      botao(compactado ? "Compactar de novo" : "Compactar disco (.vhdx)", () => enviar("compact"), compactado ? "" : "principal")));
+      Button({ onClick: () => enviar("compact"), variant: compactado ? "" : "primary" }, compactado ? "Compactar de novo" : "Compactar disco (.vhdx)")));
   }
-  return [cartao("Disco virtual do WSL", null, ...partes)];
+  return [Card(Card.Header("Disco virtual do WSL"), ...partes)];
 }
 
 function resultado(dados) {
@@ -159,44 +162,42 @@ function seletorDePerfil(dados, topo) {
     const novo = dados.profiles.find((perfil) => perfil.path === seletor.value);
     const ir = () => enviar("profile", { path: novo.path });
     if (dados.state === "off") ir();
-    else perguntar(topo(), `Usar o perfil ${novo.name}? ${novo.change}`, "Trocar perfil", ir, () => { seletor.value = atual; });
+    else Confirm({ place: topo(), text: `Usar o perfil ${novo.name}? ${novo.change}`, yes: "Trocar perfil", onConfirm: ir, onCancel: () => { seletor.value = atual; } });
   } }, ...dados.profiles.map((perfil) => criar("option", { value: perfil.path, title: perfil.path }, "Perfil: " + perfil.name)));
   seletor.value = atual;
   return seletor;
 }
 
 telas.details = (dados) => {
-  estadoAtual = dados.state;
   const hora = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   const titulo = criar("h1", { className: "selo ponto grande " + (dados.state === "problem" ? "error" : dados.state) }, dados.label);
   const resumo = criar("div", { className: "resumo" }, titulo, ...(dados.profiles?.length ? [seletorDePerfil(dados, () => resumo)] : []),
     criar("small", {}, "Atualizado às " + hora),
-    ...(dados.terminal ? [Object.assign(botao(">_ Terminal", () => enviar("terminal")), { ariaLabel: "Abrir terminal nos projetos", title: "Abrir terminal nos projetos" })] : []),
-    botao("Atualizar", () => enviar("refresh")));
+    ...(dados.terminal ? [Button({ onClick: () => enviar("terminal"), label: "Abrir terminal nos projetos", title: "Abrir terminal nos projetos" }, ">_ Terminal")] : []),
+    Button({ onClick: () => enviar("refresh") }, "Atualizar"));
   const conteudo = [];
   // O resultado da compactação aparece na própria aba
   if (dados.result && !dados.result.compacted) conteudo.push(resultado(dados.result));
   if (dados.error) {
-    conteudo.push(faixa(dados.noProfile ? "warning" : "error", criar("p", {}, dados.error)));
+    conteudo.push(Banner({ tone: dados.noProfile ? "warning" : "error" }, criar("p", {}, dados.error)));
   } else {
     if (dados.notes.length) {
       const avisos = dados.notes.map((texto) => criar("p", {}, texto));
-      if (dados.incomplete) avisos.push(botao("Ligar o que falta", () => enviar("on"), "pequeno"));
-      conteudo.push(faixa("warning", ...avisos));
+      if (dados.incomplete) avisos.push(Button({ onClick: () => enviar("on"), small: true }, "Ligar o que falta"));
+      conteudo.push(Banner({ tone: "warning" }, ...avisos));
     }
     conteudo.push(criar("div", { className: "medidores" }, ...dados.meters.map(Meter)));
-    conteudo.push(...abas([
-      { nome: "geral", titulo: "Visão geral", painel: visaoGeral(dados) },
-      { nome: "memoria", titulo: "Memória & Processos", painel: memoriaEProcessos(dados) },
-      { nome: "conteineres", titulo: "Contêineres & Modelos", conta: dados.containers.length + dados.models.length, painel: conteineresEModelos(dados) },
-      { nome: "disco", titulo: "Disco & Manutenção", painel: disco(dados, dados.result?.compacted) },
-    ], abaAberta, (nome) => { abaAberta = nome; }));
+    conteudo.push(...Tabs({ current: abaAberta, onChange: (nome) => { abaAberta = nome; } },
+      Tabs.Tab({ name: "geral", title: "Visão geral" }, ...visaoGeral(dados)),
+      Tabs.Tab({ name: "memoria", title: "Memória & Processos" }, ...memoriaEProcessos(dados)),
+      Tabs.Tab({ name: "conteineres", title: "Contêineres & Modelos", count: dados.containers.length + dados.models.length }, ...conteineresEModelos(dados)),
+      Tabs.Tab({ name: "disco", title: "Disco & Manutenção" }, ...disco(dados, dados.result?.compacted))));
   }
-  const esquerda = criar("div", { className: "canto" }, botao("Configurações", () => enviar("settings"), "sutil"));
-  if (dados.automation) esquerda.append(criar("button", { type: "button", className: "sutil", title: "Ver a automação", onclick: () => enviar("automation") }, "⏱ " + dados.automation));
+  const esquerda = criar("div", { className: "canto" }, Button({ onClick: () => enviar("settings"), variant: "subtle" }, "Configurações"));
+  if (dados.automation) esquerda.append(Button({ onClick: () => enviar("automation"), variant: "subtle", title: "Ver a automação" }, "⏱ " + dados.automation));
   const rodape = [esquerda];
-  if (dados.noProfile) rodape.push(botao("Preparar este computador", () => enviar("prepare"), "principal"));
-  for (const nome of dados.offers ?? []) rodape.push(acao(nome, { on: "principal", off: "perigo" }[nome]));
+  if (dados.noProfile) rodape.push(Button({ onClick: () => enviar("prepare"), variant: "primary" }, "Preparar este computador"));
+  for (const nome of dados.offers ?? []) rodape.push(acao(nome, dados.state));
   trocar(titulo, conteudo, rodape, resumo);
   tela.className = dados.error ? "" : "fixa";
   if (dados.error) clearTimeout(proxima);
@@ -251,9 +252,9 @@ telas.progress = (dados) => {
 
 telas.confirm = (dados) => {
   clearTimeout(proxima);
-  const desistir = botao("Cancelar", () => enviar("cancel"));
-  trocar("Desligar o ambiente?", [criar("section", { className: "card" }, criar("p", {}, dados.lines.join("\n")))],
-    [desistir, botao("Desligar", () => enviar("confirm"), "perigo")]);
+  const desistir = Button({ onClick: () => enviar("cancel") }, "Cancelar");
+  trocar("Desligar o ambiente?", [Card(criar("p", {}, dados.lines.join("\n")))],
+    [desistir, Button({ onClick: () => enviar("confirm"), variant: "danger" }, "Desligar")]);
   // O Enter cai no Cancelar
   desistir.focus();
 };

@@ -156,6 +156,51 @@
     await dormir(200);
     igual(pedidos, []);
   });
+  await conferir("os botões do topo, do rodapé e das abas pedem a coisa certa", async () => {
+    mostrar({ ...detalhes, sessions: [...detalhes.sessions, { name: "zsh", detail: "terminal" }] });
+    irPara("geral");
+    for (const [texto, kind] of [["Atualizar", "refresh"], [">_ Terminal", "terminal"], ["Configurações", "settings"], ["⏱ " + detalhes.automation, "automation"],
+      ["Pausar", "pause"], ["Desligar ambiente…", "off"], ["Liberar memória", "reclaim"]]) {
+      clicar(texto);
+      igual(pedido(), { kind });
+    }
+    clicar("Ver todas");
+    exigir(!botoes("Ver todas").length, "as outras sessões não apareceram");
+    clicar("Gerenciar →");
+    igual(document.activeElement.id, "aba-conteineres");
+    clicar("Descarregar");
+    igual(pedido(), { kind: "unload", name: detalhes.models[0].name });
+    clicar("Parar servidor");
+    igual(pedido().kind, "unload");
+    clicar("Parar servidor");
+    igual(pedido(), { kind: "server", on: false });
+    mostrar(desligado);
+    irPara("disco");
+    clicar("Compactar disco (.vhdx)");
+    igual(pedido(), { kind: "compact" });
+    mostrar(cenas.pausado);
+    clicar("Retomar");
+    igual(pedido(), { kind: "on" });
+  });
+  await conferir("trocar de perfil: direto com o ambiente desligado, com pergunta se estiver ligado", async () => {
+    const escolher = () => {
+      const lista = document.querySelector("[aria-label='Perfil em uso']");
+      lista.value = detalhes.profiles[1].path;
+      lista.dispatchEvent(new Event("change"));
+      return lista;
+    };
+    mostrar(detalhes);
+    const lista = escolher();
+    igual(pedidos, []);
+    clicar("Cancelar");
+    igual([pedidos, lista.value], [[], detalhes.profiles[0].path]);
+    escolher();
+    clicar("Trocar perfil");
+    igual(pedidos, [{ kind: "profile", path: detalhes.profiles[1].path }]);
+    mostrar(desligado);
+    escolher();
+    igual(pedidos.length, 2);
+  });
   await conferir("sem perfil, oferece preparar o computador", async () => {
     mostrar(semPerfil);
     clicar("Preparar este computador");
