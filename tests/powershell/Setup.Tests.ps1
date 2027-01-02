@@ -1,8 +1,8 @@
 ﻿# Pester 5, em contêiner Linux (tests/run.sh): todo acesso ao Windows é simulado.
 BeforeDiscovery {
     $root = (Resolve-Path "$PSScriptRoot/../..").Path
-    $json = [IO.File]::ReadAllText("$root/tests/perfil-lifecycle.json") | ConvertFrom-Json
-    $lifecycleCases = @($json | ForEach-Object { @{ name = $_.name; valid = $_.valid; lifecycle = $_.lifecycle } })
+    $json = [IO.File]::ReadAllText("$root/tests/perfil-casos.json") | ConvertFrom-Json
+    $profileCases = @($json | ForEach-Object { @{ name = $_.name; valid = $_.valid; case = $_ } })
     $files = @(Get-ChildItem $root -Recurse -Filter *.ps1 | Where-Object { $_.FullName -notmatch 'tests' } | ForEach-Object { @{ File = $_.FullName; Name = $_.Name } })
 }
 BeforeAll {
@@ -13,7 +13,6 @@ BeforeAll {
     function Get-LocalUser { param($Name) } ; function New-LocalUser { param($Name, $Password) }
     function Add-LocalGroupMember { param($SID, $Member) } ; function Get-LocalGroupMember { param($SID) }
     function Get-CimInstance { param($ClassName, $Filter) }
-    . "$RepoRoot/components/windows/lib/common.ps1"; . "$RepoRoot/components/windows/lib/runner.ps1"
     # Na mesma ordem do setup.ps1
     foreach ($m in [regex]::Matches([IO.File]::ReadAllText("$RepoRoot/setup.ps1"), 'foreach \(\$name in ([^)]+)\).*windows\\(\w+)')) {
         foreach ($n in $m.Groups[1].Value -replace "[' ]" -split ',') { . "$RepoRoot/components/windows/$($m.Groups[2].Value)/$n.ps1" }
@@ -23,6 +22,25 @@ BeforeAll {
         param([string]$Kind, [scriptblock]$Edit = {})
         $p = Read-Json "$RepoRoot/config/$Kind.example.json"; $p.windowsUser = 'ana'; & $Edit $p
         $file = Join-Path $TestDrive "$Kind-$([guid]::NewGuid()).json"; $p | ConvertTo-Json -Depth 10 | Set-Content $file; $file
+    }
+    # Um caso de tests/perfil-casos.json: o que tirar e o que pôr no perfil de exemplo, pelo caminho com pontos
+    function Get-Place {
+        param($Root, [string]$Path)
+        $keys = @($Path.Split('.'))
+        for ($i = 0; $i -lt $keys.Count - 1; $i++) { $Root = if ($Root -is [array]) { $Root[[int]$keys[$i]] } else { $Root.($keys[$i]) } }
+        $Root, $keys[-1]
+    }
+    function Edit-Case {
+        param($Root, $Case)
+        if ($Case.PSObject.Properties['remove']) {
+            foreach ($path in $Case.remove) { $at, $key = Get-Place $Root $path; $at.PSObject.Properties.Remove($key) }
+        }
+        if ($Case.PSObject.Properties['set']) {
+            foreach ($item in $Case.set.PSObject.Properties) {
+                $at, $key = Get-Place $Root $item.Name
+                $at | Add-Member -NotePropertyName $key -NotePropertyValue $item.Value -Force
+            }
+        }
     }
     function Start-Run {
         param([string]$Kind, [string]$Mode, [string[]]$Only = @(), [string[]]$Overwrite = @(), [scriptblock]$Edit = {})
@@ -164,23 +182,17 @@ Describe '.wslconfig' {
 }
 Describe 'Perfil' {
     It 'os dois exemplos são válidos' { foreach ($k in 'primary', 'secondary') { { Read-SetupProfile "$RepoRoot/config/$k.example.json" "$RepoRoot/schema/profile.schema.json" } | Should -Not -Throw } }
-    It 'lifecycle: perfil antigo, sem o campo, continua válido' {
-        { Read-SetupProfile (New-TestProfile 'primary' { param($p) $p.PSObject.Properties.Remove('lifecycle') }) "$RepoRoot/schema/profile.schema.json" } | Should -Not -Throw
-    }
-    It 'lifecycle: mesmos casos dos outros validadores (<name>)' -ForEach $lifecycleCases {
-        $value = $lifecycle
-        $f = New-TestProfile 'primary' { param($p) $p.lifecycle = $value }
+    It 'mesmos casos dos outros validadores: <name>' -ForEach $profileCases {
+        $f = New-TestProfile 'primary' { param($p) Edit-Case $p $case }
         $run = { Read-SetupProfile $f "$RepoRoot/schema/profile.schema.json" }
         if ($valid) { $run | Should -Not -Throw } else { $run | Should -Throw '*Perfil inválido*' }
     }
+    It 'diferença conhecida: aqui, um campo com outra caixa passa; o setup do Linux e a CLI o recusam' {
+        $f = New-TestProfile 'primary' { param($p) $p.git.PSObject.Properties.Remove('email'); $p.git | Add-Member Email '' }
+        { Read-SetupProfile $f "$RepoRoot/schema/profile.schema.json" } | Should -Not -Throw
+    }
     It 'recusa: <Why>' -ForEach @(
-        @{ Why = 'porta como texto'; Edit = { param($p) $p.ollama.port = '1' } }
-        @{ Why = 'campo desconhecido'; Edit = { param($p) $p | Add-Member senha x } }
-        @{ Why = 'distro com comando'; Edit = { param($p) $p.wsl.distro = 'a;b' } }
         @{ Why = 'sem a seção wsl, que só o Linux dispensa'; Edit = { param($p) $p.PSObject.Properties.Remove('wsl') } }
-        @{ Why = 'quebra de linha no fim'; Edit = { param($p) $p.wsl.memory = "8GB`n" } }
-        @{ Why = 'variável fora de OLLAMA_*'; Edit = { param($p) $p.ollama.env | Add-Member PATH x } }
-        @{ Why = 'secundário na 11434'; Edit = { param($p) $p.mode = 'secondary' } }
     ) { $f = New-TestProfile 'primary' $Edit; { Read-SetupProfile $f "$RepoRoot/schema/profile.schema.json" } | Should -Throw '*Perfil inválido*' }
 }
 Describe 'Saída do setup do Ubuntu' {

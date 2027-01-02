@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# Node.js pelo nvm, na sua conta. Depende de: packages. Administrador: não.
 check_node() { check_tool node node; }
 install_nvm() {
   git -c advice.detachedHead=false clone -q --depth 1 --branch "v$1" https://github.com/nvm-sh/nvm.git "$HOME/.nvm"

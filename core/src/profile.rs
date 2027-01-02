@@ -1,5 +1,5 @@
 //! Leitura e validação do perfil. As regras vêm de `schema/profile.schema.json`, o mesmo arquivo usado por
-//! `components/linux/lib/profile.py` e `components/windows/lib/common.ps1`.
+//! `components/linux/lib/profile.py` e `components/windows/lib/profile.ps1`.
 
 use crate::Container;
 use regex::Regex;
@@ -234,12 +234,25 @@ mod tests {
         assert!(!errors(&value).is_empty(), "se a seção existe, ela é conferida");
     }
     #[test]
-    fn casos_de_lifecycle_iguais_aos_dos_outros_validadores() {
-        let cases: Vec<Value> = serde_json::from_str(include_str!("../../tests/perfil-lifecycle.json")).unwrap();
-        assert!(cases.len() > 5);
+    fn casos_iguais_aos_dos_outros_validadores() {
+        let cases: Vec<Value> = serde_json::from_str(include_str!("../../tests/perfil-casos.json")).unwrap();
+        assert!(cases.len() > 100);
+        // "git.name": onde está e o nome do campo
+        let place = |path: &str| {
+            let (parent, key) = path.rsplit_once('.').unwrap_or(("", path));
+            let parent = if parent.is_empty() { String::new() } else { format!("/{}", parent.replace('.', "/")) };
+            (parent, key.to_string())
+        };
         for case in cases {
             let mut value = base();
-            value["lifecycle"] = case["lifecycle"].clone();
+            for path in case["remove"].as_array().into_iter().flatten() {
+                let (parent, key) = place(path.as_str().unwrap());
+                value.pointer_mut(&parent).unwrap().as_object_mut().unwrap().remove(&key).unwrap();
+            }
+            for (path, new) in case["set"].as_object().into_iter().flatten() {
+                let (parent, key) = place(path);
+                value.pointer_mut(&parent).unwrap()[key] = new.clone();
+            }
             let errors = errors(&value);
             assert_eq!(errors.is_empty(), case["valid"] == true, "{}: {errors:?}", case["name"]);
         }

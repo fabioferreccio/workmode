@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# Sandbox do Codex, como o perfil pede. Depende de: nada. Administrador: não.
 CODEX_CONFIG="$HOME/.codex/config.toml"
 codex_sandbox() { awk '/^[ \t]*\[/{exit} /^[ \t]*sandbox_mode[ \t]*=/{gsub(/.*=[ \t]*"|".*/,""); print; exit}' "$CODEX_CONFIG" 2>/dev/null; }
 check_codex_config() {

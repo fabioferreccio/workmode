@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# lazygit em ~/.local/bin. Depende de: packages. Administrador: não.
 check_lazygit() {
   local bin v=''
   if bin=$(linux_cmd lazygit); then v=$("$bin" --version 2>/dev/null | grep -oP '(^|, )version=\K[0-9.]+'); fi

@@ -1,4 +1,5 @@
-﻿function Get-SecondaryAccount { param([string]$Name) Get-LocalUser -Name $Name -ErrorAction SilentlyContinue }
+﻿# Contas secundárias do Windows. Depende de: nada. Administrador: sim.
+function Get-SecondaryAccount { param([string]$Name) Get-LocalUser -Name $Name -ErrorAction SilentlyContinue }
 function Test-AccountAdmin {
     param($User)
     @(Get-LocalGroupMember -SID 'S-1-5-32-544' -ErrorAction SilentlyContinue | Where-Object { $_.SID -eq $User.SID }).Count -gt 0

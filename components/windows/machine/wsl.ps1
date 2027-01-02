@@ -1,4 +1,5 @@
-﻿function Test-VirtualMachinePlatform {
+﻿# WSL 2 e o recurso do Windows de que ele precisa. Depende de: nada. Administrador: sim.
+function Test-VirtualMachinePlatform {
     $f = Get-CimInstance Win32_OptionalFeature -Filter "Name='VirtualMachinePlatform'" -ErrorAction SilentlyContinue
     [bool]($f -and $f.InstallState -eq 1)
 }

@@ -1,4 +1,5 @@
-﻿function Test-Distro {
+﻿# Distribuição do perfil no WSL desta conta. Depende de: wsl. Administrador: não.
+function Test-Distro {
     $r = Invoke-Native 'wsl.exe' @('--list', '--quiet')
     $r.Code -eq 0 -and @($r.Output -split '\r?\n' | ForEach-Object { $_.Trim() }) -contains $script:P.wsl.distro
 }

@@ -1,4 +1,5 @@
-﻿# Pasta única de modelos: a conta principal altera; as demais só leem.
+﻿# Pasta única dos modelos do Ollama, que só a conta principal altera. Depende de: nada. Administrador: sim.
+# Pasta única de modelos: a conta principal altera; as demais só leem.
 
 # Contas (SID) com permissão de escrita, fora administradores, sistema e dono dos arquivos.
 function Get-ModelWriters {

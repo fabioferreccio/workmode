@@ -250,7 +250,7 @@ fn argumentos_invalidos_saem_com_um_e_nao_executam() {
 fn perfil_ausente_ou_invalido_sai_com_um() {
     let (code, _, err) = cli(&busy(), "off --yes --profile /nao/existe.json", &mut no_terminal);
     assert!(code == 1 && err.contains("não foi possível ler o perfil"));
-    let invalid = concat!(env!("CARGO_MANIFEST_DIR"), "/../tests/perfil-lifecycle.json");
+    let invalid = concat!(env!("CARGO_MANIFEST_DIR"), "/../tests/perfil-casos.json");
     let (code, _, err) = cli(&busy(), &format!("off --yes --profile {invalid}"), &mut no_terminal);
     assert!(code == 1 && err.contains("perfil inválido"));
 }

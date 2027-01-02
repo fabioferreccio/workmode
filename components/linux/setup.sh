@@ -40,8 +40,14 @@ command -v python3 > /dev/null || { echo "Falta o python3: sudo apt install -y p
 [[ -f $PROFILE_FILE ]] || { echo "Perfil não encontrado: '$PROFILE_FILE'" >&2; exit 1; }
 PROFILE_FILE=$(realpath "$PROFILE_FILE")
 
-# shellcheck source=components/linux/lib/common.sh
-. "$ROOT/lib/common.sh"
+# shellcheck source=components/linux/lib/contract.sh
+. "$ROOT/lib/contract.sh"
+# shellcheck source=components/linux/lib/profile.sh
+. "$ROOT/lib/profile.sh"
+# shellcheck source=components/linux/lib/files.sh
+. "$ROOT/lib/files.sh"
+# shellcheck source=components/linux/lib/install.sh
+. "$ROOT/lib/install.sh"
 if ! errors=$(profile check); then printf 'Perfil inválido:\n%s\n' "$errors" >&2; exit 1; fi
 for name in "${COMPONENTS[@]}"; do
   # shellcheck disable=SC1090

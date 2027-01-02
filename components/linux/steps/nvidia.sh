@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# GPU NVIDIA dentro dos contêineres, se o perfil pedir. Depende de: docker. Administrador: sim.
 has_nvidia_runtime() { jq -e '.runtimes.nvidia' /etc/docker/daemon.json > /dev/null 2>&1; }
 check_nvidia() {
   if [[ $(get linux.gpu) != true ]]; then ok "desligado no perfil"; return; fi

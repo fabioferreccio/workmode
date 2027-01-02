@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# Docker Engine oficial, com o Compose, e o seu usuário no grupo dele. Depende de: packages. Administrador: sim.
 has_docker_ce() { dpkg-query -W -f='${Status}' docker-ce 2>/dev/null | grep -q '^install ok installed$'; }
 check_docker() {
   if ! has_docker_ce; then

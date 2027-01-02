@@ -1,4 +1,5 @@
-﻿function Get-OllamaWanted {
+﻿# Variáveis OLLAMA_* desta conta. Depende de: nada. Administrador: não.
+function Get-OllamaWanted {
     $want = [ordered]@{}
     foreach ($p in $script:P.ollama.env.PSObject.Properties) { $want[$p.Name] = $p.Value }
     if ($script:P.ollama.port -ne 11434) { $want['OLLAMA_HOST'] = "127.0.0.1:$($script:P.ollama.port)" }

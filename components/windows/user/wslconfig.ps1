@@ -1,4 +1,5 @@
-﻿$script:WslConfig = Join-Path $env:USERPROFILE '.wslconfig'
+﻿# Limites do WSL em ~/.wslconfig. Depende de: nada. Administrador: não.
+$script:WslConfig = Join-Path $env:USERPROFILE '.wslconfig'
 # Seções aceitas por chave; a primeira é a da documentação atual, a outra é a antiga, que ainda funciona.
 $script:WslKeys = [ordered]@{
     memory = @('wsl2'); processors = @('wsl2'); swap = @('wsl2')

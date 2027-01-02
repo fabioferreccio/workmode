@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# Codex CLI, pelo npm. Depende de: node. Administrador: não.
 # "codex --version" cria arquivos em ~/.codex/tmp; para só ler, a versão vem do pacote do npm.
 check_codex() {
   local bin dir

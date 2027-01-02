@@ -1,4 +1,5 @@
-﻿# Políticas do Edge valem para todas as contas e mostram "gerenciado pela organização".
+﻿# Políticas de memória do Edge, se o perfil pedir. Depende de: nada. Administrador: sim.
+# Políticas do Edge valem para todas as contas e mostram "gerenciado pela organização".
 $script:EdgeKey = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge'
 function Get-EdgeWanted {
     $e = $script:P.machine.edgePolicies

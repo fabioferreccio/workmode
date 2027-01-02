@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# Bloco do ~/.bashrc: caminhos, nvm, porta do Ollama e pasta inicial. Depende de: nada. Administrador: não.
 # Só entra no bloco o que ainda não existe no resto do ~/.bashrc.
 outside_block() { sed '/^# >>> setup-dev-ia >>>$/,/^# <<< setup-dev-ia <<<$/d' "$HOME/.bashrc" 2>/dev/null | grep -v '^[[:space:]]*#' || true; }
 current_block() { sed -n '/^# >>> setup-dev-ia >>>$/,/^# <<< setup-dev-ia <<<$/p' "$HOME/.bashrc" 2>/dev/null | sed '1d;$d'; }

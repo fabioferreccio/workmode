@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# Antigravity CLI. Depende de: packages. Administrador: não.
 # O instalador oficial só entrega a versão atual (e confere o SHA-512); não dá para fixar outra.
 check_agy() { check_tool agy agy; }
 install_agy() {

@@ -83,14 +83,15 @@ altera o sistema por meio de `change`.
 inclua o nome na lista do `setup.ps1`. Toda alteração fica dentro de `Invoke-Change`.
 
 Nos dois casos:
+- comece com a linha que diz o que ele faz, do que depende e se exige administrador ([exemplo](docs/arquitetura/padroes.md#scripts));
 - rodar duas vezes não pode gerar mudança na segunda;
 - configuração existente e diferente é `divergente` e só muda com autorização e backup;
-- atualize [perfil e componentes](docs/referencia/perfil-e-componentes.md); o teste de documentação cobra isso.
+- atualize [perfil e componentes](docs/referencia/perfil-e-componentes.md); o `tests/componentes.py` cobra isso.
 
 ## Código
 - PowerShell compatível com a versão 5.1, em UTF-8 com BOM e CRLF. O `.gitattributes` cuida do CRLF, não do BOM.
 - Rust formatado com `cargo fmt` e sem aviso do `clippy`. Toda alteração no sistema é uma `Action` do plano.
-- Regra nova no perfil: mude o esquema e inclua casos em `tests/`, para os três validadores. Se usar uma palavra de JSON
+- Regra nova no perfil: mude o esquema e inclua casos em `tests/perfil-casos.json`, que valem para os três validadores. Se usar uma palavra de JSON
   Schema ainda não suportada, implemente-a nos três.
 - Bash aprovado pelo shellcheck. Python só com a biblioteca padrão.
 - Simplicidade primeiro: sem dependência ou camada nova sem uso imediato.
