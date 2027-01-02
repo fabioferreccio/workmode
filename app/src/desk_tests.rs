@@ -57,6 +57,7 @@ impl Screen for FakeScreen {
 }
 
 struct World {
+    terminals: usize,
     snapshot: Snapshot,
     usage: Usage,
     fails: bool,
@@ -100,6 +101,11 @@ impl Platform for Fake {
     }
     fn processor_used(&self) -> Result<Duration, String> {
         Ok(self.0.lock().unwrap().processor)
+    }
+    fn open_terminal(&self) -> Result<(), String> {
+        let mut world = self.0.lock().unwrap();
+        world.terminals += 1;
+        if world.terminals == 1 { Ok(()) } else { Err("nenhum abriu".into()) }
     }
     fn lock(&self) -> Result<Lock, String> {
         if self.0.lock().unwrap().locked { Err("outra operação em andamento".into()) } else { Ok(Box::new(())) }
@@ -187,6 +193,7 @@ fn setup(distro: Distro) -> Setup {
         done: vec![],
         fails_at: None,
         entered: 0,
+        terminals: 0,
         glances: 0,
         keyboard: Duration::ZERO,
         processor: Duration::ZERO,
@@ -223,6 +230,7 @@ fn mostra_estado_e_memoria_entrando_na_distro_uma_vez() {
             notes: vec!["nada mantém a distro Ubuntu ligada: ela pode parar ao fechar o último terminal; ligar o ambiente resolve".into()],
             offers: &[Command::Pause, Command::Off],
             ready: true,
+            terminal: true,
             busy: false,
         }
     );
@@ -294,6 +302,7 @@ fn cancelar_no_primeiro_uso_deixa_a_bandeja_esperando_um_perfil() {
             notes: vec![],
             offers: &[],
             ready: false,
+            terminal: false,
             busy: false,
         }
     );
@@ -717,4 +726,22 @@ fn automacao_desligada_ambiente_desligado_ou_ocupado_nao_faz_nada() {
     tray.world.lock().unwrap().locked = false;
     pass(&mut tray, 1, false);
     assert!(!tray.done().is_empty());
+}
+#[test]
+fn terminal_so_abre_com_o_ambiente_ligado_e_so_fala_se_falhar() {
+    let mut tray = with_profile(Distro::Running);
+    tray.desk.start();
+    assert!(tray.menu().terminal);
+    tray.desk.click(Click::Terminal);
+    assert!(tray.seen.borrow().told.is_empty());
+    tray.desk.click(Click::Terminal);
+    assert!(tray.told().contains("nenhum abriu"));
+    for (distro, shown) in [(Distro::Stopped, false), (Distro::Native, true)] {
+        let mut tray = with_profile(distro);
+        if distro == Distro::Native {
+            tray.world.lock().unwrap().usage.containers_mb = Some(0);
+        }
+        tray.desk.start();
+        assert_eq!(tray.menu().terminal, shown, "{distro:?}");
+    }
 }

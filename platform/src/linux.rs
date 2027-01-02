@@ -29,6 +29,16 @@ const KEYBOARD: [&str; 9] = [
 const OLLAMA: &str = "ollama.service";
 const NO_SERVICE: &str = "o Ollama foi aberto à mão, sem um serviço do systemd, e o Workmode não cuida dele";
 
+/// Os que falam com um processo já aberto não herdam a pasta de trabalho: recebem a pasta por opção.
+const TERMINALS: [(&str, &[&str]); 6] = [
+    ("ptyxis", &["--new-window", "--working-directory={}"]),
+    ("gnome-terminal", &["--working-directory={}"]),
+    ("kgx", &["--working-directory={}"]),
+    ("konsole", &["--workdir", "{}"]),
+    ("xfce4-terminal", &["--working-directory={}"]),
+    ("xterm", &[]),
+];
+
 struct Service {
     /// Da conta, com "--user". Os outros são do sistema.
     user: bool,
@@ -309,6 +319,26 @@ impl<S: System> Platform for Linux<S> {
 
     fn loaded(&self) -> Vec<Loaded> {
         common::loaded(&self.system, self.profile.ollama.port)
+    }
+
+    /// O terminal padrão do sistema e, sem um definido, o primeiro que existir.
+    fn open_terminal(&self) -> Result<(), String> {
+        let folder = self.text(&["sh", "-c", common::PROJECTS], QUERY_LIMIT)?;
+        let folder = folder.trim();
+        let chosen = self.text(&["readlink", "-f", "/usr/bin/x-terminal-emulator"], QUERY_LIMIT).unwrap_or_default();
+        let chosen = chosen.trim();
+        let name = chosen.rsplit('/').next().unwrap_or_default().trim_end_matches(".wrapper");
+        let known = TERMINALS.iter().find(|(terminal, _)| *terminal == name);
+        // Um que não está na lista recebe só a pasta de trabalho
+        let first = known.copied().or((!chosen.is_empty()).then_some((chosen, &[][..])));
+        for (terminal, args) in first.into_iter().chain(TERMINALS) {
+            let args: Vec<_> = args.iter().map(|arg| arg.replace("{}", folder)).collect();
+            let args: Vec<_> = args.iter().map(String::as_str).collect();
+            if self.system.launch(terminal, &args, Some(folder), false).is_ok() {
+                return Ok(());
+            }
+        }
+        Err("nenhum terminal conhecido abriu. Instale um, como o gnome-terminal".into())
     }
 
     fn server(&self) -> Result<Option<Server>, String> {

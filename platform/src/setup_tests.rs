@@ -37,6 +37,9 @@ impl System for Fake {
         self.calls.borrow_mut().push(format!("[janela {window}] {program} {}", args.join(" ")));
         Ok(0)
     }
+    fn launch(&self, program: &str, _: &[&str], _: Option<&str>, _: bool) -> Result<(), String> {
+        panic!("{program}: preparar não abre outro terminal")
+    }
     fn ollama(&self, _: u16, _: &str, _: &str, _: &str) -> Result<Option<String>, String> {
         Ok(self.ollama.map(String::from))
     }

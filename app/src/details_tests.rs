@@ -66,6 +66,9 @@ impl Platform for Fake {
         let running = !self.0.lock().unwrap().done.contains(&Action::StopServer);
         Ok(Some(Server { running, ..Server::default() }))
     }
+    fn open_terminal(&self) -> Result<(), String> {
+        if self.0.lock().unwrap().left > 0 { Err("nenhum abriu".into()) } else { Ok(()) }
+    }
     fn compact(&mut self) -> Result<(), String> {
         self.0.lock().unwrap().small = true;
         Ok(())
@@ -428,4 +431,13 @@ fn trocar_de_perfil_diz_o_resultado_e_um_arquivo_ruim_nao_vale() {
     assert!(seen.world.lock().unwrap().done.is_empty(), "trocar não liga nem desliga nada");
     let seen = play(world(busy()), Some(PROFILE), &["settings", "automation"]);
     assert_eq!(seen.started, [SETTINGS, AUTOMATION]);
+}
+#[test]
+fn terminal_abre_de_detalhes_e_a_falha_aparece_na_janela() {
+    let seen = play(world(busy()), Some(PROFILE), &["terminal"]);
+    assert!(seen.screens[0]["terminal"] == true && seen.screens[1]["result"].is_null() && seen.started.is_empty());
+    let seen = play(World { left: 1, ..world(busy()) }, Some(PROFILE), &["terminal"]);
+    assert!(seen.screens[1]["result"]["text"].as_str().unwrap().contains("nenhum abriu"));
+    let off = world(Snapshot { distro: Distro::Stopped, held: false, ..empty() });
+    assert_eq!(play(off, Some(PROFILE), &[]).screens[0]["terminal"], false, "abrir ligaria a distro");
 }

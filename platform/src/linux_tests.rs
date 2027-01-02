@@ -33,6 +33,8 @@ struct Machine {
     sudo: bool,
     /// Modelo que está no meio de uma resposta.
     answering: bool,
+    terminals: Vec<&'static str>,
+    default_terminal: &'static str,
     /// O Ollama como serviço: da conta (`true`) ou do sistema, e se inicia sozinho.
     unit: Option<(bool, bool)>,
     calls: Vec<String>,
@@ -132,6 +134,8 @@ impl System for Fake {
                 }
                 ok("")
             }
+            ["sh", "-c", common::PROJECTS] => ok("/casa/projetos\n"),
+            ["readlink", ..] => ok(machine.default_terminal),
             ["systemctl", "--user", "show", OLLAMA, _] => ok(machine.unit(true)),
             ["systemctl", "show", OLLAMA, _] => ok(machine.unit(false)),
             ["sudo", "-n", "systemctl", verb, OLLAMA] if machine.sudo => {
@@ -174,6 +178,11 @@ impl System for Fake {
     }
     fn show(&self, program: &str, _: &[&str], _: bool) -> Result<i32, String> {
         panic!("{program}: ligar e desligar não abrem terminal")
+    }
+    fn launch(&self, program: &str, args: &[&str], folder: Option<&str>, _: bool) -> Result<(), String> {
+        let mut machine = self.0.borrow_mut();
+        machine.calls.push(format!("abrir {program} {} {}", args.join("|"), folder.unwrap()));
+        if machine.terminals.contains(&program) { Ok(()) } else { Err("não existe".into()) }
     }
     fn ollama(&self, _: u16, method: &str, path: &str, _: &str) -> Result<Option<String>, String> {
         let mut machine = self.0.borrow_mut();
@@ -234,6 +243,8 @@ fn machine() -> Machine {
         sudo: false,
         answering: false,
         unit: None,
+        terminals: vec![],
+        default_terminal: "",
         calls: vec![],
         clock: Duration::ZERO,
     }
@@ -662,4 +673,21 @@ fn ollama_sem_servico_so_e_mostrado() {
     shared.borrow_mut().ollama = Some(MODEL.into());
     assert!(linux.server().unwrap().unwrap().running);
     assert!(ollama::control(&mut linux, true).unwrap_err().contains("aberto à mão"));
+}
+#[test]
+fn terminal_padrao_abre_na_pasta_dos_projetos() {
+    let opened = |default_terminal, terminals: &[&'static str]| {
+        let (linux, shared) = start(Machine { default_terminal, terminals: terminals.to_vec(), ..machine() });
+        let result = linux.open_terminal();
+        let last = shared.borrow().calls.last().unwrap().clone();
+        (result, last)
+    };
+    let all = ["ptyxis", "gnome-terminal", "/usr/bin/foot", "xterm"];
+    let folder = "--working-directory=/casa/projetos /casa/projetos";
+    assert_eq!(opened("/usr/bin/gnome-terminal.wrapper\n", &all).1, format!("abrir gnome-terminal {folder}"));
+    assert_eq!(opened("/usr/bin/foot\n", &all).1, "abrir /usr/bin/foot  /casa/projetos");
+    // Sem um padrão, ou com um que sumiu
+    assert_eq!(opened("", &all).1, format!("abrir ptyxis --new-window|{folder}"));
+    assert_eq!(opened("/usr/bin/sumiu\n", &["xterm"]).1, "abrir xterm  /casa/projetos");
+    assert!(opened("", &[]).0.unwrap_err().contains("Instale um"));
 }

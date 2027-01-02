@@ -86,6 +86,10 @@ pub trait Platform {
     fn server(&self) -> Result<Option<Server>, String> {
         Ok(None)
     }
+    /// Abre o terminal da pessoa na pasta dos projetos, sem esperar. Recusa com a distro desligada: abrir a ligaria.
+    fn open_terminal(&self) -> Result<(), String> {
+        Err("não há como abrir um terminal aqui".into())
+    }
     /// O disco virtual da distro, sem ligá-la. `None` no Linux nativo.
     fn disk(&self) -> Result<Option<Disk>, String> {
         Ok(None)

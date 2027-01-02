@@ -92,6 +92,7 @@ impl System for Fake {
                     ["cat", "/proc/meminfo"] => {
                         ok("Buffers: 0 kB\nCached: 2048000 kB\nSReclaimable: 0 kB\nShmem: 1024000 kB\n")
                     }
+                    ["sh", "-c", common::PROJECTS] => ok("/home/ana/a;b\n"),
                     ["sync"] => ok(""),
                     ["docker", "stats", ..] => ok("db|1.5GiB / 15GiB\n"),
                     ["ps", ..] if machine.clock < machine.held_at => ok(IDLE),
@@ -191,6 +192,11 @@ impl System for Fake {
     }
     fn show(&self, program: &str, _: &[&str], _: bool) -> Result<i32, String> {
         panic!("{program}: ligar e desligar não abrem terminal")
+    }
+    fn launch(&self, program: &str, args: &[&str], folder: Option<&str>, own_window: bool) -> Result<(), String> {
+        let mut machine = self.0.borrow_mut();
+        machine.calls.push(format!("abrir {program} {} {folder:?} {own_window}", args.join("|")));
+        if machine.fails_on == program { Err("não existe".into()) } else { Ok(()) }
     }
     fn ollama(&self, port: u16, method: &str, path: &str, body: &str) -> Result<Option<String>, String> {
         let mut machine = self.0.borrow_mut();
@@ -808,4 +814,18 @@ fn inicio_automatico_e_processos_de_verdade() {
     run(
         r"Get-Process ping | Stop-Process; Remove-Item -Recurse $folder; Remove-Item $link; Remove-ItemProperty $run 'Outro'",
     );
+}
+#[test]
+fn terminal_abre_na_distro_ligada_e_nunca_a_liga() {
+    let (windows, shared) = start(machine());
+    assert!(windows.open_terminal().unwrap_err().contains("desligada"));
+    assert!(shared.borrow().running.is_empty() && !shared.borrow().calls.iter().any(|call| call.contains("-d ")));
+
+    let (windows, shared) = start(Machine { running: vec!["Ubuntu"], ..machine() });
+    windows.open_terminal().unwrap();
+    let last = || shared.borrow().calls.last().unwrap().clone();
+    assert_eq!(last(), r"abrir wt.exe new-tab|wsl.exe|-d|Ubuntu|--cd|/home/ana/a\;b None false");
+    shared.borrow_mut().fails_on = "wt.exe";
+    windows.open_terminal().unwrap();
+    assert_eq!(last(), "abrir wsl.exe -d|Ubuntu|--cd|/home/ana/a;b None true");
 }

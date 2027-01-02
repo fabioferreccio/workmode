@@ -8,6 +8,8 @@ use workmode_core::reclaim::Answer;
 use workmode_core::{Ended, Gpu, Loaded, gpu};
 
 /// Para consultas. Só passa disso o que travou.
+/// A pasta que o setup cria ou, sem ela, a pasta pessoal.
+pub const PROJECTS: &str = "cd \"$HOME/projetos\" 2>/dev/null || cd; pwd";
 pub const QUERY_LIMIT: Duration = Duration::from_secs(30);
 
 /// Para o Docker e os serviços ficarem prontos. O primeiro `on` pode baixar imagens.

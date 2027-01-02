@@ -52,6 +52,8 @@ pub struct Menu {
     pub offers: &'static [Command],
     /// Há um perfil válido: sem ele, não há o que consultar.
     pub ready: bool,
+    /// Dá para abrir um terminal sem ligar nada.
+    pub terminal: bool,
     /// Há uma operação em andamento: nada pode ser clicado, nem "Sair".
     pub busy: bool,
 }
@@ -72,6 +74,7 @@ pub trait Screen {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Click {
     Run(Command),
+    Terminal,
     Details,
     Settings,
     Prepare,
@@ -202,6 +205,11 @@ impl<S: Screen> Desk<S> {
                     self.screen.tell(&text);
                 }
             }
+            Click::Terminal => {
+                if let Err(error) = self.open_terminal() {
+                    self.screen.tell(&format!("Não foi possível abrir o terminal: {error}."));
+                }
+            }
             Click::Details => self.screen.open(DETAILS),
             Click::Settings => self.screen.open(SETTINGS),
             Click::Prepare => self.screen.open(PREPARE),
@@ -233,6 +241,7 @@ impl<S: Screen> Desk<S> {
                     notes: problem.into_iter().collect(),
                     offers: &[],
                     ready: false,
+                    terminal: false,
                     busy: false,
                 }
             }
@@ -244,6 +253,8 @@ impl<S: Screen> Desk<S> {
                         notes: view.notes,
                         offers: view.state.offers(),
                         ready: true,
+                        // No Linux nativo não há distro para acordar
+                        terminal: view.state != State::Off || view.usage.containers_mb.is_some(),
                         busy: false,
                     },
                     Err(error) => Menu {
@@ -253,6 +264,7 @@ impl<S: Screen> Desk<S> {
                         // Sem saber o estado, nenhuma some: quem recusa o que não cabe é o `core`
                         offers: &[Command::On, Command::Pause, Command::Off],
                         ready: true,
+                        terminal: false,
                         busy: false,
                     },
                 }
@@ -275,9 +287,15 @@ impl<S: Screen> Desk<S> {
         operation::run(command, platform.as_mut(), &profile, LIMIT, self)
     }
 
+    fn open_terminal(&self) -> Result<(), String> {
+        let profile = self.profile().map_err(|problem| problem.unwrap_or_else(|| "escolha um perfil".into()))?;
+        self.platform(&profile)?.open_terminal()
+    }
+
     fn show_busy(&mut self, headline: String) {
-        let (face, offers) = self.shown.as_ref().map_or((Face::Off, &[][..]), |menu| (menu.face, menu.offers));
-        self.show(Menu { face, headline, notes: vec![], offers, ready: true, busy: true });
+        let before = self.shown.as_ref().map(|menu| (menu.face, menu.offers, menu.terminal));
+        let (face, offers, terminal) = before.unwrap_or((Face::Off, &[], false));
+        self.show(Menu { face, headline, notes: vec![], offers, ready: true, terminal, busy: true });
     }
 
     /// Para quando não há onde mostrar o ícone: explica e, já que a pessoa abriu o Workmode, mostra o estado.
