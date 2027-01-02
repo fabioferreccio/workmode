@@ -9,7 +9,9 @@ use std::sync::{Arc, Mutex, mpsc};
 use workmode_core::automation::routine::{Automation, Daily, Idle};
 use workmode_core::memory::reclaim::{Answer, Step};
 use workmode_core::{Action, Container, Distro, Glance, Lock, Session, SessionKind, Snapshot};
-use workmode_core::{Activity, Environment, Launcher, MemoryProbe, MemoryReclaimer, Programs, VirtualDisk};
+use workmode_core::{
+    Activity, Environment, Launcher, MemoryProbe, MemoryReclaimer, Programs, Repositories, VirtualDisk,
+};
 use workmode_core::{Folder, Tool};
 
 const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../config/primary.example.json");
@@ -142,6 +144,7 @@ impl Activity for Fake {
     }
 }
 impl VirtualDisk for Fake {}
+impl Repositories for Fake {}
 impl Launcher for Fake {
     fn open(&self, folder: &Folder, tool: Tool) -> Result<(), String> {
         assert_eq!((folder.path(), tool), ("", Tool::Terminal));

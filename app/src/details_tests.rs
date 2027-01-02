@@ -12,7 +12,9 @@ use std::sync::{Arc, Mutex};
 use workmode_core::memory::programs::{Ended, Program, Way};
 use workmode_core::memory::reclaim::{Answer, Step};
 use workmode_core::{Action, Container, Glance, Gpu, Lock, Session};
-use workmode_core::{Activity, Environment, Launcher, MemoryProbe, MemoryReclaimer, Programs, VirtualDisk};
+use workmode_core::{
+    Activity, Environment, Launcher, MemoryProbe, MemoryReclaimer, Programs, Repositories, VirtualDisk,
+};
 use workmode_core::{Folder, Tool};
 
 const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../config/primary.example.json");
@@ -134,6 +136,7 @@ impl VirtualDisk for Fake {
         Ok(())
     }
 }
+impl Repositories for Fake {}
 impl Launcher for Fake {
     fn open(&self, folder: &Folder, tool: Tool) -> Result<(), String> {
         assert_eq!((folder.path(), tool), ("", Tool::Terminal));

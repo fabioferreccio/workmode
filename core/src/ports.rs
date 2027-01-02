@@ -7,6 +7,7 @@ use crate::memory::gpu::{Gpu, Loaded};
 use crate::memory::programs::{Ended, Place, Program};
 use crate::memory::ranking::Ranking;
 use crate::memory::reclaim;
+use crate::projects::Projects;
 use crate::projects::folder::{Folder, Tool};
 use crate::{Action, Glance, Snapshot, Usage};
 use std::time::Duration;
@@ -110,10 +111,22 @@ pub trait Launcher {
     }
 }
 
+/// Os repositórios Git da pessoa.
+pub trait Repositories {
+    /// Acha e lê todos os de `~/projetos`, sem alterar nenhum e sem usar a rede. O que não der para ler vem com o motivo. Recusa com a distro
+    /// desligada: ler a ligaria.
+    fn repositories(&self) -> Result<Projects, String> {
+        Err("não há como ler os projetos aqui".into())
+    }
+}
+
 /// Um sistema inteiro: todas as portas. Para quem usa várias ao mesmo tempo, como o ciclo e as janelas.
-pub trait Platform: Environment + MemoryProbe + MemoryReclaimer + Programs + Activity + VirtualDisk + Launcher {}
+pub trait Platform:
+    Environment + MemoryProbe + MemoryReclaimer + Programs + Activity + VirtualDisk + Launcher + Repositories
+{
+}
 
 impl<T> Platform for T where
-    T: Environment + MemoryProbe + MemoryReclaimer + Programs + Activity + VirtualDisk + Launcher
+    T: Environment + MemoryProbe + MemoryReclaimer + Programs + Activity + VirtualDisk + Launcher + Repositories
 {
 }

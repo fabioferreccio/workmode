@@ -4,6 +4,7 @@ use crate::environment::cycle::{Memory, Prepared};
 use crate::environment::plan::count;
 use crate::memory::reclaim::{Outcome, Reclaimed, Status, Step};
 use crate::preparation::setup::{End, Found, Item, Report, shown};
+use crate::projects::{GitState, Head, Project, Projects};
 use crate::{Action, Command, Compacted, Disk, Distro, Heavy, Profile, Ranking, Snapshot, State, Usage, Vram};
 
 pub const NOTHING: &str = "Nada a fazer.";
@@ -54,6 +55,52 @@ pub fn ranking(ranking: &Ranking, native: bool) -> Vec<String> {
     lines.extend(ranking.cache_mb.map(|mb| format!("Cache do Linux que pode ser liberado: cerca de {mb} MB")));
     lines.extend(ranking.problems.iter().map(|problem| attention(problem)));
     lines
+}
+
+/// Os projetos, por área, com o que pede atenção primeiro.
+pub fn projects(all: &Projects) -> Vec<String> {
+    let list = &all.projects;
+    if list.is_empty() {
+        return vec!["Nenhum repositório Git em ~/projetos.".into()];
+    }
+    let head = |project: &Project| match &project.state {
+        GitState::Read { head: Head::Branch(name), .. } => name.clone(),
+        GitState::Read { head: Head::Commit(id), .. } => format!("commit solto {id}"),
+        GitState::Unreadable { .. } => "-".into(),
+    };
+    let widest = |text: &dyn Fn(&Project) -> usize| list.iter().map(text).max().unwrap_or_default().min(40);
+    let (names, heads) = (widest(&|p| p.name.chars().count()), widest(&|p| head(p).chars().count()));
+    let mut lines = vec![];
+    for (index, project) in list.iter().enumerate() {
+        if index == 0 || list[index - 1].area != project.area {
+            lines.push(if project.area.is_empty() { "Fora das áreas:".into() } else { format!("{}:", project.area) });
+        }
+        lines.push(format!("  {:names$}  {:heads$}  {}", project.name, head(project), git_state(&project.state)));
+    }
+    if !all.lazygit {
+        lines.push(attention("o lazygit não está instalado no ambiente"));
+    }
+    lines
+}
+
+pub fn git_state(state: &GitState) -> String {
+    let changes = match state {
+        GitState::Read { changes, .. } if changes.any() => changes,
+        GitState::Read { .. } => return "sem alterações".into(),
+        GitState::Unreadable { reason } => return format!("não foi possível ler: {reason}"),
+    };
+    let some = |number, one: &str, many: &str| match number {
+        0 => None,
+        1 => Some(format!("1 {one}")),
+        _ => Some(format!("{number} {many}")),
+    };
+    let parts = [
+        some(changes.conflicts, "em conflito", "em conflito"),
+        some(changes.staged, "preparado", "preparados"),
+        some(changes.modified, "alterado", "alterados"),
+        some(changes.untracked, "novo", "novos"),
+    ];
+    parts.into_iter().flatten().collect::<Vec<_>>().join(", ")
 }
 
 /// "42,8 GB"; abaixo de 1 GB, em MB.

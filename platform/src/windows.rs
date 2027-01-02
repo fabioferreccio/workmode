@@ -10,7 +10,9 @@ use workmode_core::{
     Action, Container, Disk, Distro, Ended, Glance, Gpu, Loaded, Lock, Place, Profile, Program, Ranking, Server,
     Snapshot, Usage, Way,
 };
-use workmode_core::{Activity, Environment, Launcher, MemoryProbe, MemoryReclaimer, Programs, VirtualDisk};
+use workmode_core::{
+    Activity, Environment, Launcher, MemoryProbe, MemoryReclaimer, Programs, Projects, Repositories, VirtualDisk,
+};
 use workmode_core::{Folder, Tool};
 
 /// Para a distro ficar pronta.
@@ -174,6 +176,10 @@ impl<S: System> Windows<S> {
     fn running(&self) -> Result<Vec<String>, String> {
         // Sem nenhuma ligada, o wsl.exe responde só um aviso, e o código de saída não é documentado
         Ok(inventory::parse_distros(&self.wsl(&["--list", "--running", "--quiet"])?.stdout))
+    }
+
+    fn stopped(&self) -> String {
+        format!("a distro {} está desligada. Ligue o ambiente antes", self.distro)
     }
 
     fn is_ours(&self, name: &str) -> bool {
@@ -531,12 +537,22 @@ impl<S: System> VirtualDisk for Windows<S> {
         }
     }
 }
+impl<S: System> Repositories for Windows<S> {
+    /// Entra na distro uma vez só, para todos.
+    fn repositories(&self) -> Result<Projects, String> {
+        if !self.running()?.contains(&self.distro) {
+            return Err(self.stopped());
+        }
+        common::projects(&self.exec(&["sh", "-c", common::LIST, "sh", common::READ], common::PROJECTS_LIMIT)?)
+    }
+}
+
 impl<S: System> Launcher for Windows<S> {
     /// No Terminal do Windows ou, sem ele, em uma janela do próprio WSL.
     fn open(&self, folder: &Folder, tool: Tool) -> Result<(), String> {
         let _lock = self.lock()?;
         if !self.running()?.contains(&self.distro) {
-            return Err(format!("a distro {} está desligada. Ligue o ambiente antes", self.distro));
+            return Err(self.stopped());
         }
         let answer = self.exec(&["sh", "-c", common::LOCATE, "sh", &tool.to_string(), folder.path()], QUERY_LIMIT)?;
         let folder = common::located(&answer, tool)?;

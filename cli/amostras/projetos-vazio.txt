@@ -1,0 +1,8 @@
+$ workmode projects
+[saída 0]
+Nenhum repositório Git em ~/projetos.
+
+$ workmode projects --json
+[saída 0]
+{"result":"done","projects":[],"lazygit":false}
+

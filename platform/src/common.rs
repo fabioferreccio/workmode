@@ -3,10 +3,11 @@
 use crate::system::{Output, System, Trouble};
 use serde_json::Value;
 use std::time::Duration;
-use workmode_core::Tool;
 use workmode_core::memory::ranking::Resident;
 use workmode_core::memory::reclaim::Answer;
+use workmode_core::projects::git;
 use workmode_core::{Ended, Gpu, Loaded, memory::gpu};
+use workmode_core::{Projects, Tool};
 
 /// Recebe a ferramenta e a pasta, e responde onde ela fica. Um link que sai de `~/projetos` é recusado, com 3; a ferramenta que falta, com 4.
 /// Sem `~/projetos`, a raiz é a pasta pessoal. A pasta vem por último: o `wsl.exe` pode perder um argumento vazio.
@@ -19,6 +20,43 @@ fi
 PATH="$PATH:$HOME/.local/bin"
 [ "$1" = terminal ] || command -v "$1" > /dev/null || exit 4
 pwd"#;
+
+/// Acha os repositórios de `~/projetos`, até três pastas abaixo, e lê vários ao mesmo tempo com [`READ`], que recebe como argumento. Não entra em
+/// repositório, pasta escondida nem link. Nome com caractere de controle fica de fora: ele confundiria as linhas da resposta.
+pub const LIST: &str = r#"cd "$HOME/projetos" 2>/dev/null && cd "$(pwd -P)" || exit 3
+command -v git > /dev/null || exit 4
+PATH="$PATH:$HOME/.local/bin"
+command -v lazygit > /dev/null && echo lazygit
+find . -mindepth 1 -maxdepth 3 \( -name '.*' -o -name node_modules -o -name '*[[:cntrl:]]*' \) -prune \
+  -o -type d -exec test -e '{}/.git' \; -print0 -prune 2>/dev/null | xargs -0 -r -n 1 -P 4 sh -c "$1" sh
+exit 0"#;
+
+/// Lê um projeto: só consulta, e a resposta sai sem os nomes dos arquivos. Sem a trava opcional, não disputa o índice com quem está no projeto
+/// nem roda o gancho dele; sem o `fsmonitor`, não inicia o programa configurado ali; e não busca na rede o que falta em um clone parcial. Filtro
+/// configurado no repositório roda, como em todo `git status`. Um submódulo só conta se estiver em outro commit. A trava na pasta é só para as
+/// respostas não se misturarem.
+pub const READ: &str = r#"folder=${1#./}
+out=$(GIT_CEILING_DIRECTORIES=$(dirname "$PWD/$folder") GIT_NO_LAZY_FETCH=1 LC_ALL=C timeout -k 1 5 \
+  git --no-optional-locks -c core.fsmonitor=false -C "$folder" status --porcelain=v2 --branch --no-ahead-behind \
+  --untracked-files=normal --ignore-submodules=dirty 2>&1)
+code=$?
+lines=$(printf '%s\n' "$out" | LC_ALL=C sed -n '/^# branch\.\(oid\|head\) /p
+s/^\([12u] ..\) .*/\1/p
+s/^? .*/?/p
+s/^fatal: detected dubious.*/!owner/p')
+( flock 9; printf '= %s %s\n%s\n' "$code" "$folder" "$lines" ) 9< ."#;
+
+/// Muitos projetos em um disco lento. Cada um já tem o limite dele.
+pub const PROJECTS_LIMIT: Duration = Duration::from_secs(60);
+
+pub fn projects(output: &Output) -> Result<Projects, String> {
+    match output.code {
+        0 => Ok(git::parse(&String::from_utf8_lossy(&output.stdout))),
+        3 => Err("a pasta ~/projetos não existe no ambiente".into()),
+        4 => Err("o Git não está instalado no ambiente. Instale-o em \"Preparar este computador\"".into()),
+        _ => Err(reason(output)),
+    }
+}
 
 /// Pelo shell da pessoa: o lazygit chama o Git, e os ganchos dele podem precisar do que o `~/.bashrc` prepara. Sem aspas nem `;`, que o
 /// Terminal do Windows interpretaria.

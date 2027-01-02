@@ -5,12 +5,19 @@ use serde_json::Value;
 use std::cell::RefCell;
 use std::rc::Rc;
 use workmode_core::memory::reclaim::Answer;
+use workmode_core::projects::git;
 use workmode_core::{Action, Container, Ended, Glance, Gpu, Heavy, Loaded, Lock, Program, Session, SessionKind, Way};
-use workmode_core::{Activity, Environment, Launcher, MemoryProbe, MemoryReclaimer, Programs, VirtualDisk};
+use workmode_core::{
+    Activity, Environment, Launcher, MemoryProbe, MemoryReclaimer, Programs, Repositories, VirtualDisk,
+};
+use workmode_core::{Folder, Tool};
 
 const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../config/primary.example.json");
 
 struct World {
+    /// A resposta do sistema, como [`git::parse`] a recebe.
+    repositories: &'static str,
+    opened: Vec<String>,
     snapshot: Snapshot,
     available_mb: u64,
     done: Vec<Action>,
@@ -142,7 +149,21 @@ impl VirtualDisk for Fake {
         Ok(())
     }
 }
-impl Launcher for Fake {}
+impl Repositories for Fake {
+    fn repositories(&self) -> Result<Projects, String> {
+        let world = self.0.borrow();
+        if world.snapshot.distro == Distro::Stopped {
+            return Err("a distro Ubuntu está desligada. Ligue o ambiente antes".into());
+        }
+        Ok(git::parse(world.repositories))
+    }
+}
+impl Launcher for Fake {
+    fn open(&self, folder: &Folder, tool: Tool) -> Result<(), String> {
+        self.0.borrow_mut().opened.push(format!("{tool} {}", folder.path()));
+        Ok(())
+    }
+}
 
 fn world(distro: Distro) -> Rc<RefCell<World>> {
     let snapshot = Snapshot {
@@ -157,6 +178,8 @@ fn world(distro: Distro) -> Rc<RefCell<World>> {
         server: None,
     };
     Rc::new(RefCell::new(World {
+        repositories: "",
+        opened: vec![],
         snapshot,
         programs: vec![],
         stubborn: 0,
@@ -621,6 +644,44 @@ fn amostras_de_uma_coisa_so() {
     ];
     sample_both("uma-coisa-so", full, &commands);
 }
+/// Só nomes inventados.
+const REPOSITORIES: &str = "lazygit\n\
+    = 0 pessoal/site\n# branch.oid 1a2b3c4d5e6f\n# branch.head main\n\
+    = 0 pessoal/notas\n# branch.oid 1a2b3c4d5e6f\n# branch.head feat/busca\n1 .M\n1 M.\n1 .M\n?\n\
+    = 0 trabalho/cliente-a/loja\n# branch.oid 1a2b3c4d5e6f\n# branch.head fix/login\nu UU\nu AA\n\
+    = 0 trabalho/cliente-b/site\n# branch.oid 1a2b3c4d5e6f\n# branch.head (detached)\n\
+    = 124 sandbox/lento\n\
+    = 0 rascunho\n# branch.oid (initial)\n# branch.head main\n";
+fn with_projects() -> Rc<RefCell<World>> {
+    let world = full();
+    world.borrow_mut().repositories = REPOSITORIES;
+    world
+}
+#[test]
+fn amostras_dos_projetos() {
+    let commands = [
+        "projects",
+        "lazygit pessoal/site",
+        "lazygit notas",
+        "terminal trabalho/cliente-a/loja",
+        "lazygit site",
+        "lazygit nada",
+        "terminal ../fora",
+        "lazygit notas --dry-run",
+    ];
+    sample_both("projetos", with_projects, &commands);
+    sample_both("projetos-vazio", full, &["projects"]);
+    sample_both("projetos-desligado", || world(Distro::Stopped), &["projects", "lazygit site"]);
+}
+#[test]
+fn abrir_um_projeto_so_abre_o_pedido() {
+    let world = with_projects();
+    assert_eq!(cli(&world, "lazygit notas", &mut no_terminal).0, 0);
+    assert_eq!(cli(&world, "terminal nada", &mut no_terminal).0, 1);
+    assert_eq!(cli(&world, "terminal notas --dry-run", &mut no_terminal).0, 2);
+    assert_eq!(world.borrow().opened, ["lazygit pessoal/notas"]);
+    assert!(world.borrow().done.is_empty());
+}
 #[test]
 fn amostras_do_que_da_errado() {
     let commands = ["status", "off --yes", "reclaim", "stop db --yes"];
@@ -639,6 +700,6 @@ fn amostras_do_que_da_errado() {
 }
 #[test]
 fn amostras_da_ajuda_e_dos_argumentos() {
-    let commands = ["--help", "desliga", "on off", "status --yes", "stop"];
+    let commands = ["--help", "desliga", "on off", "status --yes", "stop", "projects --yes", "lazygit"];
     sample("argumentos", full, &commands);
 }

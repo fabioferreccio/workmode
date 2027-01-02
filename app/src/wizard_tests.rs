@@ -12,7 +12,9 @@ use std::sync::mpsc::{Sender, channel};
 use workmode_core::memory::reclaim::{Answer, Step};
 use workmode_core::preparation::setup::{Elevated, Found, Item};
 use workmode_core::{Action, Distro, Glance, Lock, Snapshot, Usage};
-use workmode_core::{Activity, Environment, Launcher, MemoryProbe, MemoryReclaimer, Programs, VirtualDisk};
+use workmode_core::{
+    Activity, Environment, Launcher, MemoryProbe, MemoryReclaimer, Programs, Repositories, VirtualDisk,
+};
 
 /// O que aconteceu, na ordem, e o que ainda falta no computador.
 #[derive(Default)]
@@ -140,6 +142,7 @@ impl MemoryReclaimer for Fake {
 impl Programs for Fake {}
 impl Activity for Fake {}
 impl VirtualDisk for Fake {}
+impl Repositories for Fake {}
 impl Launcher for Fake {}
 struct FakeGround(Fake, PathBuf);
 impl Ground for FakeGround {
