@@ -5,6 +5,25 @@
 ; o arquivo com a outra
 !define WORKMODE_PASTA "${__FILEDIR__}"
 
+; "Desinstalar antes de instalar", a opção já marcada ao atualizar, apaga o "Abrir com o Windows". Guardado ao abrir o instalador, antes de
+; qualquer página, e devolvido no fim. Em silêncio não há páginas, e nada é desinstalado
+!define WORKMODE_RUN "Software\Microsoft\Windows\CurrentVersion\Run"
+!define MUI_CUSTOMFUNCTION_GUIINIT WorkmodeLembrar
+Var WorkmodeAoEntrar
+
+Function WorkmodeLembrar
+  ReadRegStr $WorkmodeAoEntrar HKCU "${WORKMODE_RUN}" "Workmode"
+FunctionEnd
+
+!macro WORKMODE_DEVOLVER_INICIO
+  StrCmp $WorkmodeAoEntrar "" inicio_pronto
+  ReadRegStr $0 HKCU "${WORKMODE_RUN}" "Workmode"
+  ; Só o que a desinstalação tirou. A pasta pode ser outra; o nome e o argumento são os de app/src/shell.rs
+  StrCmp $0 "" 0 inicio_pronto
+    WriteRegStr HKCU "${WORKMODE_RUN}" "Workmode" '"$INSTDIR\workmode-bandeja.exe" --ao-entrar'
+  inicio_pronto:
+!macroend
+
 !macro WORKMODE_RODAR ACAO
   InitPluginsDir
   File "/oname=$PLUGINSDIR\instalacao.ps1" "${WORKMODE_PASTA}\instalacao.ps1"
@@ -30,6 +49,7 @@
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
+  !insertmacro WORKMODE_DEVOLVER_INICIO
   !insertmacro WORKMODE_RODAR Incluir
   !insertmacro WORKMODE_AVISAR_PATH
   ; O Explorer guarda o ícone pelo caminho do programa: ao instalar por cima, a Área de Trabalho e a barra de tarefas ficariam com o antigo.

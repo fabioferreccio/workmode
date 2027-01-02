@@ -15,6 +15,7 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 
 ### Corrigido
 - **Windows:** um `lazygit` ou `lazydocker` aberto direto, sem um shell, não contava como sessão aberta. Com a automação em "desligar", o ambiente podia ser desligado com ele em uso. Agora ele aparece na lista e, sem a sua permissão, o ambiente só é pausado.
+- **Windows:** atualizar com a opção "Desinstalar antes de instalar" desativava o **Abrir com o Windows**, e o Workmode não abria mais com o computador. Agora o instalador o mantém como estava. Se você já o perdeu em uma atualização anterior, ative-o uma vez em **Configurações → Geral**.
 
 ## [0.6.0] - 2027-01-01
 
