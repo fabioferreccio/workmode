@@ -30,6 +30,8 @@ struct Machine {
     fails_on: &'static str,
     /// O pedido de número N, a contar de 0, e todos depois dele falham: o Workmode "caiu" ali.
     dies_at: usize,
+    /// O agente aberto na distro atendeu ao pedido de terminar.
+    killed: bool,
     calls: Vec<String>,
     clock: Duration,
     /// Quando a sessão que mantém ligada e o Docker passam a responder.
@@ -71,12 +73,18 @@ impl System for Fake {
                     machine.running.push("Ubuntu"); // é o que o wsl.exe de verdade faz
                 }
                 match command {
-                    ["ps", .., columns] if columns.contains("rss") => ok(format!(
-                        "9 1 {} {:<200} {:<20} claude --resume segredo\n",
+                    ["ps", .., columns] if columns.contains("rss") && !machine.killed => ok(format!(
+                        "9 1 1000 {} {:<200} {:<20} claude --resume segredo\n",
                         700 * 1024,
                         "0::/non-systemd",
                         "claude"
                     )),
+                    ["ps", .., columns] if columns.contains("rss") => ok("8 1 0 900 0::/ init /sbin/init\n"),
+                    ["id", "-u"] => ok("1000\n"),
+                    ["kill", "-TERM", "--", "9"] => {
+                        machine.killed = true;
+                        ok("")
+                    }
                     ["cat", "/proc/meminfo"] => {
                         ok("Buffers: 0 kB\nCached: 2048000 kB\nSReclaimable: 0 kB\nShmem: 1024000 kB\n")
                     }
@@ -165,6 +173,13 @@ impl System for Fake {
         machine.calls.push("enxugar".into());
         if machine.fails_on == "enxugar" { Err("acesso negado".into()) } else { Ok(14) }
     }
+    fn apps(&self) -> Result<Vec<String>, String> {
+        ok("").map(|_| vec!["code".into(), "code".into()])
+    }
+    fn end_app(&self, name: &str) -> Result<Ended, String> {
+        self.0.borrow_mut().calls.push(format!("encerrar {name}"));
+        Ok(Ended { asked: 2, left: 0 })
+    }
     fn lock(&self) -> Result<Lock, String> {
         Ok(Box::new(()))
     }
@@ -193,6 +208,7 @@ fn machine() -> Machine {
         vm_stops_at: Duration::ZERO,
         fails_on: "",
         dies_at: usize::MAX,
+        killed: false,
         calls: vec![],
         clock: Duration::ZERO,
         held_at: Duration::ZERO,
@@ -254,6 +270,21 @@ fn memoria_de_video_e_quanto_dela_os_modelos_devolvem() {
     shared.borrow_mut().fails_on = "nvidia-smi";
     let vram = Vram::look(&windows, &[]);
     assert!(vram.gpus.is_empty() && vram.problem.unwrap().contains("falha forcada"));
+}
+#[test]
+fn encerrar_um_programa_da_distro_so_atinge_ele_e_nunca_liga_a_distro() {
+    let on = Machine { running: vec!["Ubuntu"], processes: BUSY.into(), ..machine() };
+    let (mut windows, shared) = start(on);
+    let names: Vec<_> = windows.programs().unwrap().into_iter().map(|p| (p.place, p.name, p.processes)).collect();
+    assert_eq!(names, [(Place::Environment, "claude".into(), 1), (Place::Computer, "Code".into(), 2)]);
+    assert_eq!(windows.end(Place::Environment, "claude"), Ok(Ended { asked: 1, left: 0 }));
+    assert!(windows.end(Place::Environment, "claude").is_err());
+    assert_eq!(windows.end(Place::Computer, "code"), Ok(Ended { asked: 2, left: 0 }));
+    assert_eq!(shared.borrow().calls.iter().filter(|call| call.contains("kill")).count(), 1);
+
+    let (mut windows, shared) = start(machine());
+    assert_eq!(windows.programs().unwrap().len(), 1);
+    assert!(windows.end(Place::Environment, "claude").is_err() && shared.borrow().running.is_empty());
 }
 #[test]
 fn acompanhar_nao_acorda_a_placa_de_video() {

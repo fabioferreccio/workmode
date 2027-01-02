@@ -1,14 +1,15 @@
-use crate::args::{self, Options, Request, Task};
+use crate::args::{self, Kind, Options, Request, Task};
 use crate::prepare::{self, Desk};
 use serde::Serialize;
 use std::io::Write;
 use std::path::Path;
 use workmode_core::reclaim;
 use workmode_core::setup::Item;
+use workmode_core::single::{self, Target};
 use workmode_core::text::{self, Limit};
 use workmode_core::{
-    Command, Consent, Distro, Finish, Plan, Platform, Prepared, Profile, Ranking, Reclaimed, Snapshot, State, Step,
-    Usage, Vram,
+    Command, Consent, Distro, Finish, Place, Plan, Platform, Prepared, Profile, Ranking, Reclaimed, Snapshot, State,
+    Step, Usage, Vram,
 };
 
 const VERSION: &str = include_str!("../../VERSION");
@@ -27,6 +28,8 @@ pub(crate) enum Outcome {
     Cancelled,
     /// O ambiente mudou enquanto a pessoa decidia.
     Changed,
+    /// O programa recebeu o pedido e continua aberto.
+    StillOpen,
     /// Falta reiniciar o Windows para continuar.
     Restart,
     Failed,
@@ -37,7 +40,12 @@ impl Outcome {
         match self {
             Self::Done | Self::Nothing => 0,
             Self::Failed => 1,
-            Self::Planned | Self::NeedsConfirmation | Self::Cancelled | Self::Changed | Self::Restart => 2,
+            Self::Planned
+            | Self::NeedsConfirmation
+            | Self::Cancelled
+            | Self::Changed
+            | Self::StillOpen
+            | Self::Restart => 2,
         }
     }
 }
@@ -62,6 +70,12 @@ pub(crate) struct Report {
     /// Quanto de memória de vídeo voltou ao pausar ou desligar.
     #[serde(skip_serializing_if = "Option::is_none")]
     vram_freed_mb: Option<u64>,
+    /// O alvo do `stop`, do `unload` ou do `end`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    target: Option<Target>,
+    /// Processos que continuam abertos depois do `end`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    processes_left: Option<usize>,
     /// O que o `reclaim` fez, com a memória antes e depois.
     #[serde(skip_serializing_if = "Option::is_none")]
     reclaim: Option<Reclaimed>,
@@ -101,6 +115,8 @@ impl Report {
             ranking: None,
             vram: None,
             vram_freed_mb: None,
+            target: None,
+            processes_left: None,
             reclaim: None,
             reclaim_plan: vec![],
             notes: vec![],
@@ -180,8 +196,12 @@ fn execute(options: &Options, open: Open, confirm: Confirm, out: &mut dyn Write)
     let mut platform = open(&profile)?;
     let mut say = |lines: Vec<String>| lines.iter().for_each(|line| _ = writeln!(out, "{line}"));
 
-    let command = match options.task {
-        Task::Run(command) => Some(command),
+    let command = match &options.task {
+        Task::One { kind, name, place } => {
+            let target = find(platform.as_ref(), *kind, name, *place)?;
+            return one(options, platform.as_mut(), &profile, target, confirm, out);
+        }
+        Task::Run(command) => Some(*command),
         Task::Reclaim => return reclaim(options, platform.as_mut(), out),
         Task::Status => None,
     };
@@ -263,6 +283,63 @@ fn execute(options: &Options, open: Open, confirm: Confirm, out: &mut dyn Write)
             Ok(report)
         }
     }
+}
+
+fn find(platform: &dyn Platform, kind: Kind, name: &str, place: Option<Place>) -> Result<Target, String> {
+    let name = name.to_string();
+    Ok(match kind {
+        Kind::Container => Target::Container { name },
+        Kind::Model => Target::Model { name },
+        Kind::Program => {
+            let mut all = single::programs(platform, &name)?;
+            all.retain(|program| place.is_none_or(|place| program.place == place));
+            match &all[..] {
+                [program] => Target::Program { place: program.place, name: program.name.clone() },
+                [] => return Err(format!("{name} não está aberto ali. Nada foi alterado")),
+                _ => {
+                    let hint = "acrescente --in environment ou --in computer. Nada foi alterado";
+                    return Err(format!("{name} está aberto no ambiente e no resto do computador: {hint}"));
+                }
+            }
+        }
+    })
+}
+
+/// Parar um contêiner e encerrar um programa perguntam antes. Descarregar um modelo não: ele volta no próximo uso.
+fn one(
+    options: &Options,
+    platform: &mut dyn Platform,
+    profile: &Profile,
+    target: Target,
+    confirm: Confirm,
+    out: &mut dyn Write,
+) -> Result<Report, String> {
+    let mut say = |line: &str| _ = writeln!(out, "{line}");
+    let finish = |result| Report { target: Some(target.clone()), ..Report::new(result) };
+    single::describe(platform, profile, &target)?.iter().for_each(|line| say(line));
+    if options.dry_run {
+        say("Simulação: nada foi alterado.");
+        return Ok(finish(Outcome::Planned));
+    }
+    if !options.yes && !matches!(target, Target::Model { .. }) {
+        match if options.json { None } else { confirm("Continuar?") } {
+            Some(true) => {}
+            Some(false) => {
+                say("Cancelado. Nada foi alterado.");
+                return Ok(finish(Outcome::Cancelled));
+            }
+            None => {
+                say("Falta confirmar: repita com --yes. Nada foi alterado.");
+                return Ok(finish(Outcome::NeedsConfirmation));
+            }
+        }
+    }
+    let done = single::run(platform, profile, &target)?;
+    say(&single::done(&target, &done));
+    let mut report = finish(if done.left == 0 { Outcome::Done } else { Outcome::StillOpen });
+    report.vram_freed_mb = done.vram_freed_mb;
+    report.processes_left = matches!(target, Target::Program { .. }).then_some(done.left);
+    Ok(report)
 }
 
 /// Não pergunta: nada é fechado, e o que sai da memória volta quando for usado.

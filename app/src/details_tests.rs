@@ -47,7 +47,7 @@ impl Platform for Fake {
         if self.0.lock().unwrap().locked { Err("outra operação em andamento".into()) } else { Ok(Box::new(())) }
     }
     fn ranking(&self) -> Ranking {
-        let heavy = |name: &str, mb| Heavy { name: name.into(), mb };
+        let heavy = |name: &str, mb| Heavy { name: name.into(), mb, processes: 1, way: None };
         Ranking {
             environment: vec![heavy("db", 2048), heavy("claude", 700)],
             cache_mb: Some(1500),

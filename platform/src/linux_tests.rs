@@ -49,7 +49,9 @@ fn residents() -> String {
         (300, "0::/system.slice/docker.service", "dockerd", "/usr/bin/dockerd -H fd://"),
         (100, "0::/system.slice/cron.service", "cron", "/usr/sbin/cron -f"),
     ]
-    .map(|(mb, group, name, args)| format!("9 1 {} {group:<200} {name:<20} {args}\n", mb * 1024))
+    .map(|(mb, group, name, args)| {
+        format!("{mb} 1 {} {} {group:<200} {name:<20} {args}\n", if mb > 300 { 1000 } else { 0 }, mb * 1024)
+    })
     .concat()
 }
 
@@ -72,6 +74,8 @@ impl System for Fake {
             ["ps", .., columns] if columns.contains("rss") => ok(&residents()),
             ["ps", ..] if machine.docker => ok(&format!("{DOWN}5 1 ? /usr/bin/dockerd -H fd://\n")),
             ["ps", ..] => ok(DOWN),
+            ["id", "-u"] => ok("1000\n"),
+            ["kill", "-TERM", "--", ..] => ok(""), // este não atende ao pedido
             ["nvidia-smi", ..] => Err(format!("{} o nvidia-smi: não existe", crate::system::CANNOT_OPEN)),
             ["cat", "/proc/meminfo"] => ok(
                 "MemTotal:  16000000 kB\nMemAvailable:  9216000 kB\nBuffers: 0 kB\nCached: 2048000 kB\nSReclaimable: 0 kB\nShmem: 1024000 kB\n",
@@ -145,6 +149,12 @@ impl System for Fake {
         Ok(machine.ollama.clone())
     }
     fn trim_apps(&self) -> Result<usize, String> {
+        panic!("só existe no Windows")
+    }
+    fn apps(&self) -> Result<Vec<String>, String> {
+        panic!("só existe no Windows")
+    }
+    fn end_app(&self, _: &str) -> Result<Ended, String> {
         panic!("só existe no Windows")
     }
     fn lock(&self) -> Result<Lock, String> {
@@ -234,6 +244,21 @@ fn status_mostra_conteineres_modelos_e_memoria_mas_nao_o_que_nunca_e_encerrado()
             "Modelos: bge-m3:latest",
         ]
     );
+}
+#[test]
+fn encerrar_poupa_o_servico_do_perfil_o_docker_e_o_sistema_e_nunca_forca() {
+    let (mut linux, shared, _) = start_with_services(busy());
+    let names: Vec<_> = linux.programs().unwrap().into_iter().map(|p| (p.place, p.name)).collect();
+    assert_eq!(names[0], (Place::Environment, "claude".to_string()));
+    assert!(names[1..].iter().all(|(place, name)| *place == Place::Computer && name != "cron"), "{names:?}");
+    assert_eq!(linux.end(Place::Computer, "firefox"), Ok(Ended { asked: 1, left: 1 }));
+    for (place, name) in
+        [(Place::Computer, "claude"), (Place::Environment, "api.service"), (Place::Environment, "dockerd")]
+    {
+        assert!(linux.end(place, name).is_err(), "{name}");
+    }
+    let calls = shared.borrow().calls.clone();
+    assert_eq!(calls.iter().filter(|call| call.contains("kill")).collect::<Vec<_>>(), ["kill -TERM -- 500"]);
 }
 #[test]
 fn sem_placa_nvidia_nao_ha_erro_nem_o_que_mostrar() {

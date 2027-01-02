@@ -18,8 +18,9 @@ features = [
     "Win32_System_ProcessStatus",
     "Win32_System_RemoteDesktop",
     "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
 ]
 
-# Os outros pacotes proíbem "unsafe". Aqui, só o src/trim.rs o libera (decisão 0020)
+# Os outros pacotes proíbem "unsafe". Aqui, só o src/apps.rs o libera (decisões 0020 e 0021)
 [lints.rust]
 unsafe_code = "deny"

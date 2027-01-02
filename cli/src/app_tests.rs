@@ -5,7 +5,7 @@ use serde_json::Value;
 use std::cell::RefCell;
 use std::rc::Rc;
 use workmode_core::reclaim::Answer;
-use workmode_core::{Action, Container, Glance, Gpu, Heavy, Loaded, Lock, Session, SessionKind};
+use workmode_core::{Action, Container, Ended, Glance, Gpu, Heavy, Loaded, Lock, Program, Session, SessionKind, Way};
 
 const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../config/primary.example.json");
 
@@ -20,6 +20,9 @@ struct World {
     measure_fails: bool,
     /// Outro programa está no meio de uma operação.
     locked: bool,
+    programs: Vec<Program>,
+    /// Processos que não atendem ao pedido de fechar.
+    stubborn: usize,
     /// Memória que a VM ainda ocupa depois do `off`.
     vm_left_mb: u64,
 }
@@ -53,9 +56,18 @@ impl Platform for Fake {
         Ok(Usage { vm_resident_mb, ..self.measure()? })
     }
     fn ranking(&self) -> Ranking {
-        let heavy = |name: &str, mb| vec![Heavy { name: name.into(), mb }];
+        let heavy = |name: &str, mb| vec![Heavy { name: name.into(), mb, processes: 3, way: Some(Way::End) }];
         let problems = vec!["não deu para medir um deles".into()];
         Ranking { environment: heavy("postgres", 900), cache_mb: Some(1500), computer: heavy("msedge", 1200), problems }
+    }
+    fn programs(&self) -> Result<Vec<Program>, String> {
+        Ok(self.0.borrow().programs.clone())
+    }
+    fn end(&mut self, place: Place, name: &str) -> Result<Ended, String> {
+        let mut world = self.0.borrow_mut();
+        let left = world.stubborn;
+        world.programs.retain(|program| program.place != place || program.name != name);
+        Ok(Ended { asked: 3, left })
     }
     fn loaded(&self) -> Vec<Loaded> {
         let models = &self.0.borrow().snapshot.models;
@@ -115,6 +127,8 @@ fn world(distro: Distro) -> Rc<RefCell<World>> {
     };
     Rc::new(RefCell::new(World {
         snapshot,
+        programs: vec![],
+        stubborn: 0,
         available_mb: 8000,
         done: vec![],
         reclaimed: 0,
@@ -207,11 +221,67 @@ fn status_mostra_estado_consumo_e_inventario_sem_alterar() {
     assert_eq!(report["snapshot"]["sessions"][0]["kind"], "agent");
     let gpu = serde_json::json!({ "name": "Placa", "usedMb": 5000, "totalMb": 6141 });
     assert_eq!(report["vram"], serde_json::json!({ "gpus": [gpu], "recoverableMb": 4700 }));
-    assert_eq!(report["ranking"]["environment"][0], serde_json::json!({ "name": "postgres", "mb": 900 }));
+    assert_eq!(
+        report["ranking"]["environment"][0],
+        serde_json::json!({ "name": "postgres", "mb": 900, "processes": 3, "action": "end" })
+    );
     assert_eq!((&report["ranking"]["cacheMb"], &report["ranking"]["computer"][0]["mb"]), (&1500.into(), &1200.into()));
     assert!(out.contains("Atenção: nada mantém a distro Ubuntu ligada"));
     assert_eq!(report["notes"].as_array().unwrap().len(), 1);
     assert!(world.borrow().done.is_empty());
+}
+fn program(place: Place, name: &str) -> Program {
+    Program { place, name: name.into(), processes: 3, mb: 1200 }
+}
+#[test]
+fn parar_um_conteiner_pergunta_e_so_mexe_nele() {
+    let world = busy();
+    assert_eq!(json(&world, "stop db").1["result"], "needsConfirmation");
+    assert_eq!(cli(&world, "stop db", &mut |_| Some(false)).0, 2);
+    assert_eq!(json(&world, "stop db --dry-run --yes").1["result"], "planned");
+    assert!(world.borrow().done.is_empty());
+    let (code, out, _) = cli(&world, "stop db", &mut |_| Some(true));
+    assert!(code == 0 && out.contains("Contêiner parado: db."), "{out}");
+    assert!(matches!(&world.borrow().done[..], [Action::StopContainer { name, .. }] if name == "db"));
+    assert!(cli(&world, "stop db --yes", &mut no_terminal).2.contains("não está rodando"));
+}
+#[test]
+fn descarregar_um_modelo_nao_pergunta_e_diz_quanto_de_video_voltou() {
+    let world = busy();
+    let (code, report) = json(&world, "unload bge-m3:latest");
+    assert_eq!((code, &report["vramFreedMb"], &report["target"]["type"]), (0, &4700.into(), &"model".into()));
+    assert_eq!(world.borrow().done.len(), 1);
+    assert_eq!(json(&world, "unload outro").0, 1);
+}
+#[test]
+fn encerrar_um_programa_so_o_que_a_plataforma_permite_e_sem_ambiguidade() {
+    let world = busy();
+    world.borrow_mut().programs =
+        vec![program(Place::Environment, "node"), program(Place::Computer, "node"), program(Place::Computer, "msedge")];
+    let (code, _, err) = cli(&world, "end explorer --yes", &mut no_terminal);
+    assert!(code == 1 && err.contains("parte do sistema"), "{err}");
+    assert!(cli(&world, "end node --yes", &mut no_terminal).2.contains("--in environment"));
+    let (code, out, _) = cli(&world, "end MSEDGE", &mut no_terminal);
+    assert!(
+        code == 2 && out.contains("encerrar msedge (3 processos, cerca de 1200 MB)") && out.contains("pode se perder"),
+        "{out}"
+    );
+    assert_eq!(world.borrow().programs.len(), 3);
+    assert_eq!(json(&world, "end node --in computer --yes").0, 0);
+    assert_eq!(world.borrow().programs[0], program(Place::Environment, "node"));
+    world.borrow_mut().stubborn = 1;
+    let (code, report) = json(&world, "end msedge --yes");
+    assert_eq!((code, &report["result"], &report["processesLeft"]), (2, &"stillOpen".into(), &1.into()));
+}
+#[test]
+fn acao_pontual_respeita_a_trava() {
+    let world = busy();
+    world.borrow_mut().programs = vec![program(Place::Computer, "msedge")];
+    world.borrow_mut().locked = true;
+    for command in ["stop db", "unload bge-m3:latest", "end msedge"] {
+        assert!(cli(&world, &format!("{command} --yes"), &mut no_terminal).2.contains("outra operação"));
+    }
+    assert!(world.borrow().done.is_empty() && world.borrow().programs.len() == 1);
 }
 #[test]
 fn reclaim_mostra_antes_e_depois_sem_perguntar_nem_fechar_nada() {

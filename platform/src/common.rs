@@ -3,8 +3,9 @@
 use crate::system::{CANNOT_OPEN, Output, System};
 use serde_json::Value;
 use std::time::Duration;
+use workmode_core::ranking::Resident;
 use workmode_core::reclaim::Answer;
-use workmode_core::{Gpu, Loaded, gpu};
+use workmode_core::{Ended, Gpu, Loaded, gpu};
 
 /// Para consultas. Só passa disso o que travou.
 pub const QUERY_LIMIT: Duration = Duration::from_secs(30);
@@ -12,6 +13,8 @@ pub const QUERY_LIMIT: Duration = Duration::from_secs(30);
 /// Para o Docker e os serviços ficarem prontos. O primeiro `on` pode baixar imagens.
 pub const DOCKER_LIMIT: Duration = Duration::from_secs(120);
 pub const COMPOSE_LIMIT: Duration = Duration::from_secs(15 * 60);
+/// Para um programa fechar sozinho.
+const END_LIMIT: Duration = Duration::from_secs(10);
 const GPU_LIMIT: Duration = Duration::from_secs(10);
 const UNLOAD_LIMIT: Duration = Duration::from_secs(30);
 const IDLE_LIMIT: Duration = Duration::from_secs(10);
@@ -84,6 +87,36 @@ pub fn loaded(system: &impl System, port: u16) -> Vec<Loaded> {
         Some(Loaded { name: model["name"].as_str()?.into(), mb: megabytes(&model["size"])?, vram_mb })
     })
     .collect()
+}
+
+/// Com o sinal comum de terminar, que o programa pode tratar. Nunca força: quem não fechar no prazo é informado.
+pub fn end(
+    system: &impl System,
+    find: impl Fn() -> Result<Vec<Resident>, String>,
+    exec: impl Fn(&[&str], Duration) -> Result<Output, String>,
+) -> Result<Ended, String> {
+    let pids: Vec<u32> = find()?.iter().map(|item| item.pid).collect();
+    if pids.is_empty() {
+        return Err("ele não está mais aberto".into());
+    }
+    let words: Vec<_> = pids.iter().map(u32::to_string).collect();
+    let mut args = vec!["kill", "-TERM", "--"];
+    args.extend(words.iter().map(String::as_str));
+    // Um deles pode ter fechado antes do sinal: quem diz o resultado é a lista abaixo, e não o código de saída
+    exec(&args, QUERY_LIMIT)?;
+    let start = system.now();
+    loop {
+        let left = find()?.iter().filter(|item| pids.contains(&item.pid)).count();
+        if left == 0 || system.now().saturating_sub(start) >= END_LIMIT {
+            return Ok(Ended { asked: pids.len(), left });
+        }
+        system.sleep(Duration::from_millis(500));
+    }
+}
+
+/// O número da conta.
+pub fn user(text: &str) -> Result<u32, String> {
+    text.trim().parse().map_err(|_| "o sistema não informou a conta atual".into())
 }
 
 /// Sem o `nvidia-smi`, que vem com o driver, não há placa NVIDIA em uso.

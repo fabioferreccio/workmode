@@ -10,6 +10,7 @@ As seções abaixo descrevem o Windows. O que muda está em [No Linux nativo](#n
 
 ```
 workmode <status|on|pause|off|reclaim> --profile <arquivo.json> [--dry-run] [--yes] [--json]
+workmode <stop|unload|end> <nome> --profile <arquivo.json> [--in <environment|computer>] [--dry-run] [--yes] [--json]
 ```
 
 | Comando | O que faz | Pede confirmação |
@@ -19,12 +20,16 @@ workmode <status|on|pause|off|reclaim> --profile <arquivo.json> [--dry-run] [--y
 | `pause` | Para os contêineres e descarrega os modelos do Ollama | Não |
 | `off` | Faz o mesmo que `pause` e encerra a distro do perfil | **Sim** |
 | `reclaim` | Libera memória sem fechar nada. [Detalhes](#o-que-o-reclaim-faz) | Não |
+| `stop <contêiner>` | Para um contêiner | **Sim** |
+| `unload <modelo>` | Descarrega um modelo do Ollama e devolve a memória de vídeo | Não |
+| `end <programa>` | Encerra um programa da sua conta. [Detalhes](#o-que-o-end-pode-encerrar) | **Sim** |
 
 | Opção | Efeito |
 |---|---|
 | `--profile` | Perfil do setup. Obrigatório. Campos em [perfil e componentes](perfil-e-componentes.md) |
 | `--dry-run` | Só mostra o que seria feito (menos no `status`). Vale mais que `--yes` |
-| `--yes` | Confirma o `off` sem perguntar: o que não foi salvo na distro se perde. O `on`, o `pause` e o `reclaim` aceitam a opção, mas nunca perguntam |
+| `--in` | No `end`, diz onde procurar quando há programas de mesmo nome no ambiente (`environment`) e fora dele (`computer`) |
+| `--yes` | Confirma o `off`, o `stop` e o `end` sem perguntar: o que não foi salvo se perde. O `on`, o `pause`, o `unload` e o `reclaim` aceitam a opção, mas nunca perguntam |
 | `--json` | Responde em JSON, em uma linha, e nunca pergunta |
 
 Valem para os comandos acima, com as exceções da tabela. Para criar o perfil e preparar o computador, veja [abaixo](#preparar-o-computador).
@@ -122,6 +127,18 @@ Nenhum terminal, editor, agente, contêiner ou aplicativo é fechado, e uma dist
 - Se uma etapa falhar, as outras são feitas mesmo assim, e o código de saída é `1`. Etapa que não cabia fazer não é falha.
 - Não roda junto com outra operação do Workmode.
 
+## O que o `end` pode encerrar
+O nome é o que aparece no `status`, e o comando alcança todos os processos da sua conta com esse nome
+([decisão 0021](../decisoes/0021-agir-em-uma-coisa-so.md)).
+
+- **Nunca encerra** partes do sistema, Docker, WSL, Ollama, terminais, serviços do perfil, programas de outra conta ou abertos como
+  administrador, nem o próprio Workmode. Nesses casos, recusa e sai com `1`.
+- **No Windows,** um programa com janela recebe o mesmo pedido do X e pode perguntar se você quer salvar. Um sem janela à vista é
+  encerrado direto. Na distro e no Linux, vai o sinal comum de terminar.
+- **Nada é forçado depois disso.** Ele espera até 10 s e, se algum processo continuar aberto, diz quantos e sai com `2`. No `--json`, o
+  resultado é `stillOpen`, com a quantidade em `processesLeft`.
+- No `status --json`, o campo `action` de cada item do ranking diz o que dá para fazer: `end`, `stop` ou nada, quando o campo não vem.
+
 ## No Linux nativo
 Não há distro nem VM, e o Docker é da máquina toda. Por isso os comandos alcançam menos coisa
 (decisões [0015](../decisoes/0015-perfil-e-desligar-no-linux.md) e [0016](../decisoes/0016-servicos-da-conta-no-linux.md)):
@@ -152,7 +169,7 @@ Não há distro nem VM, e o Docker é da máquina toda. Por isso os comandos alc
 |---|---|
 | `0` | Feito, ou nada a fazer |
 | `1` | Erro ou recusa, inclusive quando outra operação do Workmode está em andamento |
-| `2` | Simulação com algo a fazer, falta de confirmação, cancelamento, ambiente que mudou durante a pergunta ou, no `setup`, falta reiniciar |
+| `2` | Simulação com algo a fazer, falta de confirmação, cancelamento, ambiente que mudou durante a pergunta, programa que continua aberto depois do `end` ou, no `setup`, falta reiniciar |
 
 ## Proteções do `off`
 - Lista contêineres, sessões e modelos antes de perguntar.

@@ -1,5 +1,5 @@
 use workmode_core::draft::{self, Answers};
-use workmode_core::{Command, Mode};
+use workmode_core::{Command, Mode, Place};
 
 pub const USAGE: &str = "\
 Uso: workmode <comando> --profile <arquivo.json> [opções]
@@ -17,10 +17,16 @@ Comandos:
   reclaim     libera memória sem fechar nada: modelos do Ollama, cache do Linux e, no
               Windows, páginas paradas dos aplicativos
 
+Uma coisa só:
+  stop <contêiner>    para o contêiner
+  unload <modelo>     descarrega o modelo do Ollama e devolve a memória de vídeo
+  end <programa>      encerra um programa da sua conta; nunca uma parte do sistema
+
 Opções:
   --profile <arquivo>  perfil usado no setup
   --dry-run            só mostra o que seria feito (menos no status)
   --yes                não pede confirmação (menos no status)
+  --in <environment|computer>  no end: onde procurar, se o programa estiver nos dois
   --json               resposta em JSON; nunca faz perguntas
   --version, --help
 
@@ -63,14 +69,30 @@ enum Name {
     Init,
     Setup,
     Run(Task),
+    /// Falta o nome do alvo, que vem depois.
+    One(Kind),
 }
 
+/// O que o comando com alvo alcança.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Container,
+    Model,
+    Program,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Task {
     Status,
     Run(Command),
     /// Liberar memória.
     Reclaim,
+    /// Parar, descarregar ou encerrar uma coisa só.
+    One {
+        kind: Kind,
+        name: String,
+        place: Option<Place>,
+    },
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -89,7 +111,7 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
     if args.iter().any(|a| a == "--version" || a == "-V") {
         return Ok(Request::Version);
     }
-    let (mut command, mut prepare) = (None, Prepare::default());
+    let (mut command, mut target, mut place, mut prepare) = (None, None, None, Prepare::default());
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         let mut value =
@@ -101,6 +123,13 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
             "--wait" => prepare.wait = true,
             "--profile" => prepare.profile = Some(value()?),
             "--overwrite" => prepare.overwrite = value()?.split(',').map(|name| name.trim().into()).collect(),
+            "--in" => {
+                place = Some(match value()?.as_str() {
+                    "environment" => Place::Environment,
+                    "computer" => Place::Computer,
+                    other => return Err(format!("--in é environment ou computer, não {other}")),
+                });
+            }
             "--mode" => {
                 prepare.mode = Some(match value()?.as_str() {
                     "primary" => Mode::Primary,
@@ -113,6 +142,7 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
                 let key = key.ok_or_else(|| format!("opção desconhecida: {option}"))?;
                 prepare.answers.insert(key.into(), value()?);
             }
+            name if matches!(command, Some(Name::One(_))) && target.is_none() => target = Some(name.to_string()),
             name => {
                 let parsed = match name {
                     "init" => Name::Init,
@@ -121,6 +151,9 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
                     "on" => Name::Run(Task::Run(Command::On)),
                     "pause" => Name::Run(Task::Run(Command::Pause)),
                     "off" => Name::Run(Task::Run(Command::Off)),
+                    "stop" => Name::One(Kind::Container),
+                    "unload" => Name::One(Kind::Model),
+                    "end" => Name::One(Kind::Program),
                     "reclaim" => Name::Run(Task::Reclaim),
                     _ => return Err(format!("comando desconhecido: {name}")),
                 };
@@ -137,10 +170,17 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
     if !matches!(command, Name::Setup) && (prepare.wait || !prepare.overwrite.is_empty()) {
         return Err("--overwrite e --wait só valem para o setup".into());
     }
+    if place.is_some() && !matches!(command, Name::One(Kind::Program)) {
+        return Err("--in só vale para o end".into());
+    }
     let task = match command {
         Name::Init => return Ok(Request::Prepare(Prepare { init: true, ..prepare })),
         Name::Setup => return Ok(Request::Prepare(prepare)),
         Name::Run(task) => task,
+        Name::One(kind) => {
+            let name = target.ok_or("falta dizer qual: o nome aparece no status")?;
+            Task::One { kind, name, place }
+        }
     };
     let Prepare { profile, json, dry_run, yes, .. } = prepare;
     if task == Task::Status && (dry_run || yes) {
