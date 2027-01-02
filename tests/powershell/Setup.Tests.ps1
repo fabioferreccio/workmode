@@ -187,9 +187,20 @@ Describe 'Perfil' {
         $run = { Read-SetupProfile $f "$RepoRoot/schema/profile.schema.json" }
         if ($valid) { $run | Should -Not -Throw } else { $run | Should -Throw '*Perfil inválido*' }
     }
-    It 'diferença conhecida: aqui, um campo com outra caixa passa; o setup do Linux e a CLI o recusam' {
-        $f = New-TestProfile 'primary' { param($p) $p.git.PSObject.Properties.Remove('email'); $p.git | Add-Member Email '' }
-        { Read-SetupProfile $f "$RepoRoot/schema/profile.schema.json" } | Should -Not -Throw
+    It 'campo com outra caixa: aceita e avisa onde está; o setup do Linux e a CLI o recusam' {
+        $script:LogFile = $null
+        $f = New-TestProfile 'primary' { param($p)
+            $p.git.PSObject.Properties.Remove('email'); $p.git | Add-Member Email 'ana@example.com'
+            $area = $p.workspace.areas[0]; $name = $area.name; $area.PSObject.Properties.Remove('name'); $area | Add-Member Name $name
+        }
+        $out = @(Read-SetupProfile $f "$RepoRoot/schema/profile.schema.json" 6>&1)
+        $out[-1].git.email | Should -Be 'ana@example.com'
+        $text = @($out | Select-Object -SkipLast 1) -join "`n"
+        $text | Should -Match 'perfil\.git\.Email: escreva email'; $text | Should -Match 'perfil\.workspace\.areas\[0\]\.Name: escreva name'
+        @($out).Count | Should -Be 3; $text | Should -Not -Match 'ana@'
+    }
+    It 'perfil com os nomes certos não gera aviso' {
+        @(Read-SetupProfile (New-TestProfile 'primary' { }) "$RepoRoot/schema/profile.schema.json" 6>&1).Count | Should -Be 1
     }
     It 'recusa: <Why>' -ForEach @(
         @{ Why = 'sem a seção wsl, que só o Linux dispensa'; Edit = { param($p) $p.PSObject.Properties.Remove('wsl') } }

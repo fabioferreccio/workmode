@@ -108,7 +108,7 @@ apply_x() { mkdir -p "$HOME/x"; }
 - `tests/componentes.py` recusa componente fora da lista, da pasta ou da referência, sem a linha do começo, com `check` que altera ou `apply` que
   altera por fora.
 - `tests/perfil-casos.json` traz perfis certos e errados. Os três validadores (Python, PowerShell e Rust) precisam dar a mesma resposta. Diferença
-  conhecida: o do PowerShell aceita um campo escrito com outra caixa.
+  conhecida: o do PowerShell aceita um campo escrito com outra caixa, com um aviso.
 - `cli/amostras/` guarda o que a CLI responde, letra por letra. Uma diferença ali é mudança de interface: grave de novo só se for de propósito.
 - `tests/tela/rodar.sh` abre as páginas em um WebKit de verdade e faz o que a pessoa faria: clicar, usar o teclado, desistir. Com uma pasta como
   argumento, guarda uma foto de cada tela, para comparar antes e depois.

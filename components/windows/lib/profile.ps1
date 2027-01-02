@@ -41,16 +41,32 @@ function Test-Schema {
         for ($i = 0; $i -lt $Value.Count; $i++) { Test-Schema $Value[$i] $items "$Path[$i]" }
     }
 }
+# O PowerShell não diferencia maiúsculas no nome de um campo; o setup do Linux e o Workmode diferenciam.
+function Get-CaseWarning {
+    param($Value, $Schema, [string]$Path = 'perfil')
+    if ($Value -is [Management.Automation.PSCustomObject]) {
+        $props = Get-Prop $Schema 'properties'
+        foreach ($p in $Value.PSObject.Properties) {
+            $known = if ($props) { $props.PSObject.Properties[$p.Name] }
+            if (-not $known) { continue }
+            if ($known.Name -cne $p.Name) { "$Path.$($p.Name): escreva $($known.Name)" }
+            Get-CaseWarning $p.Value $known.Value "$Path.$($p.Name)"
+        }
+    }
+    if ($Value -is [array]) { for ($i = 0; $i -lt $Value.Count; $i++) { Get-CaseWarning $Value[$i] (Get-Prop $Schema 'items') "$Path[$i]" } }
+}
 function Read-Json { param([string]$Path) [IO.File]::ReadAllText($Path) | ConvertFrom-Json }
 function Read-SetupProfile {
     param([string]$Path, [string]$SchemaPath)
     try { $data = Read-Json $Path } catch { throw "Perfil ilegível: $Path ($($_.Exception.Message))" }
-    $errors = @(Test-Schema $data (Read-Json $SchemaPath))
+    $schema = Read-Json $SchemaPath
+    $errors = @(Test-Schema $data $schema)
     # O formato aceita um perfil sem ela para o Linux nativo; este setup é do Windows
     if (-not $errors -and -not $data.PSObject.Properties['wsl']) { $errors = @('perfil.wsl: campo obrigatório no Windows') }
     if (-not $errors -and $data.mode -eq 'secondary' -and $data.ollama.port -eq 11434) {
         $errors = @('perfil.ollama.port: a conta secundária não pode usar a 11434, que é da principal')
     }
     if ($errors) { throw "Perfil inválido:`n$($errors -join "`n")" }
+    foreach ($text in Get-CaseWarning $data $schema) { Write-Line "Aviso: $text. Aqui funciona, mas o setup do Linux e o Workmode recusam este perfil." 'Yellow' }
     $data
 }
