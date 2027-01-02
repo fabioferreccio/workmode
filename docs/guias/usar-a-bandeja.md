@@ -90,6 +90,9 @@ livre no computador e a memória de vídeo da placa NVIDIA. Sem essa placa, o te
 | Contêineres & Modelos | **Parar** um contêiner, **Descarregar** um modelo ou ligar e parar o servidor do Ollama, sem mexer no resto |
 | Disco & Manutenção | Diminuir o disco virtual do WSL |
 
+- **Atualiza sozinha** a cada poucos segundos, enquanto está aberta e à vista. Espera você responder a uma pergunta ou terminar uma ação. O
+  que mais ocupa memória e o disco são vistos a cada meio minuto; **Atualizar** vê tudo na hora. Se o ambiente foi ligado por fora, as listas só
+  mudam com **Atualizar**, para a janela não impedir que ele pare sozinho.
 - **Liberar memória** não fecha nada e, por isso, não pergunta. Descarrega os modelos do Ollama, libera o cache do Linux e enxuga os
   aplicativos da sua conta do Windows. Os dois primeiros devolvem memória de fato; as páginas paradas dos aplicativos voltam quando você
   os usa, o que pode deixá-los lentos por um instante ([o que cada etapa faz](../referencia/cli.md#o-que-o-reclaim-faz)).

@@ -6,6 +6,8 @@ const etapas = document.getElementById("etapas");
 const botoes = document.getElementById("botoes");
 /** Uma função por tela. Cada arquivo acrescenta as suas. */
 const telas = {};
+/** A tela está sendo refeita sem a pessoa pedir: nada de mudar o foco, a rolagem nem de falar no leitor de tela. */
+let discreto = false;
 
 function enviar(kind, extra) {
   window.__TAURI__.core.invoke("pedir", { pedido: { kind, ...extra } });
@@ -106,6 +108,7 @@ function trocar(cabeca, conteudo, rodape, topo) {
   titulo.tabIndex = -1;
   tela.replaceChildren(topo ?? titulo, ...conteudo);
   botoes.replaceChildren(...rodape);
+  if (discreto) return;
   tela.scrollTop = 0;
   titulo.focus();
 }

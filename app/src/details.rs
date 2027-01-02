@@ -1,5 +1,6 @@
-//! "Detalhes": o que está aberto e quanto ocupa, com as ações que cabem no momento. Roda em um processo só dela e só consulta quando a
-//! pessoa abre, atualiza ou age: em laço, impediria a distro de parar sozinha. A página só desenha e pergunta; quem confere é o `core`.
+//! "Detalhes": o que está aberto e quanto ocupa, com as ações que cabem no momento. Roda em um processo só dela. Com a janela
+//! aberta, a página pede uma consulta nova de tempos em tempos, e ela nunca segura uma distro que ia parar sozinha (decisão 0025). A página
+//! só desenha e pergunta; quem confere é o `core`.
 
 use crate::desk::{Open, gigabytes, read_profile};
 use crate::operation::{self, Asker};
@@ -14,14 +15,17 @@ use workmode_core::reclaim::{self, Reclaimed};
 use workmode_core::single::{self, Place, Target, Way};
 use workmode_core::text::{self, Limit, size};
 use workmode_core::{
-    Command, Disk, Distro, Heavy, Loaded, Prepared, Profile, Ranking, Server, SessionKind, Snapshot, State, Usage,
-    Vram, disk,
+    Command, Disk, Distro, Heavy, Loaded, Platform, Prepared, Profile, Ranking, Server, SessionKind, Snapshot, State,
+    Usage, Vram, disk,
 };
 
 /// Argumento que abre esta janela em vez da bandeja.
 pub const DETAILS: &str = "--detalhes";
 /// Avisa a bandeja aberta, se houver, de que algo mudou.
 pub const CHANGED: &str = "--mudou";
+
+/// O ranking, o disco e o servidor do Ollama custam mais e mudam pouco: só uma vez a cada tantas consultas automáticas, cerca de 30 s.
+const SLOW: u32 = 6;
 
 pub struct Details<P> {
     pane: Pane<P>,
@@ -56,10 +60,28 @@ impl<P: Page> Details<P> {
         let mut result = Value::Null;
         loop {
             self.progress("Consultando o ambiente");
-            let mut screen = self.look().unwrap_or_else(|error| problem(&error));
-            screen["result"] = result.take();
+            let (mut screen, mut seen) = match self.look() {
+                Ok((screen, seen)) => (screen, Some(seen)),
+                Err(error) => (problem(&error), None),
+            };
+            let shown = result.take();
+            screen["result"] = shown.clone();
             self.pane.show(&screen);
-            let answer = self.pane.wait(&ANSWERS)?;
+            let answer = loop {
+                let answer = self.pane.wait(&ANSWERS)?;
+                if answer["kind"] != "tick" {
+                    break answer;
+                }
+                // Sem resposta, a tela fica como está, e a hora dela diz de quando é
+                let fresh = seen.as_mut().and_then(|seen| self.look_again(seen).ok());
+                self.pane.show(&match fresh {
+                    Some(mut screen) => {
+                        screen["result"] = shown.clone();
+                        json!({ "kind": "fresh", "screen": screen })
+                    }
+                    None => json!({ "kind": "same" }),
+                });
+            };
             let text = |key: &str| answer[key].as_str().unwrap_or_default().to_string();
             let outcome = match answer["kind"].as_str() {
                 Some("on") => self.operate(Command::On),
@@ -113,30 +135,48 @@ impl<P: Page> Details<P> {
         read_profile(&self.settings).map_err(|problem| problem.unwrap_or_else(|| NO_PROFILE.into()))
     }
 
-    fn look(&self) -> Result<Value, String> {
+    /// A consulta automática: sem aviso de andamento e, quase sempre, só com o que é rápido.
+    fn look_again(&self, seen: &mut Seen) -> Result<Value, String> {
+        let (path, profile) = self.profile()?;
+        let platform = (self.open)(&profile)?;
+        drop(platform.lock()?);
+        let distro = platform.glance()?.distro;
+        // Entrar na distro de tempos em tempos impediria de parar a que ninguém mantém ligada
+        let enter = distro != Distro::Running || seen.now.distro != Distro::Running || seen.now.held;
+        if enter {
+            let before = std::mem::replace(&mut seen.now, platform.query()?);
+            seen.age += 1;
+            if seen.age >= SLOW || before.distro != seen.now.distro || before.containers != seen.now.containers {
+                *seen = Seen::new(platform.as_ref(), seen.now.clone())?;
+                return Ok(self.screen(&path, &profile, seen));
+            }
+        }
+        seen.usage = platform.measure()?;
+        seen.loaded = platform.loaded();
+        seen.vram = Vram::look(platform.as_ref(), &seen.loaded);
+        if !enter {
+            seen.now.models = seen.loaded.iter().map(|model| model.name.clone()).collect();
+        }
+        Ok(self.screen(&path, &profile, seen))
+    }
+
+    fn look(&self) -> Result<(Value, Seen), String> {
         let (path, profile) = self.profile()?;
         let platform = (self.open)(&profile)?;
         // Só confere e solta: entrar na distro enquanto outro programa a desliga poderia ligá-la de novo
         drop(platform.lock()?);
         let now = platform.query()?;
-        let usage = platform.measure()?;
         self.progress("Vendo quem mais ocupa memória");
-        let loaded = platform.loaded();
-        let seen = Seen {
-            vram: Vram::look(platform.as_ref(), &loaded),
-            loaded,
-            ranking: platform.ranking(),
-            about: platform.about_containers(),
-            server: platform.server(),
-            disk: platform.disk(),
-            now,
-            usage,
-        };
-        let mut screen = view(&profile, &seen);
-        screen["profile"] = json!(profiles::name(&path));
-        screen["profiles"] = self.profiles(&profile);
+        let seen = Seen::new(platform.as_ref(), now)?;
+        Ok((self.screen(&path, &profile, &seen), seen))
+    }
+
+    fn screen(&self, path: &Path, profile: &Profile, seen: &Seen) -> Value {
+        let mut screen = view(profile, seen);
+        screen["profile"] = json!(profiles::name(path));
+        screen["profiles"] = self.profiles(profile);
         screen["automation"] = json!(settings::read(&self.settings).automation.summary());
-        Ok(screen)
+        screen
     }
 
     fn profiles(&self, now: &Profile) -> Value {
@@ -198,7 +238,8 @@ impl<P: Page> Details<P> {
     }
 }
 
-const ANSWERS: [&str; 15] = [
+const ANSWERS: [&str; 16] = [
+    "tick",
     "server",
     "terminal",
     "refresh",
@@ -226,6 +267,25 @@ struct Seen {
     about: Vec<(String, String)>,
     server: Result<Option<Server>, String>,
     disk: Result<Option<Disk>, String>,
+    /// Consultas automáticas desde a última completa.
+    age: u32,
+}
+
+impl Seen {
+    fn new(platform: &dyn Platform, now: Snapshot) -> Result<Self, String> {
+        let loaded = platform.loaded();
+        Ok(Self {
+            usage: platform.measure()?,
+            vram: Vram::look(platform, &loaded),
+            loaded,
+            ranking: platform.ranking(),
+            about: platform.about_containers(),
+            server: platform.server(),
+            disk: platform.disk(),
+            now,
+            age: 0,
+        })
+    }
 }
 
 struct Person<'a, P>(&'a Details<P>);
