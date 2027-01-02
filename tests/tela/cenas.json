@@ -1289,6 +1289,434 @@
     },
     "result": null
   },
+  "projetos": {
+    "kind": "projects",
+    "state": "on",
+    "label": "Ligado",
+    "profile": "principal",
+    "off": false,
+    "problem": null,
+    "noProfile": false,
+    "lazygit": true,
+    "notes": [
+      "Um projeto não pôde ser lido. O motivo está na linha dele."
+    ],
+    "total": 9,
+    "changed": 4,
+    "conflicts": 1,
+    "areas": [
+      {
+        "name": "pessoal",
+        "title": "pessoal",
+        "projects": [
+          {
+            "name": "site",
+            "path": "pessoal/site",
+            "head": "feat/nova-capa",
+            "loose": false,
+            "tone": "warning",
+            "changed": true,
+            "conflict": false,
+            "counts": [
+              {
+                "text": "~2",
+                "label": "2 alterados",
+                "tone": "warning"
+              },
+              {
+                "text": "?1",
+                "label": "1 novo",
+                "tone": "info"
+              }
+            ],
+            "summary": "2 alterados, 1 novo"
+          },
+          {
+            "name": "anotações de aula",
+            "path": "pessoal/anotações de aula",
+            "head": "main",
+            "loose": false,
+            "tone": "ok",
+            "changed": false,
+            "conflict": false,
+            "counts": [],
+            "summary": ""
+          },
+          {
+            "name": "receitas",
+            "path": "pessoal/receitas",
+            "head": "commit solto a1b2c3d",
+            "loose": true,
+            "tone": "ok",
+            "changed": false,
+            "conflict": false,
+            "counts": [],
+            "summary": ""
+          }
+        ]
+      },
+      {
+        "name": "sandbox",
+        "title": "sandbox",
+        "projects": [
+          {
+            "name": "jogo",
+            "path": "sandbox/jogo",
+            "head": "main",
+            "loose": false,
+            "tone": "warning",
+            "changed": true,
+            "conflict": false,
+            "counts": [
+              {
+                "text": "+4",
+                "label": "4 preparados",
+                "tone": "ok"
+              }
+            ],
+            "summary": "4 preparados"
+          },
+          {
+            "name": "modelo-pesado",
+            "path": "sandbox/modelo-pesado",
+            "head": "",
+            "loose": false,
+            "tone": "info",
+            "changed": false,
+            "conflict": false,
+            "counts": [],
+            "summary": "não foi possível ler: o Git não respondeu em 5 s"
+          }
+        ]
+      },
+      {
+        "name": "trabalho",
+        "title": "trabalho",
+        "projects": [
+          {
+            "name": "cliente-a/api-pagamentos",
+            "path": "trabalho/cliente-a/api-pagamentos",
+            "head": "main",
+            "loose": false,
+            "tone": "error",
+            "changed": true,
+            "conflict": true,
+            "counts": [
+              {
+                "text": "Conflito (2)",
+                "label": "2 em conflito",
+                "tone": "error"
+              },
+              {
+                "text": "~1",
+                "label": "1 alterado",
+                "tone": "warning"
+              }
+            ],
+            "summary": "2 em conflito, 1 alterado"
+          },
+          {
+            "name": "cliente-a/portal",
+            "path": "trabalho/cliente-a/portal",
+            "head": "feat/uma-branch-de-nome-muito-comprido-mesmo",
+            "loose": false,
+            "tone": "warning",
+            "changed": true,
+            "conflict": false,
+            "counts": [
+              {
+                "text": "~3",
+                "label": "3 alterados",
+                "tone": "warning"
+              },
+              {
+                "text": "+1",
+                "label": "1 preparado",
+                "tone": "ok"
+              },
+              {
+                "text": "?12",
+                "label": "12 novos",
+                "tone": "info"
+              }
+            ],
+            "summary": "3 alterados, 1 preparado, 12 novos"
+          },
+          {
+            "name": "cliente-b/cobrança",
+            "path": "trabalho/cliente-b/cobrança",
+            "head": "main",
+            "loose": false,
+            "tone": "ok",
+            "changed": false,
+            "conflict": false,
+            "counts": [],
+            "summary": ""
+          }
+        ]
+      },
+      {
+        "name": "",
+        "title": "Raiz",
+        "projects": [
+          {
+            "name": "rascunho",
+            "path": "rascunho",
+            "head": "main",
+            "loose": false,
+            "tone": "ok",
+            "changed": false,
+            "conflict": false,
+            "counts": [],
+            "summary": ""
+          }
+        ]
+      }
+    ],
+    "quiet": false,
+    "result": null
+  },
+  "projetosSemLazygit": {
+    "kind": "projects",
+    "state": "on",
+    "label": "Ligado",
+    "profile": "principal",
+    "off": false,
+    "problem": null,
+    "noProfile": false,
+    "lazygit": false,
+    "notes": [
+      "O lazygit não está instalado no ambiente."
+    ],
+    "total": 9,
+    "changed": 4,
+    "conflicts": 1,
+    "areas": [
+      {
+        "name": "pessoal",
+        "title": "pessoal",
+        "projects": [
+          {
+            "name": "site",
+            "path": "pessoal/site",
+            "head": "feat/nova-capa",
+            "loose": false,
+            "tone": "warning",
+            "changed": true,
+            "conflict": false,
+            "counts": [
+              {
+                "text": "~2",
+                "label": "2 alterados",
+                "tone": "warning"
+              },
+              {
+                "text": "?1",
+                "label": "1 novo",
+                "tone": "info"
+              }
+            ],
+            "summary": "2 alterados, 1 novo"
+          },
+          {
+            "name": "anotações de aula",
+            "path": "pessoal/anotações de aula",
+            "head": "main",
+            "loose": false,
+            "tone": "ok",
+            "changed": false,
+            "conflict": false,
+            "counts": [],
+            "summary": ""
+          },
+          {
+            "name": "receitas",
+            "path": "pessoal/receitas",
+            "head": "commit solto a1b2c3d",
+            "loose": true,
+            "tone": "ok",
+            "changed": false,
+            "conflict": false,
+            "counts": [],
+            "summary": ""
+          }
+        ]
+      },
+      {
+        "name": "sandbox",
+        "title": "sandbox",
+        "projects": [
+          {
+            "name": "jogo",
+            "path": "sandbox/jogo",
+            "head": "main",
+            "loose": false,
+            "tone": "warning",
+            "changed": true,
+            "conflict": false,
+            "counts": [
+              {
+                "text": "+4",
+                "label": "4 preparados",
+                "tone": "ok"
+              }
+            ],
+            "summary": "4 preparados"
+          },
+          {
+            "name": "modelo-pesado",
+            "path": "sandbox/modelo-pesado",
+            "head": "",
+            "loose": false,
+            "tone": "info",
+            "changed": false,
+            "conflict": false,
+            "counts": [],
+            "summary": "não foi possível ler: o Git não respondeu em 5 s"
+          }
+        ]
+      },
+      {
+        "name": "trabalho",
+        "title": "trabalho",
+        "projects": [
+          {
+            "name": "cliente-a/api-pagamentos",
+            "path": "trabalho/cliente-a/api-pagamentos",
+            "head": "main",
+            "loose": false,
+            "tone": "error",
+            "changed": true,
+            "conflict": true,
+            "counts": [
+              {
+                "text": "Conflito (2)",
+                "label": "2 em conflito",
+                "tone": "error"
+              },
+              {
+                "text": "~1",
+                "label": "1 alterado",
+                "tone": "warning"
+              }
+            ],
+            "summary": "2 em conflito, 1 alterado"
+          },
+          {
+            "name": "cliente-a/portal",
+            "path": "trabalho/cliente-a/portal",
+            "head": "feat/uma-branch-de-nome-muito-comprido-mesmo",
+            "loose": false,
+            "tone": "warning",
+            "changed": true,
+            "conflict": false,
+            "counts": [
+              {
+                "text": "~3",
+                "label": "3 alterados",
+                "tone": "warning"
+              },
+              {
+                "text": "+1",
+                "label": "1 preparado",
+                "tone": "ok"
+              },
+              {
+                "text": "?12",
+                "label": "12 novos",
+                "tone": "info"
+              }
+            ],
+            "summary": "3 alterados, 1 preparado, 12 novos"
+          },
+          {
+            "name": "cliente-b/cobrança",
+            "path": "trabalho/cliente-b/cobrança",
+            "head": "main",
+            "loose": false,
+            "tone": "ok",
+            "changed": false,
+            "conflict": false,
+            "counts": [],
+            "summary": ""
+          }
+        ]
+      },
+      {
+        "name": "",
+        "title": "Raiz",
+        "projects": [
+          {
+            "name": "rascunho",
+            "path": "rascunho",
+            "head": "main",
+            "loose": false,
+            "tone": "ok",
+            "changed": false,
+            "conflict": false,
+            "counts": [],
+            "summary": ""
+          }
+        ]
+      }
+    ],
+    "quiet": false,
+    "result": {
+      "tone": "error",
+      "text": "Não foi possível abrir o terminal: nenhum abriu."
+    }
+  },
+  "projetosDesligado": {
+    "kind": "projects",
+    "state": "off",
+    "label": "Desligado",
+    "profile": "principal",
+    "off": true,
+    "problem": null,
+    "noProfile": false,
+    "lazygit": true,
+    "notes": [],
+    "total": 0,
+    "changed": 0,
+    "conflicts": 0,
+    "areas": [],
+    "quiet": false,
+    "result": null
+  },
+  "projetosVazio": {
+    "kind": "projects",
+    "state": "on",
+    "label": "Ligado",
+    "profile": "principal",
+    "off": false,
+    "problem": null,
+    "noProfile": false,
+    "lazygit": true,
+    "notes": [],
+    "total": 0,
+    "changed": 0,
+    "conflicts": 0,
+    "areas": [],
+    "quiet": false,
+    "result": null
+  },
+  "projetosSemPerfil": {
+    "kind": "projects",
+    "state": null,
+    "label": "",
+    "profile": "",
+    "off": false,
+    "problem": "Ainda não há um perfil escolhido. Prepare este computador para criar um, ou escolha um que já existe.",
+    "noProfile": true,
+    "lazygit": false,
+    "notes": [],
+    "total": 0,
+    "changed": 0,
+    "conflicts": 0,
+    "areas": [],
+    "quiet": false,
+    "result": null
+  },
   "inicio": {
     "kind": "welcome",
     "existing": "C:\\Users\\ana\\.workmode\\perfil.json",

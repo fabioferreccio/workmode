@@ -16,6 +16,7 @@ function Get-Texts([int]$Id) {
 $program = (Resolve-Path $Program).Path
 foreach ($item in @(
         @('--preparar', 'Escolher um arquivo de perfil'),
+        @('--projetos', 'Preparar este computador'),
         @('--detalhes', 'Preparar este computador'),
         @('--configuracoes', 'Salvar alterações')
     )) {

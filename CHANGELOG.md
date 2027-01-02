@@ -7,6 +7,7 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 
 ### Adicionado
 - **CLI (`workmode projects`, `lazygit` e `terminal`):** lista os repositórios Git de `~/projetos`, com a branch, o que mudou e os conflitos de cada um, e abre o lazygit ou um terminal na pasta do projeto. Só leitura e sem usar a rede ([referência](docs/referencia/cli.md#os-projetos)).
+- **Janela "Projetos":** no menu do ícone, mostra os repositórios Git por área, com busca e filtros, e abre o lazygit ou um terminal na pasta certa em um clique. Com o ambiente desligado, não o liga: oferece ligar ([usar a bandeja](docs/guias/usar-a-bandeja.md#a-janela-de-projetos)).
 
 ### Corrigido
 - **Windows:** um `lazygit` ou `lazydocker` aberto direto, sem um shell, não contava como sessão aberta. Com a automação em "desligar", o ambiente podia ser desligado com ele em uso. Agora ele aparece na lista e, sem a sua permissão, o ambiente só é pausado.

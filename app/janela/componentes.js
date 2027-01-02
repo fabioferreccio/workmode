@@ -63,6 +63,21 @@ export function Field({ id, label, help, inline }, control) {
   return criar("div", { className: "campo" }, criar("label", { htmlFor: id }, label), note, input);
 }
 
+/** Campo de busca, sem botão de enviar: filtra enquanto a pessoa digita. */
+export function Search({ label, placeholder, onInput }) {
+  return criar("input", { type: "search", className: "busca", ariaLabel: label, placeholder, autocomplete: "off", spellcheck: false, oninput: onInput });
+}
+
+/** Botões em que um fica marcado. Não são abas: o que muda é a lista logo abaixo. `count`: o número ao lado, inclusive zero. */
+export function Filters({ label, current, onChange }, ...options) {
+  const buttons = options.map(({ name, title, count, tone }) => criar("button", { type: "button", className: "filtro", ariaPressed: String(name === current),
+    onclick: (event) => {
+      for (const button of buttons) button.ariaPressed = String(button === event.currentTarget);
+      onChange(name);
+    } }, title, ...(count === undefined ? [] : [criar("span", { className: "conta " + (tone ?? "") }, String(count))])));
+  return criar("div", { className: "filtros", role: "group", ariaLabel: label }, ...buttons);
+}
+
 /**
  * Abas acessíveis: Tab entra nelas, e as setas andam de uma para outra. Guarda qual está aberta e avisa em `onChange`.
  * Devolve a barra, seguida dos painéis.
