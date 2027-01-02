@@ -1,0 +1,76 @@
+$ workmode projects
+[saída 0]
+pessoal:
+  notas           feat/busca            1 preparado, 2 alterados, 1 novo
+  site            main                  sem alterações
+sandbox:
+  lento           -                     não foi possível ler: o Git não respondeu em 5 s
+trabalho:
+  cliente-a/loja  fix/login             2 em conflito
+  cliente-b/site  commit solto 1a2b3c4  sem alterações
+Fora das áreas:
+  rascunho        main                  sem alterações
+
+$ workmode projects --json
+[saída 0]
+{"result":"done","projects":[{"area":"pessoal","name":"notas","path":"pessoal/notas","state":"read","branch":"feat/busca","conflicts":0,"staged":1,"modified":2,"untracked":1},{"area":"pessoal","name":"site","path":"pessoal/site","state":"read","branch":"main","conflicts":0,"staged":0,"modified":0,"untracked":0},{"area":"sandbox","name":"lento","path":"sandbox/lento","state":"unreadable","reason":"o Git não respondeu em 5 s"},{"area":"trabalho","name":"cliente-a/loja","path":"trabalho/cliente-a/loja","state":"read","branch":"fix/login","conflicts":2,"staged":0,"modified":0,"untracked":0},{"area":"trabalho","name":"cliente-b/site","path":"trabalho/cliente-b/site","state":"read","commit":"1a2b3c4","conflicts":0,"staged":0,"modified":0,"untracked":0},{"area":"","name":"rascunho","path":"rascunho","state":"read","branch":"main","conflicts":0,"staged":0,"modified":0,"untracked":0}],"lazygit":true}
+
+$ workmode lazygit pessoal/site
+[saída 0]
+Aberto: lazygit em ~/projetos/pessoal/site
+
+$ workmode lazygit pessoal/site --json
+[saída 0]
+{"result":"done","project":{"area":"pessoal","name":"site","path":"pessoal/site","state":"read","branch":"main","conflicts":0,"staged":0,"modified":0,"untracked":0}}
+
+$ workmode lazygit notas
+[saída 0]
+Aberto: lazygit em ~/projetos/pessoal/notas
+
+$ workmode lazygit notas --json
+[saída 0]
+{"result":"done","project":{"area":"pessoal","name":"notas","path":"pessoal/notas","state":"read","branch":"feat/busca","conflicts":0,"staged":1,"modified":2,"untracked":1}}
+
+$ workmode terminal trabalho/cliente-a/loja
+[saída 0]
+Aberto: terminal em ~/projetos/trabalho/cliente-a/loja
+
+$ workmode terminal trabalho/cliente-a/loja --json
+[saída 0]
+{"result":"done","project":{"area":"trabalho","name":"cliente-a/loja","path":"trabalho/cliente-a/loja","state":"read","branch":"fix/login","conflicts":2,"staged":0,"modified":0,"untracked":0}}
+
+$ workmode lazygit site
+[saída 1]
+[erro]
+ERRO: há mais de um projeto site: pessoal/site, trabalho/cliente-b/site. Use o caminho. Nada foi aberto
+
+$ workmode lazygit site --json
+[saída 1]
+{"result":"failed","error":"há mais de um projeto site: pessoal/site, trabalho/cliente-b/site. Use o caminho. Nada foi aberto"}
+
+$ workmode lazygit nada
+[saída 1]
+[erro]
+ERRO: não há um projeto nada em ~/projetos. Nada foi aberto
+
+$ workmode lazygit nada --json
+[saída 1]
+{"result":"failed","error":"não há um projeto nada em ~/projetos. Nada foi aberto"}
+
+$ workmode terminal ../fora
+[saída 1]
+[erro]
+ERRO: não há um projeto ../fora em ~/projetos. Nada foi aberto
+
+$ workmode terminal ../fora --json
+[saída 1]
+{"result":"failed","error":"não há um projeto ../fora em ~/projetos. Nada foi aberto"}
+
+$ workmode lazygit notas --dry-run
+[saída 2]
+Seria aberto: lazygit em ~/projetos/pessoal/notas
+
+$ workmode lazygit notas --dry-run --json
+[saída 2]
+{"result":"planned","project":{"area":"pessoal","name":"notas","path":"pessoal/notas","state":"read","branch":"feat/busca","conflicts":0,"staged":1,"modified":2,"untracked":1}}
+

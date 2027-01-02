@@ -12,7 +12,9 @@ use workmode_core::memory::reclaim::{Answer, Step};
 use workmode_core::preparation::draft::{Computer, System};
 use workmode_core::preparation::setup::{Elevated, Found, Host, Item, Report};
 use workmode_core::{Action, Distro, Glance, Lock, Platform, Profile, Snapshot, Usage};
-use workmode_core::{Activity, Environment, Launcher, MemoryProbe, MemoryReclaimer, Programs, VirtualDisk};
+use workmode_core::{
+    Activity, Environment, Launcher, MemoryProbe, MemoryReclaimer, Programs, Repositories, VirtualDisk,
+};
 
 /// O que falta no computador e o que foi feito nele. Aplicar resolve tudo.
 #[derive(Clone)]
@@ -93,6 +95,7 @@ impl MemoryReclaimer for Pc {
 impl Programs for Pc {}
 impl Activity for Pc {}
 impl VirtualDisk for Pc {}
+impl Repositories for Pc {}
 impl Launcher for Pc {}
 
 /// Pasta própria, que some no fim. `answers` vazia é fim da entrada; sem ela, não há terminal.

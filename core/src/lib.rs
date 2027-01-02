@@ -23,6 +23,9 @@ pub use memory::gpu::{Gpu, Loaded, Vram};
 pub use memory::programs::{Ended, Place, Program, Way};
 pub use memory::ranking::{Heavy, Ranking};
 pub use memory::reclaim::Reclaimed;
-pub use ports::{Activity, Environment, Launcher, Lock, MemoryProbe, MemoryReclaimer, Platform, Programs, VirtualDisk};
+pub use ports::{
+    Activity, Environment, Launcher, Lock, MemoryProbe, MemoryReclaimer, Platform, Programs, Repositories, VirtualDisk,
+};
 pub use profile::{Mode, Profile};
 pub use projects::folder::{Folder, Tool};
+pub use projects::{Project, Projects};

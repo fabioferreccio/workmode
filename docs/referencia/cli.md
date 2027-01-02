@@ -12,6 +12,8 @@ As seções abaixo descrevem o Windows. O que muda está em [No Linux nativo](#n
 workmode <status|on|pause|off|reclaim|compact> --profile <arquivo.json> [--dry-run] [--yes] [--json]
 workmode <stop|unload|end> <nome> --profile <arquivo.json> [--in <environment|computer>] [--dry-run] [--yes] [--json]
 workmode ollama [start|stop|manage|system] --profile <arquivo.json> [--dry-run] [--yes] [--json]
+workmode projects --profile <arquivo.json> [--json]
+workmode <lazygit|terminal> <projeto> --profile <arquivo.json> [--dry-run] [--json]
 ```
 
 | Comando | O que faz | Pede confirmação |
@@ -26,11 +28,13 @@ workmode ollama [start|stop|manage|system] --profile <arquivo.json> [--dry-run] 
 | `unload <modelo>` | Descarrega um modelo do Ollama e devolve a memória de vídeo | Não |
 | `end <programa>` | Encerra um programa da sua conta. [Detalhes](#o-que-o-end-pode-encerrar) | **Sim** |
 | `ollama` | Mostra, liga ou para o servidor do Ollama, ou muda quem cuida dele. [Detalhes](#o-servidor-do-ollama) | Só ao parar com modelo carregado |
+| `projects` | Lista os projetos Git, com a branch e o que mudou em cada um. [Detalhes](#os-projetos) | — |
+| `lazygit <projeto>`, `terminal <projeto>` | Abre o lazygit, ou um terminal, na pasta do projeto | Não |
 
 | Opção | Efeito |
 |---|---|
 | `--profile` | Perfil do setup. Obrigatório. Campos em [perfil e componentes](perfil-e-componentes.md) |
-| `--dry-run` | Só mostra o que seria feito (menos no `status`). Vale mais que `--yes` |
+| `--dry-run` | Só mostra o que seria feito (menos no `status` e no `projects`). Vale mais que `--yes` |
 | `--in` | No `end`, diz onde procurar quando há programas de mesmo nome no ambiente (`environment`) e fora dele (`computer`) |
 | `--yes` | Confirma o `off`, o `stop` e o `end` sem perguntar: o que não foi salvo se perde. O `on`, o `pause`, o `unload` e o `reclaim` aceitam a opção, mas nunca perguntam |
 | `--json` | Responde em JSON, em uma linha, e nunca pergunta |
@@ -172,6 +176,30 @@ Windows ([decisão 0022](../decisoes/0022-compactar-o-disco-do-wsl.md)):
 - Aberto à mão, ou por outra conta, ele só é mostrado.
 
 Motivos: [decisão 0024](../decisoes/0024-servidor-do-ollama.md).
+
+## Os projetos
+```
+$ workmode projects --profile perfil.json
+pessoal:
+  notas           feat/busca            1 preparado, 2 alterados, 1 novo
+  site            main                  sem alterações
+trabalho:
+  cliente-a/loja  fix/login             2 em conflito
+  cliente-b/site  commit solto 1a2b3c4  sem alterações
+```
+
+- **Onde procura:** em `~/projetos`, no ambiente, até três pastas abaixo. A primeira é a área. Não entra em repositório, em pasta escondida, em
+  `node_modules` nem em link.
+- **Ordem:** em cada área, primeiro os que têm conflito, depois os alterados, os que não deu para ler e os sem alterações.
+- **Só lê:** não usa a rede, não altera o repositório e não atrapalha quem está trabalhando nele. Com a distro desligada, recusa em vez de
+  ligá-la. Um filtro configurado no repositório, como o do Git LFS, roda como em qualquer `git status`.
+- **Cada projeto tem 5 s.** O que não responder aparece com o motivo, e os outros continuam na lista.
+- **Qual projeto:** o `lazygit` e o `terminal` aceitam o caminho (`trabalho/cliente-a/loja`) ou, se só um projeto tiver aquele nome, o nome
+  (`loja`). O que não está na lista não abre.
+- **No `--json`,** `projects` traz `area`, `name`, `path` e `state`: com `read`, vêm `branch` ou `commit` e as contagens `conflicts`, `staged`,
+  `modified` e `untracked`; com `unreadable`, vem `reason`. `lazygit` diz se ele está instalado no ambiente.
+
+Motivos: [decisão 0029](../decisoes/0029-projetos-git.md).
 
 ## Agir sozinho
 ```

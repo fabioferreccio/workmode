@@ -10,7 +10,9 @@ use workmode_core::{
     Action, Container, Distro, Ended, Glance, Gpu, Loaded, Lock, Place, Profile, Program, Ranking, Server, Snapshot,
     Usage,
 };
-use workmode_core::{Activity, Environment, Launcher, MemoryProbe, MemoryReclaimer, Programs, VirtualDisk};
+use workmode_core::{
+    Activity, Environment, Launcher, MemoryProbe, MemoryReclaimer, Programs, Projects, Repositories, VirtualDisk,
+};
 use workmode_core::{Folder, Tool};
 
 /// O systemd dá 90 s, por padrão, para um serviço ligar ou parar.
@@ -420,6 +422,12 @@ impl<S: System> Launcher for Linux<S> {
             }
         }
         Err("nenhum terminal conhecido abriu. Instale um, como o gnome-terminal".into())
+    }
+}
+
+impl<S: System> Repositories for Linux<S> {
+    fn repositories(&self) -> Result<Projects, String> {
+        common::projects(&self.system.run("sh", &["-c", common::LIST, "sh", common::READ], common::PROJECTS_LIMIT)?)
     }
 }
 

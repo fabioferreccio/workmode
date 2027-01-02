@@ -750,3 +750,67 @@ fn a_pasta_e_achada_de_verdade_e_nunca_fora_dos_projetos() {
     assert_eq!(locate(Tool::Terminal, ""), Ok(home.display().to_string()), "sem a pasta dos projetos, a pessoal");
     std::fs::remove_dir_all(home).unwrap();
 }
+/// O texto que roda no shell, com um Git de verdade.
+#[cfg(unix)]
+#[test]
+fn le_repositorios_de_verdade_sem_rodar_o_que_eles_trazem_nem_alterar_nada() {
+    use workmode_core::projects::{Changes, GitState, Head};
+    let home = std::env::temp_dir().join(format!("workmode-projetos-{}", std::process::id()));
+    std::fs::remove_dir_all(&home).ok();
+    std::fs::create_dir_all(home.join("projetos")).unwrap();
+    let shell = |script: &str, args: &[&str]| {
+        let output = std::process::Command::new("sh").args(["-c", script, "sh"]).args(args).env("HOME", &home).output();
+        let output = output.unwrap();
+        Output { code: output.status.code().unwrap(), stdout: output.stdout, stderr: output.stderr }
+    };
+    let made = shell(
+        r#"set -e; cd "$HOME"; git config --global user.name a; git config --global user.email a@example.com
+        git config --global init.defaultBranch main; git config --global advice.detachedHead false
+        make() { mkdir -p "projetos/$1"; cd "projetos/$1"; git init -q; echo 1 > a; echo 1 > b; git add .; git commit -qm x; }
+        (make 'pessoal/Loja da "Ana"; $(touch x) ção'; echo 22 > a; echo 22 > b; git add b; touch "novo 1" novo2)
+        (make trabalho/cliente/site; git checkout -q -b outra; echo 2 > a; git commit -qam 2; git checkout -q main; echo 3 > a
+         git commit -qam 3; git merge outra > /dev/null 2>&1 || true)
+        (make solto; git checkout -q --detach)
+        (make hostil; printf '#!/bin/sh\ntouch "$HOME/rodou"\n' > "$HOME/mal"; chmod +x "$HOME/mal"
+         git config core.fsmonitor "$HOME/mal"; cp "$HOME/mal" .git/hooks/post-index-change; touch -d 2020-01-01 a)
+        mkdir -p projetos/quebrado/.git projetos/vazia projetos/a/b/c/fundo projetos/.oculta/x/.git projetos/p/node_modules/y/.git
+        (make solto/dentro); git -C projetos init -q; rm -f rodou
+        ln -s "$HOME/projetos/solto" projetos/link; find projetos -type f -exec md5sum {} + | sort > antes"#,
+        &[],
+    );
+    assert_eq!(made.code, 0, "{}", String::from_utf8_lossy(&made.stderr));
+
+    let all = common::projects(&shell(common::LIST, &[common::READ])).unwrap();
+    let all = workmode_core::projects::list(&Ready(all)).unwrap();
+    let states: Vec<_> = all.projects.iter().map(|project| (project.folder.path(), &project.state)).collect();
+    assert_eq!(states.len(), 5, "{states:#?}");
+    let read = |branch: &str, changes| GitState::Read { head: Head::Branch(branch.into()), changes };
+    let none = Changes::default();
+    let odd = Changes { staged: 1, modified: 1, untracked: 2, ..none };
+    assert_eq!(states[0], ("pessoal/Loja da \"Ana\"; $(touch x) ção", &read("main", odd)));
+    assert_eq!(states[1], ("trabalho/cliente/site", &read("main", Changes { conflicts: 1, ..none })));
+    // O repositório de dentro dele conta como arquivo novo, e não como outro projeto
+    assert!(
+        matches!(states[2], ("solto", GitState::Read { head: Head::Commit(id), .. }) if id.len() == 7),
+        "{states:#?}"
+    );
+    assert!(matches!(states[3], ("quebrado", GitState::Unreadable { .. })), "{states:#?}");
+    assert_eq!(states[4], ("hostil", &read("main", none)));
+    assert!(!home.join("rodou").exists() && !home.join("x").exists(), "rodou um programa do repositório");
+    let same = shell(r#"cd "$HOME"; find projetos -type f -exec md5sum {} + | sort | cmp - antes"#, &[]);
+    assert_eq!(same.code, 0, "a leitura alterou um arquivo: {}", String::from_utf8_lossy(&same.stdout));
+
+    std::fs::remove_dir_all(home.join("projetos")).unwrap();
+    assert!(common::projects(&shell(common::LIST, &[common::READ])).unwrap_err().contains("não existe"));
+    // O prazo do texto é o mesmo que a mensagem diz
+    assert!(common::READ.contains(&format!("timeout -k 1 {} ", workmode_core::projects::git::LIMIT_SECONDS)));
+    std::fs::remove_dir_all(home).unwrap();
+}
+#[cfg(unix)]
+struct Ready(Projects);
+#[cfg(unix)]
+impl Repositories for Ready {
+    fn repositories(&self) -> Result<Projects, String> {
+        Ok(self.0.clone())
+    }
+}

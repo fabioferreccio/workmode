@@ -21,7 +21,9 @@ Um termo por ideia, igual na conversa, na tela e no código. O texto para a pess
 | **Automação** | `automation` | Pausar ou desligar sozinho, por falta de uso ou horário |
 | Regra da automação | `Automation` | O que a pessoa escolheu |
 | **Manutenção** | `maintenance` | Compactar o disco virtual da distro |
-| **Projetos** | `projects` | Repositórios Git em `~/projetos`. Chega na v0.7.0 |
+| **Projetos** | `projects` | Repositórios Git em `~/projetos`, só para ver e abrir |
+| Commit solto | `Head::Commit` | O projeto está em um commit, fora de qualquer branch |
+| Ilegível | `Unreadable` | O Git não respondeu por aquele projeto. Aparece na lista, com o motivo |
 | Área | `area` | Pasta logo abaixo de `~/projetos`, como `pessoal`. Separa contextos que não se misturam |
 | Porta | `trait` no `core` | O que uma regra precisa do sistema, sem dizer como |
 | Adaptador | `platform`, `cli`, `app` | Quem cumpre uma porta ou traz o pedido da pessoa |

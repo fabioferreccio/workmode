@@ -1,6 +1,6 @@
 use crate::automation;
 use workmode_core::preparation::draft::{self, Answers};
-use workmode_core::{Command, Mode, Place};
+use workmode_core::{Command, Mode, Place, Tool};
 
 pub const USAGE: &str = "\
 Uso: workmode <comando> --profile <arquivo.json> [opções]
@@ -22,6 +22,12 @@ Uma coisa só:
   stop <contêiner>    para o contêiner
   unload <modelo>     descarrega o modelo do Ollama e devolve a memória de vídeo
   end <programa>      encerra um programa da sua conta; nunca uma parte do sistema
+
+Projetos Git, em ~/projetos (só leitura e sem usar a rede):
+  projects             lista os projetos, com a branch e o que mudou em cada um
+  lazygit <projeto>    abre o lazygit na pasta dele, em um terminal novo
+  terminal <projeto>   abre um terminal na pasta dele
+                       <projeto> é o caminho ou, se só um tiver aquele nome, o nome
 
 Servidor do Ollama:
   ollama              mostra se ele está ligado e quem cuida dele
@@ -94,6 +100,8 @@ enum Name {
     Run(Task),
     /// Falta o nome do alvo, que vem depois.
     One(Kind),
+    /// Falta o projeto, que vem depois.
+    Open(Tool),
     /// A palavra que vem depois é opcional.
     Ollama,
 }
@@ -123,6 +131,13 @@ pub enum Task {
     Reclaim,
     /// Compactar o disco virtual.
     Compact,
+    /// Listar os projetos.
+    Projects,
+    /// Abrir algo em um projeto.
+    Open {
+        tool: Tool,
+        project: String,
+    },
     /// O servidor do Ollama. Sem nada, só mostra.
     Ollama(Option<Server>),
     /// Parar, descarregar ou encerrar uma coisa só.
@@ -184,7 +199,7 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
                 let key = key.ok_or_else(|| format!("opção desconhecida: {option}"))?;
                 prepare.answers.insert(key.into(), value()?);
             }
-            name if matches!(command, Some(Name::One(_) | Name::Ollama)) && target.is_none() => {
+            name if matches!(command, Some(Name::One(_) | Name::Open(_) | Name::Ollama)) && target.is_none() => {
                 target = Some(name.to_string())
             }
             name => {
@@ -197,6 +212,9 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
                     "pause" => Name::Run(Task::Run(Command::Pause)),
                     "off" => Name::Run(Task::Run(Command::Off)),
                     "compact" => Name::Run(Task::Compact),
+                    "projects" => Name::Run(Task::Projects),
+                    "lazygit" => Name::Open(Tool::Lazygit),
+                    "terminal" => Name::Open(Tool::Terminal),
                     "ollama" => Name::Ollama,
                     "stop" => Name::One(Kind::Container),
                     "unload" => Name::One(Kind::Model),
@@ -240,14 +258,15 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
             Some("system") => Some(Server::System),
             Some(other) => return Err(format!("ollama aceita start, stop, manage ou system, não {other}")),
         }),
+        Name::Open(tool) => Task::Open { tool, project: target.ok_or("falta dizer qual: o nome aparece no projects")? },
         Name::One(kind) => {
             let name = target.ok_or("falta dizer qual: o nome aparece no status")?;
             Task::One { kind, name, place }
         }
     };
     let Prepare { profile, json, dry_run, yes, .. } = prepare;
-    if matches!(task, Task::Status | Task::Ollama(None)) && (dry_run || yes) {
-        return Err("--dry-run e --yes não valem para o status nem para o ollama sozinho".into());
+    if matches!(task, Task::Status | Task::Projects | Task::Ollama(None)) && (dry_run || yes) {
+        return Err("--dry-run e --yes não valem para o status, o projects nem o ollama sozinho".into());
     }
     let profile = profile.ok_or("falta --profile <arquivo.json>")?;
     Ok(Request::Run(Options { task, profile, json, dry_run, yes }))

@@ -96,6 +96,7 @@ impl System for Fake {
                     ["sh", "-c", common::LOCATE, "sh", "lazygit", "sem/lazygit"] => {
                         Ok(Output { code: 4, ..Output::default() })
                     }
+                    ["sh", "-c", common::LIST, "sh", common::READ] => ok("lazygit\n= 0 loja\n# branch.head main\n"),
                     ["sh", "-c", common::LOCATE, "sh", _, ""] => ok("/home/ana/a;b\n"),
                     ["sh", "-c", common::LOCATE, "sh", _, folder] => ok(format!("/home/ana/{folder}\n")),
                     ["sync"] => ok(""),
@@ -850,4 +851,15 @@ fn lazygit_abre_na_pasta_do_projeto_e_o_nome_dela_e_so_um_argumento() {
     assert_eq!(open("a \"b\"").1, format!("abrir wsl.exe -d|Ubuntu|--cd|/home/ana/a \"b\"|{run} None true"));
     let (result, last) = open("sem/lazygit");
     assert!(result.unwrap_err().contains("não está instalado") && !last.starts_with("abrir"));
+}
+#[test]
+fn projetos_sao_lidos_em_uma_entrada_so_e_nunca_ligam_a_distro() {
+    let (windows, shared) = start(machine());
+    assert!(windows.repositories().unwrap_err().contains("desligada"));
+    assert!(shared.borrow().running.is_empty() && !shared.borrow().calls.iter().any(|call| call.contains("-d ")));
+
+    let (windows, shared) = start(Machine { running: vec!["Ubuntu"], ..machine() });
+    let all = windows.repositories().unwrap();
+    assert_eq!((all.lazygit, all.projects[0].folder.path()), (true, "loja"));
+    assert_eq!(shared.borrow().calls.iter().filter(|call| call.contains("-d Ubuntu")).count(), 1);
 }

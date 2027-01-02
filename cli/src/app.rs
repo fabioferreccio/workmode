@@ -10,10 +10,11 @@ use workmode_core::environment::single::{self, Target};
 use workmode_core::maintenance::disk::{self, Compacted, Disk};
 use workmode_core::memory::{programs, reclaim};
 use workmode_core::preparation::setup::Item;
+use workmode_core::projects;
 use workmode_core::text::{self, Limit};
 use workmode_core::{
-    Command, Consent, Distro, Finish, Place, Plan, Platform, Prepared, Profile, Ranking, Reclaimed, Server, Snapshot,
-    State, Step, Usage, Vram,
+    Command, Consent, Distro, Finish, Place, Plan, Platform, Prepared, Profile, Project, Projects, Ranking, Reclaimed,
+    Server, Snapshot, State, Step, Usage, Vram,
 };
 
 const VERSION: &str = include_str!("../../VERSION");
@@ -83,6 +84,12 @@ pub(crate) struct Report {
     /// O servidor do Ollama, no `status` e no `ollama`.
     #[serde(skip_serializing_if = "Option::is_none")]
     ollama: Option<Server>,
+    /// Os projetos, no `projects`.
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    projects: Option<Projects>,
+    /// O projeto aberto pelo `lazygit` ou pelo `terminal`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    project: Option<Project>,
     /// O que o `compact` fez.
     #[serde(skip_serializing_if = "Option::is_none")]
     compact: Option<Compacted>,
@@ -134,6 +141,8 @@ impl Report {
             automation: None,
             disk: None,
             ollama: None,
+            projects: None,
+            project: None,
             compact: None,
             target: None,
             processes_left: None,
@@ -235,6 +244,22 @@ fn execute(options: &Options, open: Open, confirm: Confirm, out: &mut dyn Write)
             let server = platform.server()?;
             say(server.as_ref().map_or(vec![format!("Nada a mostrar: {}.", ollama::MISSING)], Server::lines));
             return Ok(Report { ollama: server, ..Report::new(Outcome::Done) });
+        }
+        Task::Projects => {
+            let all = projects::list(platform.as_ref())?;
+            say(text::projects(&all));
+            return Ok(Report { projects: Some(all), ..Report::new(Outcome::Done) });
+        }
+        Task::Open { tool, project } => {
+            let project = if options.dry_run {
+                projects::find(&projects::list(platform.as_ref())?.projects, project)?.clone()
+            } else {
+                projects::open(platform.as_ref(), project, *tool)?
+            };
+            let (folder, done) = (project.folder.path(), if options.dry_run { "Seria aberto" } else { "Aberto" });
+            say(vec![format!("{done}: {tool} em ~/projetos/{folder}")]);
+            let result = if options.dry_run { Outcome::Planned } else { Outcome::Done };
+            return Ok(Report { project: Some(project), ..Report::new(result) });
         }
         Task::Compact => return compact(options, platform.as_mut(), out),
         Task::Run(command) => Some(*command),

@@ -1,0 +1,18 @@
+$ workmode projects
+[saída 1]
+[erro]
+ERRO: a distro Ubuntu está desligada. Ligue o ambiente antes
+
+$ workmode projects --json
+[saída 1]
+{"result":"failed","error":"a distro Ubuntu está desligada. Ligue o ambiente antes"}
+
+$ workmode lazygit site
+[saída 1]
+[erro]
+ERRO: a distro Ubuntu está desligada. Ligue o ambiente antes
+
+$ workmode lazygit site --json
+[saída 1]
+{"result":"failed","error":"a distro Ubuntu está desligada. Ligue o ambiente antes"}
+

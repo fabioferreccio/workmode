@@ -1,5 +1,6 @@
 //! Uma pasta dentro de `~/projetos` e o que dá para abrir nela.
 
+use serde::{Serialize, Serializer};
 use std::fmt;
 
 /// Caminho a partir de `~/projetos`, que nunca sai dali. Aspas, espaços e acentos valem: quem abre o usa como argumento, nunca em um texto de
@@ -24,6 +25,12 @@ impl Folder {
     /// Vazio na raiz.
     pub fn path(&self) -> &str {
         &self.0
+    }
+}
+
+impl Serialize for Folder {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.0)
     }
 }
 

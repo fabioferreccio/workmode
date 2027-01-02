@@ -21,3 +21,5 @@ RUN cargo build -q --locked --release --target x86_64-pc-windows-gnu -p workmode
 # Tira o código vazio: o Cargo o confundiria com o nosso, que tem data mais antiga
 RUN for target in "" "--target x86_64-pc-windows-gnu" "--release --target x86_64-pc-windows-gnu"; do \
       cargo clean -q --locked $target -p workmode-core -p workmode-platform -p workmode -p workmode-bandeja || exit 1; done
+# Um teste lê repositórios de verdade. No fim, para não refazer as dependências
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends git > /dev/null
