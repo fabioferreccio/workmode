@@ -4,10 +4,11 @@ use crate::common::{self, COMPOSE_LIMIT, DOCKER_LIMIT, DOCKER_VERSION, DROP_CACH
 use crate::system::{Output, System};
 use std::time::Duration;
 use workmode_core::inventory;
-use workmode_core::ranking::{self, Resident};
+use workmode_core::ranking::{self, Item, Resident};
 use workmode_core::reclaim::{Answer, Step};
 use workmode_core::{
-    Action, Container, Distro, Glance, Gpu, Loaded, Lock, Platform, Profile, Ranking, Snapshot, Usage,
+    Action, Container, Distro, Ended, Glance, Gpu, Loaded, Lock, Place, Platform, Profile, Program, Ranking, Snapshot,
+    Usage,
 };
 
 /// O systemd dá 90 s, por padrão, para um serviço ligar ou parar.
@@ -59,20 +60,32 @@ impl<S: System> Linux<S> {
     }
 
     /// Aqui não há VM separando as coisas: o ambiente é o que o perfil declara, mais o Docker, o Ollama e os agentes.
+    /// O serviço do perfil aparece com o nome que a pessoa deu a ele, e quem o para é o "off".
+    fn residents(&self) -> Result<Vec<Resident>, String> {
+        let me = common::user(&self.text(&["id", "-u"], QUERY_LIMIT)?)?;
+        let all = ranking::parse_residents(&self.text(&ranking::PS_ARGS, QUERY_LIMIT)?, me)?;
+        let named = |item: Resident| match self.profile_service(&item) {
+            Some(name) => Resident { name, may_end: false, ..item },
+            None => item,
+        };
+        Ok(all.into_iter().map(named).collect())
+    }
+
+    fn split(&self) -> Result<(Vec<Resident>, Vec<Resident>), String> {
+        Ok(self.residents()?.into_iter().partition(|item| self.is_environment(item)))
+    }
+
     fn heavy(&self) -> Result<Ranking, String> {
-        let residents = ranking::parse_residents(&self.text(&ranking::PS_ARGS, QUERY_LIMIT)?)?;
+        let (ours, rest) = self.split()?;
         let cache_mb = ranking::cache_mb(&self.text(&["cat", "/proc/meminfo"], QUERY_LIMIT)?);
-        let (ours, rest): (Vec<_>, Vec<_>) = residents.into_iter().partition(|item| self.is_environment(item));
-        // O serviço do perfil aparece com o nome que a pessoa deu a ele, não com o do programa que ele roda
-        let named = |item: Resident| (self.profile_service(&item).unwrap_or(item.name), item.kilobytes);
-        let mut environment: Vec<_> = ours.into_iter().map(named).collect();
-        let mut computer: Vec<_> = rest.into_iter().map(|item| (item.name, item.kilobytes)).collect();
+        let mut environment: Vec<_> = ours.into_iter().map(Item::from).collect();
+        let mut computer: Vec<_> = rest.into_iter().map(Item::from).collect();
         let containers = self.containers()?;
         if !containers.is_empty() {
             let owned = |name: &str| containers.iter().any(|item| item.name == name && self.profile.owns(item));
             let (ours, rest): (Vec<_>, Vec<_>) = self.stats()?.into_iter().partition(|(name, _)| owned(name));
-            environment.extend(ours);
-            computer.extend(rest);
+            environment.extend(ours.into_iter().map(Item::container));
+            computer.extend(rest.into_iter().map(Item::container));
         }
         Ok(Ranking {
             environment: ranking::top(environment),
@@ -193,6 +206,22 @@ impl<S: System> Platform for Linux<S> {
             problems: vec![format!("não foi possível ver quem mais ocupa memória: {error}")],
             ..Ranking::default()
         })
+    }
+
+    fn programs(&self) -> Result<Vec<Program>, String> {
+        let (ours, rest) = self.split()?;
+        let mut all = ranking::programs(ours.into_iter().map(Item::from), Place::Environment);
+        all.extend(ranking::programs(rest.into_iter().map(Item::from), Place::Computer));
+        Ok(all)
+    }
+
+    fn end(&mut self, place: Place, name: &str) -> Result<Ended, String> {
+        let find = || {
+            let (ours, rest) = self.split()?;
+            let all = if place == Place::Environment { ours } else { rest };
+            Ok(all.into_iter().filter(|item| item.may_end && item.name.eq_ignore_ascii_case(name)).collect())
+        };
+        common::end(&self.system, find, |args, limit| self.exec(args, limit))
     }
 
     fn loaded(&self) -> Vec<Loaded> {

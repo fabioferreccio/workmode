@@ -8,7 +8,7 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
-use workmode_core::Lock;
+use workmode_core::{Ended, Lock};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Output {
@@ -30,6 +30,10 @@ pub trait System {
     fn ollama(&self, port: u16, method: &str, path: &str, body: &str) -> Result<Option<String>, String>;
     /// Tira da memória as páginas paradas dos aplicativos da conta, sem fechar nenhum, e devolve quantos foram. Só no Windows.
     fn trim_apps(&self) -> Result<usize, String>;
+    /// O nome de cada processo que pode ser encerrado: os da conta, sem as partes do Windows. Só no Windows.
+    fn apps(&self) -> Result<Vec<String>, String>;
+    /// Pede para todos os processos deste nome fecharem e espera um pouco. Só no Windows.
+    fn end_app(&self, name: &str) -> Result<Ended, String>;
     /// Reserva o ambiente para uma operação, entre todos os programas desta conta.
     fn lock(&self) -> Result<Lock, String>;
     /// Relógio que só anda para a frente.
@@ -132,11 +136,31 @@ impl System for Real {
 
     #[cfg(windows)]
     fn trim_apps(&self) -> Result<usize, String> {
-        crate::trim::trim()
+        crate::apps::trim()
+    }
+
+    #[cfg(windows)]
+    fn apps(&self) -> Result<Vec<String>, String> {
+        crate::apps::list()
+    }
+
+    #[cfg(windows)]
+    fn end_app(&self, name: &str) -> Result<Ended, String> {
+        crate::apps::end(name)
     }
 
     #[cfg(not(windows))]
     fn trim_apps(&self) -> Result<usize, String> {
+        Err("só existe no Windows".into())
+    }
+
+    #[cfg(not(windows))]
+    fn apps(&self) -> Result<Vec<String>, String> {
+        Ok(vec![])
+    }
+
+    #[cfg(not(windows))]
+    fn end_app(&self, _: &str) -> Result<Ended, String> {
         Err("só existe no Windows".into())
     }
 

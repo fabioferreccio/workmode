@@ -9,6 +9,7 @@ pub mod profile;
 pub mod ranking;
 pub mod reclaim;
 pub mod setup;
+pub mod single;
 pub mod state;
 pub mod text;
 pub mod watch;
@@ -19,6 +20,7 @@ pub use plan::{Action, Command, Plan, Refusal, plan};
 pub use profile::{Mode, Profile};
 pub use ranking::{Heavy, Ranking};
 pub use reclaim::Reclaimed;
+pub use single::{Ended, Place, Program, Target, Way};
 pub use state::{Container, Distro, Session, SessionKind, Snapshot, State, Usage};
 pub use watch::{Glance, Look, View, Watch};
 
@@ -50,10 +52,18 @@ pub trait Platform {
     }
     /// Reserva o ambiente para uma operação. É erro se outro programa, ou outra janela, já estiver em uma.
     fn lock(&self) -> Result<Lock, String>;
-    /// Executa uma ação do plano. Só aqui e em [`Self::reclaim`] o sistema é alterado.
+    /// Executa uma ação do plano. O sistema só é alterado aqui, em [`Self::reclaim`] e em [`Self::end`].
     fn execute(&mut self, action: &Action) -> Result<(), String>;
     /// Executa uma etapa de "Liberar memória". Nunca fecha um programa nem liga o ambiente.
     fn reclaim(&mut self, step: &reclaim::Step) -> Result<reclaim::Answer, String>;
+    /// Os programas da própria conta que podem ser encerrados. Nunca traz parte do sistema nem liga o ambiente.
+    fn programs(&self) -> Result<Vec<Program>, String> {
+        Ok(vec![])
+    }
+    /// Pede para todos os processos deste nome fecharem, sem forçar os que têm janela, e espera.
+    fn end(&mut self, _: Place, name: &str) -> Result<Ended, String> {
+        Err(format!("não há como encerrar {name} aqui"))
+    }
     /// Mede depois de liberar, dando tempo para a VM devolver a memória.
     fn measure_after_reclaim(&self) -> Result<Usage, String> {
         self.measure()

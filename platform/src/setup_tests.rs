@@ -43,6 +43,12 @@ impl System for Fake {
     fn trim_apps(&self) -> Result<usize, String> {
         Err("não usado".into())
     }
+    fn apps(&self) -> Result<Vec<String>, String> {
+        panic!("preparar não lista programas")
+    }
+    fn end_app(&self, name: &str) -> Result<workmode_core::Ended, String> {
+        panic!("{name}: preparar não encerra programas")
+    }
     fn lock(&self) -> Result<Lock, String> {
         Ok(Box::new(()))
     }

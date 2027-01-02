@@ -1,10 +1,10 @@
 //! O que toca no sistema. A CLI e a bandeja usam a mesma implementação de [`Platform`].
 
+mod apps;
 mod common;
 mod linux;
 mod setup;
 mod system;
-mod trim;
 mod windows;
 
 use std::io::Write;

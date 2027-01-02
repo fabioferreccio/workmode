@@ -4,10 +4,11 @@ use crate::common::{self, COMPOSE_LIMIT, DOCKER_LIMIT, DOCKER_VERSION, DROP_CACH
 use crate::system::{Output, System};
 use std::time::Duration;
 use workmode_core::inventory::{self, Processes};
-use workmode_core::ranking;
+use workmode_core::ranking::{self, Item, Resident};
 use workmode_core::reclaim::{Answer, Step};
 use workmode_core::{
-    Action, Container, Distro, Glance, Gpu, Loaded, Lock, Platform, Profile, Ranking, Snapshot, Usage,
+    Action, Container, Distro, Ended, Glance, Gpu, Loaded, Lock, Place, Platform, Profile, Program, Ranking, Snapshot,
+    Usage, Way,
 };
 
 /// Para a distro ficar pronta.
@@ -100,13 +101,20 @@ impl<S: System> Windows<S> {
     }
 
     /// Só com a distro ligada.
+    fn residents(&self) -> Result<Vec<Resident>, String> {
+        let me = common::user(&self.in_distro(&["id", "-u"], QUERY_LIMIT)?)?;
+        ranking::parse_residents(&self.in_distro(&ranking::PS_ARGS, QUERY_LIMIT)?, me)
+    }
+
+    /// Só com a distro ligada.
     fn heavy_inside(&self) -> Result<Ranking, String> {
-        let residents = ranking::parse_residents(&self.in_distro(&ranking::PS_ARGS, QUERY_LIMIT)?)?;
+        let residents = self.residents()?;
         let cache_mb = ranking::cache_mb(&self.in_distro(&["cat", "/proc/meminfo"], QUERY_LIMIT)?);
-        let mut items: Vec<_> = residents.into_iter().map(|item| (item.name, item.kilobytes)).collect();
+        let mut items: Vec<_> = residents.into_iter().map(Item::from).collect();
         if !self.containers(&self.processes()?)?.is_empty() {
             let stats = self.in_distro(&ranking::DOCKER_STATS_ARGS, QUERY_LIMIT)?;
-            items.extend(ranking::parse_stats(&stats).ok_or("resposta inesperada do docker stats")?);
+            let stats = ranking::parse_stats(&stats).ok_or("resposta inesperada do docker stats")?;
+            items.extend(stats.into_iter().map(Item::container));
         }
         Ok(Ranking { environment: ranking::top(items), cache_mb, ..Ranking::default() })
     }
@@ -127,12 +135,16 @@ impl<S: System> Windows<S> {
         Ok(Answer::Done(1))
     }
 
-    fn heavy_apps(&self) -> Result<Vec<(String, u64)>, String> {
+    /// Sem a lista dos que podem ser encerrados, o consumo ainda aparece.
+    fn heavy_apps(&self) -> Result<Vec<Item>, String> {
         let output = self.powershell(APPS)?;
         if output.code != 0 {
             return Err(reason(&output));
         }
-        ranking::parse_apps(&String::from_utf8_lossy(&output.stdout))
+        let ours = self.system.apps().unwrap_or_default();
+        let way = |name: &str| ours.contains(&name.to_lowercase()).then_some(Way::End);
+        let apps = ranking::parse_apps(&String::from_utf8_lossy(&output.stdout))?;
+        Ok(apps.into_iter().map(|(name, kilobytes)| Item { way: way(&name), name, kilobytes }).collect())
     }
 
     fn terminate(&self) -> Result<(), String> {
@@ -238,6 +250,25 @@ impl<S: System> Platform for Windows<S> {
             Err(error) => all.problems.push(format!("não foi possível ver o consumo dos aplicativos: {error}")),
         }
         all
+    }
+
+    fn programs(&self) -> Result<Vec<Program>, String> {
+        let inside = if self.is_running()? { self.residents()? } else { vec![] };
+        let mut all = ranking::programs(inside.into_iter().map(Item::from), Place::Environment);
+        all.extend(ranking::programs(self.heavy_apps()?, Place::Computer));
+        Ok(all)
+    }
+
+    fn end(&mut self, place: Place, name: &str) -> Result<Ended, String> {
+        if place == Place::Computer {
+            return self.system.end_app(name);
+        }
+        let find = || {
+            // Entrar na distro parada a ligaria
+            let all = if self.is_running()? { self.residents()? } else { vec![] };
+            Ok(all.into_iter().filter(|item| item.may_end && item.name.eq_ignore_ascii_case(name)).collect())
+        };
+        common::end(&self.system, find, |args, limit| self.exec(args, limit))
     }
 
     fn loaded(&self) -> Vec<Loaded> {
