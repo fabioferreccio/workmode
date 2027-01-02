@@ -4,6 +4,7 @@ use super::*;
 use crate::settings::Settings;
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
+use std::fs;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -94,7 +95,7 @@ impl Scene {
         send.send(json!({ "kind": "ready" })).unwrap();
         let pane = Pane::new(FakePage(self.0.clone(), send), messages, Arc::new(AtomicBool::new(false)));
         let system = FakeSystem(self.0.clone(), self.1.join("perfis"));
-        Preferences::new(pane, system, self.1.join("bandeja.json")).run();
+        Preferences::new(pane, system, self.1.join("bandeja.json"), "general").run();
         self.0.screens.take()
     }
 }
@@ -106,7 +107,10 @@ fn save(draft: Value) -> Value {
 fn mostra_o_que_vale_hoje_e_os_perfis_conhecidos() {
     let scene = Scene::new("mostra");
     let screen = scene.run(&[]).remove(0);
-    assert_eq!(screen["saved"], json!({ "startup": false, "turnOn": false, "profile": scene.profile("perfil") }));
+    assert_eq!((&screen["saved"]["startup"], &screen["saved"]["turnOn"]), (&json!(false), &json!(false)));
+    let idle = &screen["saved"]["automation"]["idle"];
+    assert_eq!((&idle["on"], &idle["act"]), (&json!(false), &json!("pause")), "nada sozinho sem a pessoa pedir");
+    assert_eq!(screen["profiles"][1]["current"], true);
     let names: Vec<_> = screen["profiles"].as_array().unwrap().iter().map(|item| item["name"].clone()).collect();
     assert_eq!(names, ["outro", "perfil"], "outro JSON da pasta não entra");
     assert!(scene.0.started.borrow().is_empty());
@@ -122,9 +126,9 @@ fn salva_so_o_que_mudou_e_avisa_a_bandeja() {
     assert_eq!((scene.0.entries.get(), scene.0.at_login.get()), (0, false), "não cria o que ninguém pediu");
     assert_eq!(*scene.0.started.borrow(), [CHANGED]);
 
-    scene.run(&[save(json!({ "profile": scene.profile("outro"), "startup": true }))]);
+    scene.run(&[save(json!({ "startup": true }))]);
     let saved = scene.saved();
-    assert!(saved.turn_on && saved.profile.unwrap() == Path::new(&scene.profile("outro")));
+    assert!(saved.turn_on && saved.profile.unwrap() == Path::new(&scene.profile("perfil")));
     assert!(scene.0.at_login.get());
     // Com a entrada ligada, salvar qualquer coisa a refaz
     scene.run(&[save(json!({ "turnOn": false }))]);
@@ -141,20 +145,49 @@ fn fechar_ou_cancelar_nao_grava_nada() {
     assert!(scene.0.started.borrow().is_empty() && scene.0.entries.get() == 0);
 }
 #[test]
-fn escolher_um_arquivo_mantem_o_que_ja_tinha_mudado_e_so_vale_ao_salvar() {
+fn ativar_um_perfil_vale_na_hora_e_mantem_o_que_ja_tinha_mudado() {
     let scene = Scene::new("escolhe");
     let other = scene.1.join("longe.json");
     fs::copy(EXAMPLE, &other).unwrap();
     *scene.0.pick.borrow_mut() = Some(other.clone());
     let screens = scene.run(&[json!({ "kind": "pick", "draft": { "turnOn": true } })]);
-    assert_eq!(screens[1]["draft"], json!({ "turnOn": true, "profile": other.to_string_lossy() }));
-    assert!(screens[1]["profiles"].as_array().unwrap().iter().any(|item| item["name"] == "longe"));
-    assert_eq!(scene.saved().profile.unwrap(), Path::new(&scene.profile("perfil")));
+    assert_eq!(screens[1]["draft"], json!({ "turnOn": true }));
+    assert!(
+        screens[1]["profiles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["name"] == "longe" && item["current"] == true)
+    );
+    assert_eq!((scene.saved().profile.unwrap(), scene.saved().turn_on), (other, false));
+    assert_eq!(*scene.0.started.borrow(), [CHANGED]);
+
+    let screens = scene.run(&[json!({ "kind": "activate", "path": scene.profile("outro"), "draft": {} })]);
+    assert_eq!(screens[1]["result"]["tone"], "ok");
+    assert_eq!(scene.saved().profile.unwrap(), Path::new(&scene.profile("outro")));
 
     *scene.0.pick.borrow_mut() = Some(scene.profile("nada").into());
     let screens = scene.run(&[json!({ "kind": "pick", "draft": {} })]);
     assert!(screens[1]["result"]["text"].as_str().unwrap().contains("perfil inválido"));
-    assert_eq!(screens[1]["draft"], json!({}));
+    assert_eq!(scene.saved().profile.unwrap(), Path::new(&scene.profile("outro")));
+}
+#[test]
+fn salva_a_automacao_e_recusa_a_que_nao_faz_sentido() {
+    let scene = Scene::new("automacao");
+    let mut rules = scene.run(&[]).remove(0)["saved"]["automation"].clone();
+    rules["idle"] = json!({ "on": true, "minutes": 60, "act": "pause" });
+    let screens = scene.run(&[save(json!({ "automation": rules }))]);
+    assert_eq!((&screens[1]["result"]["tone"], &screens[1]["saved"]["automation"]), (&json!("ok"), &rules));
+    assert!(scene.saved().automation.idle.on && !scene.saved().automation.off_with_sessions);
+    for (group, field, bad) in
+        [("idle", "minutes", json!(0)), ("daily", "time", json!("25:00")), ("idle", "act", json!("x"))]
+    {
+        let mut wrong = rules.clone();
+        wrong[group][field] = bad;
+        let screens = scene.run(&[save(json!({ "automation": wrong }))]);
+        assert_eq!(screens[1]["result"]["tone"], "error", "{group}.{field}");
+        assert_eq!(scene.saved().automation.idle.minutes, 60);
+    }
 }
 #[test]
 fn falha_e_explicada_sem_perder_o_que_a_pessoa_mudou() {
@@ -163,8 +196,8 @@ fn falha_e_explicada_sem_perder_o_que_a_pessoa_mudou() {
     let screens = scene.run(&[save(json!({ "startup": true }))]);
     assert!(screens[1]["result"]["text"].as_str().unwrap().contains("acesso negado"));
     assert_eq!((&screens[1]["draft"], &screens[1]["saved"]["startup"]), (&json!({ "startup": true }), &json!(false)));
-    // O perfil sumiu entre mostrar e salvar
-    let screens = scene.run(&[save(json!({ "profile": scene.profile("sumiu") }))]);
+    // O perfil sumiu entre mostrar e ativar
+    let screens = scene.run(&[json!({ "kind": "activate", "path": scene.profile("sumiu"), "draft": {} })]);
     assert_eq!(screens[1]["result"]["tone"], "error");
     assert_eq!(scene.saved().profile.unwrap(), Path::new(&scene.profile("perfil")));
 }

@@ -56,6 +56,49 @@ pub fn parse_distros(raw: &[u8]) -> Vec<String> {
     text.trim_start_matches('\u{feff}').lines().map(str::trim).filter(valid).map(String::from).collect()
 }
 
+/// Só para mostrar: muda a cada minuto, e por isso não entra no retrato do ambiente.
+pub const DOCKER_ABOUT_ARGS: [&str; 4] = ["docker", "ps", "--format", "{{.Names}}|{{.Image}}|{{.Status}}"];
+
+/// Nome e "postgres:16 · há 2 h" de cada contêiner.
+pub fn parse_about(output: &str) -> Vec<(String, String)> {
+    let line = |line: &str| {
+        let mut parts = line.trim().splitn(3, '|');
+        let (names, image, status) = (parts.next()?, parts.next()?, parts.next()?);
+        let name = names.split(',').find(|name| !name.is_empty() && !name.contains('/'))?;
+        // Sem o endereço do repositório nem o digest
+        let image = image.rsplit('/').next()?.split('@').next()?;
+        Some((name.to_string(), uptime(status).map_or(image.to_string(), |time| format!("{image} · há {time}"))))
+    };
+    output.lines().filter_map(line).collect()
+}
+
+/// "Up 2 hours (healthy)" vira "2 h".
+fn uptime(status: &str) -> Option<String> {
+    let words: Vec<_> = status.strip_prefix("Up ")?.split('(').next()?.split_whitespace().collect();
+    let (number, unit) = match words[..] {
+        ["Less", ..] => ("1", "second"),
+        ["About", _, unit] => ("1", unit),
+        [number, unit, ..] => (number, unit),
+        _ => return None,
+    };
+    let one = number == "1";
+    let unit = match unit.trim_end_matches('s') {
+        "second" => "s",
+        "minute" => "min",
+        "hour" => "h",
+        "day" if one => "dia",
+        "day" => "dias",
+        "week" if one => "semana",
+        "week" => "semanas",
+        "month" if one => "mês",
+        "month" => "meses",
+        "year" if one => "ano",
+        "year" => "anos",
+        _ => return None,
+    };
+    Some(format!("{number} {unit}"))
+}
+
 /// Lê a saída de [`DOCKER_PS_ARGS`].
 pub fn parse_containers(output: &str) -> Result<Vec<Container>, String> {
     let mut containers = Vec::new();
@@ -281,6 +324,12 @@ mod tests {
     #[test]
     fn shell_que_o_proprio_wsl_mantem_nao_e_terminal_aberto() {
         assert!(sessions("625 2 ? login -- ana\n700 625 pts/1 -bash\n").is_empty());
+    }
+    #[test]
+    fn imagem_e_tempo_ativo_em_portugues() {
+        let text = "db|ghcr.io/x/postgres:16@sha256:abc|Up 2 hours (healthy)\nweb|nginx|Up About a minute\nx|y|Up 3 weeks\nz|w|Restarting\n";
+        let about: Vec<_> = parse_about(text).into_iter().map(|(name, about)| format!("{name}: {about}")).collect();
+        assert_eq!(about, ["db: postgres:16 · há 2 h", "web: nginx · há 1 min", "x: y · há 3 semanas", "z: w"]);
     }
     #[test]
     fn reconhece_a_sessao_que_mantem_ligada() {

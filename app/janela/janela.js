@@ -44,8 +44,64 @@ function espera() {
   return criar("div", { className: "espera", role: "progressbar", "aria-label": "Em andamento" });
 }
 
+/**
+ * Abas acessíveis: Tab entra nelas, e as setas andam de uma para outra.
+ * `lista`: [{ nome, titulo, conta, painel }]. Devolve a barra, seguida dos painéis.
+ */
+function abas(lista, atual, aoTrocar) {
+  const barra = criar("div", { className: "abas", role: "tablist" });
+  const partes = lista.map(({ nome, titulo, conta, painel }, indice) => {
+    const aba = criar("button", { type: "button", className: "aba", role: "tab", id: "aba-" + nome, "aria-controls": "painel-" + nome,
+      onclick: () => escolher(indice) }, titulo, ...(conta ? [criar("span", { className: "conta" }, String(conta))] : []));
+    const corpo = criar("div", { className: "painel", role: "tabpanel", id: "painel-" + nome, "aria-labelledby": aba.id }, ...painel);
+    return { nome, aba, corpo };
+  });
+  function escolher(indice, foco) {
+    partes.forEach(({ nome, aba, corpo }, este) => {
+      const ativa = este === indice;
+      aba.setAttribute("aria-selected", ativa);
+      aba.tabIndex = ativa ? 0 : -1;
+      corpo.hidden = !ativa;
+      if (ativa) aoTrocar(nome);
+    });
+    if (foco) partes[indice].aba.focus();
+  }
+  barra.append(...partes.map(({ aba }) => aba));
+  barra.addEventListener("keydown", (evento) => {
+    const agora = partes.findIndex(({ aba }) => aba === document.activeElement);
+    const destino = { ArrowRight: agora + 1, ArrowLeft: agora - 1, Home: 0, End: partes.length - 1 }[evento.key];
+    if (agora < 0 || destino === undefined) return;
+    evento.preventDefault();
+    escolher((destino + partes.length) % partes.length, true);
+  });
+  escolher(Math.max(0, partes.findIndex(({ nome }) => nome === atual)));
+  return [barra, ...partes.map(({ corpo }) => corpo)];
+}
+
+/** Vai para uma aba da tela atual. */
+function irPara(nome) {
+  document.getElementById("aba-" + nome)?.click();
+}
+
+/**
+ * Troca `lugar` por uma pergunta na própria tela. O foco começa em "Cancelar", e Esc também desiste. Só o botão vermelho responde "sim".
+ */
+function perguntar(lugar, texto, sim, aoConfirmar, aoDesistir = () => {}) {
+  document.querySelector(".pergunta .desistir")?.click();
+  const voltar = document.activeElement;
+  const fechar = () => { pergunta.replaceWith(lugar); aoDesistir(); (voltar?.isConnected ? voltar : lugar).focus?.(); };
+  const desistir = botao("Cancelar", fechar, "pequeno desistir");
+  const pergunta = criar(lugar.tagName, { className: "pergunta", role: "alertdialog", "aria-label": texto }, criar("span", {}, texto),
+    criar("div", { className: "botoes" }, desistir, botao(sim, aoConfirmar, "pequeno perigo")));
+  pergunta.addEventListener("keydown", (evento) => { if (evento.key === "Escape") { evento.stopPropagation(); fechar(); } });
+  lugar.replaceWith(pergunta);
+  desistir.focus();
+  pergunta.scrollIntoView({ block: "nearest" });
+}
+
 /** `topo`: onde o título fica, se não for sozinho. */
 function trocar(cabeca, conteudo, rodape, topo) {
+  tela.className = "";
   const titulo = typeof cabeca === "string" ? criar("h1", {}, cabeca) : cabeca;
   titulo.tabIndex = -1;
   tela.replaceChildren(topo ?? titulo, ...conteudo);

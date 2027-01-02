@@ -66,3 +66,40 @@ impl<P: Page> Pane<P> {
         Err(Closed)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    /// A página carrega todos os arquivos no mesmo espaço de nomes: uma função repetida troca a da outra janela em silêncio, e uma constante
+    /// repetida impede o arquivo inteiro de carregar.
+    #[test]
+    fn nenhum_nome_se_repete_entre_os_arquivos_das_janelas() {
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("janela");
+        let page = std::fs::read_to_string(folder.join("index.html")).unwrap();
+        let mut seen = BTreeMap::<String, String>::new();
+        let mut files = 0;
+        for file in std::fs::read_dir(&folder).unwrap().map(|file| file.unwrap().path()) {
+            if file.extension().is_none_or(|name| name != "js") {
+                continue;
+            }
+            files += 1;
+            let name = file.file_name().unwrap().to_string_lossy().into_owned();
+            assert!(page.contains(&format!("src=\"{name}\"")), "{name} não é carregado");
+            for line in std::fs::read_to_string(&file).unwrap().lines() {
+                // Só o que começa na margem é global
+                let mut words = line.strip_prefix("async ").unwrap_or(line).split([' ', '(', '=', ';']);
+                let global = match words.next() {
+                    Some("function" | "const" | "let" | "var" | "class") => words.find(|word| !word.is_empty()),
+                    // Uma tela por janela
+                    Some(first) if first.starts_with("telas.") => Some(first),
+                    _ => None,
+                };
+                if let Some(other) = global.and_then(|global| seen.insert(global.into(), name.clone())) {
+                    panic!("{:?} está em {other} e em {name}", global.unwrap());
+                }
+            }
+        }
+        assert!(files >= 4 && seen.len() > 20, "{files} arquivos, {} nomes", seen.len());
+    }
+}

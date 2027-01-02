@@ -1,5 +1,7 @@
 # Especificação Visual das 3 Janelas — Workmode
 
+> **Detalhes** e **Configurações** mudaram na v0.6.0: veja [janelas-v06.md](janelas-v06.md). Esta página continua valendo para **Preparar este computador**.
+
 O Workmode continua sendo um utilitário de bandeja sem janela residente em memória. As 3 janelas abaixo abrem **sob demanda** (em processo leve ou janela descartável ao fechar) e compartilham exatamente o mesmo sistema de design definido em [design-system.md](design-system.md).
 
 ---

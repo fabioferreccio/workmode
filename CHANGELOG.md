@@ -10,6 +10,12 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 - **CLI:** `workmode stop`, `unload` e `end` param um contêiner, descarregam um modelo do Ollama ou encerram um programa da sua conta, um de cada vez. Parar e encerrar perguntam antes, e partes do sistema nunca são encerradas ([referência](docs/referencia/cli.md#o-que-o-end-pode-encerrar)).
 - **CLI (`workmode compact`):** com o ambiente desligado, diminui o disco virtual do WSL (`.vhdx`) e mostra quanto voltou ao Windows, sem apagar nada e sem pedir administrador. O `status` mostra o tamanho dele ([referência](docs/referencia/cli.md#o-que-o-compact-faz)).
 - **Agir sozinho:** a bandeja pode pausar o ambiente depois de um tempo sem uso ou em um horário. Vem desligado e, por padrão, só pausa. Desligar sozinho só acontece sem sessões abertas, a menos que você permita. Na CLI, `workmode automation` ([referência](docs/referencia/cli.md#agir-sozinho)).
+- **Janela "Detalhes":** dá para parar um contêiner, descarregar um modelo, encerrar um programa da sua conta e compactar o disco do WSL por ela. Parar e encerrar perguntam na própria linha ([usar a bandeja](docs/guias/usar-a-bandeja.md#a-janela-de-detalhes)).
+- **Troca rápida de perfil:** no topo de Detalhes ou em **Configurações → Perfis**, com um clique. Trocar não liga nem desliga nada, e a janela diz o que muda ([usar a bandeja](docs/guias/usar-a-bandeja.md#as-configurações)).
+
+### Alterado
+- **Janela "Detalhes":** maior e em quatro abas, com três medidores sempre à vista: memória da VM, memória livre e memória de vídeo. Maximizada, o conteúdo fica no centro.
+- **Janela "Configurações":** três abas: Geral, Automação e Perfis.
 
 ### Corrigido
 - **Windows:** ao instalar por cima de uma versão anterior, o atalho da Área de Trabalho e a barra de tarefas continuavam com o ícone antigo até o Windows reiniciar. Agora o instalador manda o Windows refazer os ícones.

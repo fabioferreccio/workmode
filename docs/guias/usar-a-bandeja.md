@@ -79,35 +79,51 @@ contêineres e arquivos salvos ficam.
 ### A janela de detalhes
 ![Janela de detalhes com o ambiente ligado, no Linux](../design/capturas/detalhes.png)
 
-Mostra o estado, a memória usada e a livre, os contêineres, as sessões e agentes abertos e os modelos do Ollama, com as ações que cabem
-no momento.
+O topo fica sempre à vista: o estado, o [perfil em uso](#as-configurações), a hora da consulta e três medidores: a memória da VM, a memória
+livre no computador e a memória de vídeo da placa NVIDIA. Sem essa placa, o terceiro diz "Indisponível", e o resto funciona igual.
 
-- **Maior consumo de memória:** os 5 que mais ocupam no ambiente e os 5 do resto do computador, só com o nome do programa ou do contêiner.
+| Aba | O que traz |
+|---|---|
+| Visão geral | Sessões abertas, resumo dos contêineres e modelos, os 3 maiores consumos e o tamanho do disco do WSL |
+| Memória & Processos | Os 5 que mais ocupam no ambiente e os 5 do resto do computador, só com o nome, e **Liberar memória** |
+| Contêineres & Modelos | **Parar** um contêiner ou **Descarregar** um modelo, sem mexer no resto |
+| Disco & Manutenção | Diminuir o disco virtual do WSL |
+
 - **Liberar memória** não fecha nada e, por isso, não pergunta. Descarrega os modelos do Ollama, libera o cache do Linux e enxuga os
-  aplicativos da sua conta do Windows. No fim, mostra a memória antes e depois. Os dois primeiros devolvem memória de fato; as páginas
-  paradas dos aplicativos vão para a espera ou para o arquivo de paginação e voltam quando você os usa, o que pode deixá-los lentos por
-  um instante
-  ([o que cada etapa faz](../referencia/cli.md#o-que-o-reclaim-faz)).
-- **A consulta é feita ao abrir, ao clicar em Atualizar e depois de cada ação.** Ela não se atualiza sozinha: isso impediria o Ubuntu de
-  parar por ociosidade. A hora da consulta fica no topo.
-- **A barra da memória** compara o uso com o limite do perfil: verde abaixo de 70%, âmbar a partir daí e vermelha a partir de 90%.
+  aplicativos da sua conta do Windows. Os dois primeiros devolvem memória de fato; as páginas paradas dos aplicativos voltam quando você
+  os usa, o que pode deixá-los lentos por um instante ([o que cada etapa faz](../referencia/cli.md#o-que-o-reclaim-faz)).
+- **Encerrar** aparece só no que pode ser encerrado: programas da sua conta, nunca uma parte do sistema, um terminal ou o Docker. Pergunta
+  antes, na própria linha, com **Cancelar** já selecionado. No Windows, um programa com janela recebe o pedido de fechar e pode perguntar se
+  você quer salvar ([o que pode ser encerrado](../referencia/cli.md#o-que-o-end-pode-encerrar)).
+- **Compactar o disco** devolve ao Windows o espaço do que você já apagou no Ubuntu, sem remover nenhum arquivo. Só funciona com o ambiente
+  **desligado**, e a aba oferece desligá-lo. Pode levar minutos: não abra o Ubuntu nem desligue o computador até terminar.
+- **Trocar de perfil** no topo muda só qual perfil o Workmode usa: nada é ligado nem desligado. Com o ambiente ligado, a janela pergunta
+  antes e diz o que muda.
+- **As barras** ficam verdes abaixo de 70%, âmbar a partir daí e vermelhas a partir de 90%. A da memória livre é azul e cresce com o que sobra.
 - **Ambiente pela metade:** o aviso traz o botão **Ligar o que falta**.
 - **Desligar** mostra a mesma lista e faz a mesma pergunta do menu. Enter, Esc e fechar não desligam.
-- Fechar no meio de uma ação não a interrompe: ela termina, e a janela encerra sem
-  ficar na memória. A bandeja continua aberta.
-- No Linux, não lista sessões, porque o "Desligar" não as encerra.
+- Fechar no meio de uma ação não a interrompe: ela termina, e a janela encerra sem ficar na memória. A bandeja continua aberta.
+- No Linux, não lista sessões, porque o "Desligar" não as encerra, e a aba do disco só explica que não há disco virtual.
 
 ### As configurações
 ![Janela de configurações, no Linux](../design/capturas/configuracoes.png)
 
-| Opção | O que faz |
-|---|---|
-| Abrir com o Windows | Abre a bandeja quando você entra na conta. Vem desativado e vale só para a sua conta |
-| Ao iniciar o computador | **Começar desligado**, o padrão, ou **Ligar sozinho**: liga o ambiente logo ao entrar, sem perguntar. Só vale com a opção acima ativada |
-| Perfil ativo | Troca entre os perfis que você já usou ou criou, ou abre um arquivo em **Escolher arquivo…** |
-| + Criar novo perfil | Abre a preparação direto nas perguntas. O perfil novo passa a ser o ativo |
+| Aba | Opção | O que faz |
+|---|---|---|
+| Geral | Abrir com o Windows | Abre a bandeja quando você entra na conta. Vem desativado e vale só para a sua conta |
+| Geral | Ao iniciar o computador | **Começar desligado**, o padrão, ou **Ligar sozinho**: liga o ambiente logo ao entrar, sem perguntar. Só vale com a opção acima ativada |
+| Automação | Por falta de uso | Depois de 15, 30, 60 ou 120 minutos sem ninguém no teclado e com o ambiente parado |
+| Automação | Em um horário | De segunda a sexta ou todos os dias |
+| Automação | Permitir desligar mesmo com sessões abertas | Aparece quando você escolhe desligar. Fecha terminais, editores e agentes, e o que não foi salvo se perde |
+| Perfis | Ativar | Passa a usar o perfil na hora |
+| Perfis | Escolher arquivo de perfil… | Usa um arquivo que está em outra pasta |
+| Perfis | + Criar novo perfil | Abre a preparação direto nas perguntas. O perfil novo passa a ser o ativo |
 
-Nada muda até **Salvar alterações**. Abrir a bandeja à mão, pelo Menu Iniciar ou pelo menu de aplicativos, nunca liga o ambiente sozinho.
+**A automação vem desligada.** Ao ativar, ela só pausa: para os contêineres e descarrega os modelos, sem fechar nada. Mesmo que você escolha
+desligar, com sessão aberta ela só pausa, a menos que você permita. Só funciona com a bandeja aberta
+([como ela decide](../referencia/cli.md#agir-sozinho)).
+
+Em **Geral** e **Automação**, nada muda até **Salvar alterações**. Abrir a bandeja à mão, pelo Menu Iniciar ou pelo menu de aplicativos, nunca liga o ambiente sozinho.
 Se o ambiente não conseguir ligar ao entrar na conta, um aviso mostra o motivo, uma vez.
 
 ## No Linux nativo
@@ -141,7 +157,7 @@ modelos, o perfil e a preferência da bandeja, em `~/.config/dev.workmode.bandej
 
 | Situação | O que fazer |
 |---|---|
-| "Escolha um perfil" no menu | O arquivo foi movido, apagado ou está inválido. Coloque-o de volta ou escolha outro em **Configurações…** |
+| "Escolha um perfil" no menu | O arquivo foi movido, apagado ou está inválido. Coloque-o de volta ou escolha outro em **Configurações… → Perfis** |
 | "Não foi possível consultar" | O WSL, no Windows, ou o Docker, no Linux, não respondeu; o motivo está na linha de baixo do menu. A bandeja tenta de novo a cada minuto |
 | "outra operação do Workmode está em andamento" | Espere a CLI ou a outra janela terminar |
 | "O ambiente mudou" | Algo abriu ou fechou enquanto você lia a pergunta. Nada foi feito: peça de novo |

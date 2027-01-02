@@ -260,6 +260,13 @@ impl<S: System> Platform for Linux<S> {
         common::loaded(&self.system, self.profile.ollama.port)
     }
 
+    fn about_containers(&self) -> Vec<(String, String)> {
+        if !self.docker_is_up().unwrap_or(false) {
+            return vec![];
+        }
+        self.text(&inventory::DOCKER_ABOUT_ARGS, QUERY_LIMIT).map_or(vec![], |text| inventory::parse_about(&text))
+    }
+
     fn gpus(&self) -> Result<Vec<Gpu>, String> {
         common::gpus(&self.system)
     }

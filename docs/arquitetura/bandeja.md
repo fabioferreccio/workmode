@@ -128,7 +128,10 @@ termina inteira ao fechar.
 | **Uma operação, duas portas** | `operation.rs` pergunta e executa, para o menu e para a janela. Só muda quem mostra a pergunta |
 | **Sem laço** | A janela de detalhes consulta ao abrir, ao atualizar e depois de uma ação. Com outra operação em andamento, não entra na distro |
 | **Avisar a bandeja** | Depois de uma ação, a janela abre o programa com `--mudou`. A bandeja aberta se atualiza; sem bandeja, ele sai na hora |
-| **Configurações** | `preferences.rs`. Ao salvar, grava só o que a pessoa mudou. Com a abertura automática ligada, refaz a entrada dela, porque a de versões anteriores não traz `--ao-entrar` |
+| **Abas** | `abas` em `janela.js`. Só o painel rola; o topo, as abas e o rodapé ficam. A aba aberta continua a mesma quando a tela é refeita |
+| **Perguntas na própria linha** | `perguntar` em `janela.js`, com o foco em Cancelar. Quem confere o alvo de novo é o `core/`, com a trava na mão |
+| **Perfis** | `profiles.rs` monta a lista para as duas janelas e diz o que a troca muda. Trocar não liga, desliga nem reinstala nada |
+| **Configurações** | `preferences.rs`. Ativar um perfil vale na hora. Ao salvar o resto, grava só o que a pessoa mudou. Com a abertura automática ligada, refaz a entrada dela, porque a de versões anteriores não traz `--ao-entrar` |
 | **Ligar ao iniciar** | Só com `--ao-entrar` e a preferência ligada. Sem pergunta e sem aviso, a não ser que falhe: aí avisa uma vez e não insiste |
 | **Página** | `app/janela/`: `janela.js` e `janela.css` são comuns, e cada janela tem o arquivo das telas dela |
 
