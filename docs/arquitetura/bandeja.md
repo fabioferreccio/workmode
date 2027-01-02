@@ -126,7 +126,7 @@ termina inteira ao fechar.
 | Assunto | Como é |
 |---|---|
 | **Uma operação, duas portas** | `operation.rs` pergunta e executa, para o menu e para a janela. Só muda quem mostra a pergunta |
-| **Sem laço** | A janela de detalhes consulta ao abrir, ao atualizar e depois de uma ação. Com outra operação em andamento, não entra na distro |
+| **Atualizar sozinha** | Com a janela de detalhes aberta, uma consulta leve 5 s depois da anterior, sem mexer no foco nem na rolagem. Não entra em uma distro que ia parar sozinha nem com outra operação em andamento ([decisão 0025](../decisoes/0025-detalhes-ao-vivo.md)) |
 | **Avisar a bandeja** | Depois de uma ação, a janela abre o programa com `--mudou`. A bandeja aberta se atualiza; sem bandeja, ele sai na hora |
 | **Abas** | `abas` em `janela.js`. Só o painel rola; o topo, as abas e o rodapé ficam. A aba aberta continua a mesma quando a tela é refeita |
 | **Perguntas na própria linha** | `perguntar` em `janela.js`, com o foco em Cancelar. Quem confere o alvo de novo é o `core/`, com a trava na mão |

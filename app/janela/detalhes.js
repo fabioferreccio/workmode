@@ -3,6 +3,8 @@
 
 const ACOES = { on: "Ligar ambiente", pause: "Pausar", off: "Desligar ambiente…" };
 let abaAberta = "geral";
+const INTERVALO = 5000;
+let proxima;
 
 function acao(nome, classe) {
   return botao(nome === "on" && estadoAtual === "paused" ? "Retomar" : ACOES[nome], () => enviar(nome), classe);
@@ -213,16 +215,60 @@ telas.details = (dados) => {
   for (const nome of dados.offers ?? []) rodape.push(acao(nome, { on: "principal", off: "perigo" }[nome]));
   trocar(titulo, conteudo, rodape, resumo);
   tela.className = dados.error ? "" : "fixa";
+  if (dados.error) clearTimeout(proxima);
+  else agendar();
+};
+
+// Atualizar sozinho. O intervalo conta a partir da resposta: uma consulta lenta não faz fila
+function agendar() {
+  clearTimeout(proxima);
+  proxima = setTimeout(() => { if (ocupada()) agendar(); else enviar("tick"); }, INTERVALO);
+}
+
+/** Refazer a tela agora atrapalharia: há uma pergunta aberta, um clique no meio, uma lista aberta ou um texto selecionado. */
+function ocupada() {
+  return document.hidden || !!document.querySelector(".pergunta, button:active, select:focus, .espera") || !getSelection().isCollapsed;
+}
+
+/** Sem os das abas escondidas, que têm botões iguais. */
+function focaveis() {
+  return [...document.querySelectorAll("button, select")].filter((item) => item.offsetParent);
+}
+
+/** O mesmo botão antes e depois de refazer a tela: o texto dele e o da linha em que está. */
+function mesmoBotao(item) {
+  return item.tagName + "|" + (item.ariaLabel || item.id || item.textContent) + "|" + (item.closest("li")?.firstChild.textContent ?? "");
+}
+
+telas.same = agendar;
+
+telas.fresh = ({ screen }) => {
+  if (ocupada()) return agendar();
+  const foco = document.activeElement;
+  const marca = foco && foco !== document.body ? mesmoBotao(foco) : null;
+  const noTitulo = foco?.tagName === "H1";
+  const rolagem = () => [tela, tela.querySelector(".painel:not([hidden])")];
+  const alturas = rolagem().map((parte) => parte?.scrollTop ?? 0);
+  discreto = true;
+  telas.details(screen);
+  discreto = false;
+  // Os avisos já foram lidos quando apareceram
+  tela.querySelectorAll(".faixa").forEach((parte) => parte.removeAttribute("role"));
+  rolagem().forEach((parte, indice) => { if (parte) parte.scrollTop = alturas[indice]; });
+  const destino = noTitulo ? tela.querySelector("h1") : focaveis().find((item) => mesmoBotao(item) === marca);
+  destino?.focus({ preventScroll: true });
 };
 
 // Mantém a tela à vista, com tudo desabilitado, e mostra a etapa no rodapé
 telas.progress = (dados) => {
+  clearTimeout(proxima);
   tela.querySelectorAll("button, select").forEach((item) => { item.disabled = true; });
   tela.querySelector(".espera")?.remove();
   botoes.replaceChildren(criar("div", { className: "andamento", role: "status" }, criar("small", {}, dados.text), espera()));
 };
 
 telas.confirm = (dados) => {
+  clearTimeout(proxima);
   const desistir = botao("Cancelar", () => enviar("cancel"));
   trocar("Desligar o ambiente?", [criar("section", { className: "card" }, criar("p", {}, dados.lines.join("\n")))],
     [desistir, botao("Desligar", () => enviar("confirm"), "perigo")]);

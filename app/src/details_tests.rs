@@ -18,6 +18,9 @@ struct World {
     now: Snapshot,
     usage: Usage,
     locked: bool,
+    /// Depois de tantas travas, outra operação começa.
+    locks_after: Option<usize>,
+    rankings: usize,
     queries: usize,
     done: Vec<Action>,
     fails: bool,
@@ -82,9 +85,13 @@ impl Platform for Fake {
         Ok(Ended { asked: 3, left: world.left })
     }
     fn lock(&self) -> Result<Lock, String> {
-        if self.0.lock().unwrap().locked { Err("outra operação em andamento".into()) } else { Ok(Box::new(())) }
+        let mut world = self.0.lock().unwrap();
+        world.locked |= world.locks_after == Some(0);
+        world.locks_after = world.locks_after.map(|left| left.saturating_sub(1));
+        if world.locked { Err("outra operação em andamento".into()) } else { Ok(Box::new(())) }
     }
     fn ranking(&self) -> Ranking {
+        self.0.lock().unwrap().rankings += 1;
         let heavy = |name: &str, mb, way| Heavy { name: name.into(), mb, processes: 1, way };
         Ranking {
             environment: vec![heavy("db", 2048, Some(Way::Stop)), heavy("claude", 700, None)],
@@ -146,6 +153,8 @@ fn world(now: Snapshot) -> World {
         now,
         usage,
         locked: false,
+        locks_after: None,
+        rankings: 0,
         queries: 0,
         done: vec![],
         fails: false,
@@ -440,4 +449,24 @@ fn terminal_abre_de_detalhes_e_a_falha_aparece_na_janela() {
     assert!(seen.screens[1]["result"]["text"].as_str().unwrap().contains("nenhum abriu"));
     let off = world(Snapshot { distro: Distro::Stopped, held: false, ..empty() });
     assert_eq!(play(off, Some(PROFILE), &[]).screens[0]["terminal"], false, "abrir ligaria a distro");
+}
+#[test]
+fn atualiza_sozinho_sem_andamento_e_sem_perder_o_resultado() {
+    let fast = play(world(busy()), Some(PROFILE), &["reclaim", "tick", "tick"]);
+    let kinds: Vec<_> = fast.screens.iter().map(|screen| screen["kind"].as_str().unwrap()).collect();
+    assert_eq!(kinds, ["details", "details", "fresh", "fresh", "closed"]);
+    assert_eq!(fast.screens[3]["screen"]["result"], fast.screens[1]["result"], "o resultado fica até a próxima ação");
+    assert_eq!(fast.progress, play(world(busy()), Some(PROFILE), &["reclaim"]).progress, "nenhum aviso a mais");
+    assert_eq!(fast.world.lock().unwrap().rankings, 2, "o que custa mais não entra em todas");
+    let slow = play(world(busy()), Some(PROFILE), &["tick"; 6]);
+    assert_eq!(slow.world.lock().unwrap().rankings, 2);
+}
+#[test]
+fn atualizar_sozinho_nao_segura_a_distro_nem_atropela_outra_operacao() {
+    // Ninguém a mantém ligada: entrar nela de tempos em tempos a impediria de parar
+    let seen = play(world(Snapshot { held: false, ..busy() }), Some(PROFILE), &["tick"; 8]);
+    let (world, last) = (seen.world.lock().unwrap(), &seen.screens[8]["screen"]);
+    assert_eq!((world.queries, &last["containers"]), (1, &seen.screens[0]["containers"]));
+    let seen = play(World { locks_after: Some(1), ..self::world(busy()) }, Some(PROFILE), &["tick"]);
+    assert_eq!((seen.screens[1]["kind"].as_str(), seen.world.lock().unwrap().queries), (Some("same"), 1));
 }
