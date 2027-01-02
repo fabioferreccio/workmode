@@ -338,8 +338,7 @@ impl System for Account {
 impl Account {
     fn platform(&self) -> Result<Box<dyn Platform>, String> {
         let file = workmode_platform::settings::file()?;
-        let (_, profile) =
-            read_profile(&file).map_err(|problem| problem.unwrap_or_else(|| "Escolha um perfil.".into()))?;
+        let (_, profile) = read_profile(&file).map_err(|problem| problem.or("Escolha um perfil."))?;
         workmode_platform::open(&profile)
     }
 }

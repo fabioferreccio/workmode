@@ -7,9 +7,11 @@ use workmode_core::environment::inventory;
 use workmode_core::memory::ranking::{self, Item, Resident};
 use workmode_core::memory::reclaim::{Answer, Step};
 use workmode_core::{
-    Action, Container, Distro, Ended, Glance, Gpu, Loaded, Lock, Place, Platform, Profile, Program, Ranking, Server,
-    Snapshot, Usage,
+    Action, Container, Distro, Ended, Glance, Gpu, Loaded, Lock, Place, Profile, Program, Ranking, Server, Snapshot,
+    Usage,
 };
+use workmode_core::{Activity, Environment, Launcher, MemoryProbe, MemoryReclaimer, Programs, VirtualDisk};
+use workmode_core::{Folder, Tool};
 
 /// O systemd dá 90 s, por padrão, para um serviço ligar ou parar.
 const SERVICE_LIMIT: Duration = Duration::from_secs(120);
@@ -29,14 +31,14 @@ const KEYBOARD: [&str; 9] = [
 const OLLAMA: &str = "ollama.service";
 const NO_SERVICE: &str = "o Ollama foi aberto à mão, sem um serviço do systemd, e o Workmode não cuida dele";
 
-/// Os que falam com um processo já aberto não herdam a pasta de trabalho: recebem a pasta por opção.
-const TERMINALS: [(&str, &[&str]); 6] = [
-    ("ptyxis", &["--new-window", "--working-directory={}"]),
-    ("gnome-terminal", &["--working-directory={}"]),
-    ("kgx", &["--working-directory={}"]),
-    ("konsole", &["--workdir", "{}"]),
-    ("xfce4-terminal", &["--working-directory={}"]),
-    ("xterm", &[]),
+/// Como cada um recebe a pasta e, depois dela, o que rodar. Os que falam com um processo já aberto não herdam a pasta de trabalho.
+const TERMINALS: [(&str, &[&str], &str); 6] = [
+    ("ptyxis", &["--new-window", "--working-directory={}"], "--"),
+    ("gnome-terminal", &["--working-directory={}"], "--"),
+    ("kgx", &["--working-directory={}"], "--"),
+    ("konsole", &["--workdir", "{}"], "-e"),
+    ("xfce4-terminal", &["--working-directory={}"], "-x"),
+    ("xterm", &[], "-e"),
 ];
 
 struct Service {
@@ -102,7 +104,7 @@ impl<S: System> Linux<S> {
     }
 
     fn exec(&self, args: &[&str], limit: Duration) -> Result<Output, String> {
-        self.system.run(args[0], &args[1..], limit)
+        Ok(self.system.run(args[0], &args[1..], limit)?)
     }
 
     fn text(&self, args: &[&str], limit: Duration) -> Result<String, String> {
@@ -243,7 +245,7 @@ impl<S: System> Linux<S> {
     }
 }
 
-impl<S: System> Platform for Linux<S> {
+impl<S: System> Environment for Linux<S> {
     fn glance(&self) -> Result<Glance, String> {
         Ok(Glance { distro: Distro::Native, other_distros: vec![] })
     }
@@ -261,84 +263,6 @@ impl<S: System> Platform for Linux<S> {
             models: common::models(&self.system, self.profile.ollama.port)?,
             server: if self.managed { Some(common::answers(&self.system, self.profile.ollama.port)?) } else { None },
         })
-    }
-
-    fn measure(&self) -> Result<Usage, String> {
-        let text = self.text(&["cat", "/proc/meminfo"], QUERY_LIMIT)?;
-        let megabytes = |field| ranking::meminfo(&text, field).map(|kilobytes| kilobytes / 1024);
-        let (available_mb, total_mb) = megabytes("MemAvailable")
-            .zip(megabytes("MemTotal"))
-            .ok_or("não foi possível medir a memória: resposta inesperada de /proc/meminfo")?;
-        let kilobytes: u64 = if self.docker_is_up()? { self.stats()?.iter().map(|(_, used)| used).sum() } else { 0 };
-        let containers_mb = kilobytes / 1024;
-        Ok(Usage { available_mb, total_mb, containers_mb: Some(containers_mb), ..Usage::default() })
-    }
-
-    fn ranking(&self) -> Ranking {
-        self.heavy().unwrap_or_else(|error| Ranking {
-            problems: vec![format!("não foi possível ver quem mais ocupa memória: {error}")],
-            ..Ranking::default()
-        })
-    }
-
-    fn programs(&self) -> Result<Vec<Program>, String> {
-        let (ours, rest) = self.split()?;
-        let mut all = ranking::programs(ours.into_iter().map(Item::from), Place::Environment);
-        all.extend(ranking::programs(rest.into_iter().map(Item::from), Place::Computer));
-        Ok(all)
-    }
-
-    fn end(&mut self, place: Place, name: &str) -> Result<Ended, String> {
-        let find = || {
-            let (ours, rest) = self.split()?;
-            let all = if place == Place::Environment { ours } else { rest };
-            Ok(all.into_iter().filter(|item| item.may_end && item.name.eq_ignore_ascii_case(name)).collect())
-        };
-        common::end(&self.system, find, |args, limit| self.exec(args, limit))
-    }
-
-    /// Só o GNOME responde.
-    fn keyboard_idle(&self) -> Result<Duration, String> {
-        let text = self.text(&KEYBOARD, QUERY_LIMIT).map_err(|_| "só dá para saber isso no GNOME")?;
-        let number = text.trim().trim_start_matches("(uint64 ").trim_end_matches(",)");
-        number.parse().map(Duration::from_millis).map_err(|_| "resposta inesperada do GNOME".into())
-    }
-
-    /// Aqui os contêineres não têm uma VM só deles: qualquer programa trabalhando conta como uso, e é o lado seguro.
-    fn processor_used(&self) -> Result<Duration, String> {
-        let text = self.text(&["cat", "/proc/stat"], QUERY_LIMIT)?;
-        let line = text.lines().next().and_then(|line| line.strip_prefix("cpu ")).unwrap_or_default();
-        let ticks: Vec<u64> = line.split_whitespace().filter_map(|word| word.parse().ok()).collect();
-        // usuário, prioridade baixa, sistema, parado, esperando o disco, interrupções (2) e outra VM
-        let [user, nice, system, _, _, hard, soft, stolen, ..] = ticks[..] else {
-            return Err("resposta inesperada de /proc/stat".into());
-        };
-        // O Linux sempre conta aqui em centésimos de segundo
-        Ok(Duration::from_millis((user + nice + system + hard + soft + stolen) * 10))
-    }
-
-    fn loaded(&self) -> Vec<Loaded> {
-        common::loaded(&self.system, self.profile.ollama.port)
-    }
-
-    /// O terminal padrão do sistema e, sem um definido, o primeiro que existir.
-    fn open_terminal(&self) -> Result<(), String> {
-        let folder = self.text(&["sh", "-c", common::PROJECTS], QUERY_LIMIT)?;
-        let folder = folder.trim();
-        let chosen = self.text(&["readlink", "-f", "/usr/bin/x-terminal-emulator"], QUERY_LIMIT).unwrap_or_default();
-        let chosen = chosen.trim();
-        let name = chosen.rsplit('/').next().unwrap_or_default().trim_end_matches(".wrapper");
-        let known = TERMINALS.iter().find(|(terminal, _)| *terminal == name);
-        // Um que não está na lista recebe só a pasta de trabalho
-        let first = known.copied().or((!chosen.is_empty()).then_some((chosen, &[][..])));
-        for (terminal, args) in first.into_iter().chain(TERMINALS) {
-            let args: Vec<_> = args.iter().map(|arg| arg.replace("{}", folder)).collect();
-            let args: Vec<_> = args.iter().map(String::as_str).collect();
-            if self.system.launch(terminal, &args, Some(folder), false).is_ok() {
-                return Ok(());
-            }
-        }
-        Err("nenhum terminal conhecido abriu. Instale um, como o gnome-terminal".into())
     }
 
     fn server(&self) -> Result<Option<Server>, String> {
@@ -363,24 +287,8 @@ impl<S: System> Platform for Linux<S> {
         self.text(&inventory::DOCKER_ABOUT_ARGS, QUERY_LIMIT).map_or(vec![], |text| inventory::parse_about(&text))
     }
 
-    fn gpus(&self) -> Result<Vec<Gpu>, String> {
-        common::gpus(&self.system)
-    }
-
-    fn measure_after_off(&self) -> Result<Usage, String> {
-        self.measure()
-    }
-
     fn lock(&self) -> Result<Lock, String> {
         self.system.lock()
-    }
-
-    fn reclaim(&mut self, step: &Step) -> Result<Answer, String> {
-        match step {
-            Step::UnloadModel { name } => common::unload_idle(&self.system, self.profile.ollama.port, name),
-            Step::DropCaches => self.drop_caches(),
-            Step::TrimApps => Err("só existe no Windows".into()),
-        }
     }
 
     fn execute(&mut self, action: &Action) -> Result<(), String> {
@@ -408,6 +316,110 @@ impl<S: System> Platform for Linux<S> {
                 Err("não há distro para ligar nem encerrar no Linux nativo".into())
             }
         }
+    }
+}
+impl<S: System> MemoryProbe for Linux<S> {
+    fn measure(&self) -> Result<Usage, String> {
+        let text = self.text(&["cat", "/proc/meminfo"], QUERY_LIMIT)?;
+        let megabytes = |field| ranking::meminfo(&text, field).map(|kilobytes| kilobytes / 1024);
+        let (available_mb, total_mb) = megabytes("MemAvailable")
+            .zip(megabytes("MemTotal"))
+            .ok_or("não foi possível medir a memória: resposta inesperada de /proc/meminfo")?;
+        let kilobytes: u64 = if self.docker_is_up()? { self.stats()?.iter().map(|(_, used)| used).sum() } else { 0 };
+        let containers_mb = kilobytes / 1024;
+        Ok(Usage { available_mb, total_mb, containers_mb: Some(containers_mb), ..Usage::default() })
+    }
+
+    fn ranking(&self) -> Ranking {
+        self.heavy().unwrap_or_else(|error| Ranking {
+            problems: vec![format!("não foi possível ver quem mais ocupa memória: {error}")],
+            ..Ranking::default()
+        })
+    }
+
+    fn loaded(&self) -> Vec<Loaded> {
+        common::loaded(&self.system, self.profile.ollama.port)
+    }
+
+    fn gpus(&self) -> Result<Vec<Gpu>, String> {
+        common::gpus(&self.system)
+    }
+
+    fn measure_after_off(&self) -> Result<Usage, String> {
+        self.measure()
+    }
+}
+impl<S: System> MemoryReclaimer for Linux<S> {
+    fn reclaim(&mut self, step: &Step) -> Result<Answer, String> {
+        match step {
+            Step::UnloadModel { name } => common::unload_idle(&self.system, self.profile.ollama.port, name),
+            Step::DropCaches => self.drop_caches(),
+            Step::TrimApps => Err("só existe no Windows".into()),
+        }
+    }
+}
+impl<S: System> Programs for Linux<S> {
+    fn programs(&self) -> Result<Vec<Program>, String> {
+        let (ours, rest) = self.split()?;
+        let mut all = ranking::programs(ours.into_iter().map(Item::from), Place::Environment);
+        all.extend(ranking::programs(rest.into_iter().map(Item::from), Place::Computer));
+        Ok(all)
+    }
+
+    fn end(&mut self, place: Place, name: &str) -> Result<Ended, String> {
+        let find = || {
+            let (ours, rest) = self.split()?;
+            let all = if place == Place::Environment { ours } else { rest };
+            Ok(all.into_iter().filter(|item| item.may_end && item.name.eq_ignore_ascii_case(name)).collect())
+        };
+        common::end(&self.system, find, |args, limit| self.exec(args, limit))
+    }
+}
+impl<S: System> Activity for Linux<S> {
+    /// Só o GNOME responde.
+    fn keyboard_idle(&self) -> Result<Duration, String> {
+        let text = self.text(&KEYBOARD, QUERY_LIMIT).map_err(|_| "só dá para saber isso no GNOME")?;
+        let number = text.trim().trim_start_matches("(uint64 ").trim_end_matches(",)");
+        number.parse().map(Duration::from_millis).map_err(|_| "resposta inesperada do GNOME".into())
+    }
+
+    /// Aqui os contêineres não têm uma VM só deles: qualquer programa trabalhando conta como uso, e é o lado seguro.
+    fn processor_used(&self) -> Result<Duration, String> {
+        let text = self.text(&["cat", "/proc/stat"], QUERY_LIMIT)?;
+        let line = text.lines().next().and_then(|line| line.strip_prefix("cpu ")).unwrap_or_default();
+        let ticks: Vec<u64> = line.split_whitespace().filter_map(|word| word.parse().ok()).collect();
+        // usuário, prioridade baixa, sistema, parado, esperando o disco, interrupções (2) e outra VM
+        let [user, nice, system, _, _, hard, soft, stolen, ..] = ticks[..] else {
+            return Err("resposta inesperada de /proc/stat".into());
+        };
+        // O Linux sempre conta aqui em centésimos de segundo
+        Ok(Duration::from_millis((user + nice + system + hard + soft + stolen) * 10))
+    }
+}
+impl<S: System> VirtualDisk for Linux<S> {}
+impl<S: System> Launcher for Linux<S> {
+    /// O terminal padrão do sistema e, sem um definido, o primeiro que existir.
+    fn open(&self, folder: &Folder, tool: Tool) -> Result<(), String> {
+        let locate = ["-c", common::LOCATE, "sh", &tool.to_string(), folder.path()];
+        let folder = common::located(&self.system.run("sh", &locate, QUERY_LIMIT)?, tool)?;
+        let chosen = self.text(&["readlink", "-f", "/usr/bin/x-terminal-emulator"], QUERY_LIMIT).unwrap_or_default();
+        let chosen = chosen.trim();
+        let name = chosen.rsplit('/').next().unwrap_or_default().trim_end_matches(".wrapper");
+        let known = TERMINALS.iter().find(|(terminal, ..)| *terminal == name);
+        // Um que não está na lista recebe só a pasta de trabalho. O Debian exige o "-e" de todo terminal padrão
+        let first = known.copied().or((!chosen.is_empty()).then_some((chosen, &[][..], "-e")));
+        let command = common::command(tool);
+        for (terminal, args, run) in first.into_iter().chain(TERMINALS) {
+            let mut args: Vec<_> = args.iter().map(|arg| arg.replace("{}", &folder)).collect();
+            if !command.is_empty() {
+                args.extend([run].iter().chain(command).map(|arg| arg.to_string()));
+            }
+            let args: Vec<_> = args.iter().map(String::as_str).collect();
+            if self.system.launch(terminal, &args, Some(&folder), false).is_ok() {
+                return Ok(());
+            }
+        }
+        Err("nenhum terminal conhecido abriu. Instale um, como o gnome-terminal".into())
     }
 }
 

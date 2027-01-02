@@ -31,8 +31,10 @@ O `core/` tem uma pasta por assunto, com os mesmos nomes do [glossário](glossar
 | `preparation` | Criar o perfil e instalar o que falta |
 | `automation` | Pausar ou desligar sozinho |
 | `maintenance` | Compactar o disco virtual |
+| `projects` | As pastas de `~/projetos` e o que dá para abrir nelas |
 
-`profile` e `text` servem a todos. O porquê e as portas: [decisão 0026](../decisoes/0026-contextos-e-portas-no-nucleo.md) e [padrões](padroes.md).
+`profile`, `ports` e `text` servem a todos. O que o núcleo pede ao sistema está em `core/src/ports.rs`, uma porta por assunto; `Platform` é a soma
+delas, para quem usa várias ao mesmo tempo. O porquê: [decisão 0026](../decisoes/0026-contextos-e-portas-no-nucleo.md) e [padrões](padroes.md).
 
 ### Garantias que os testes cobram
 - Conferir e simular não alteram nenhum arquivo.

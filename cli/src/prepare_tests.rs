@@ -12,6 +12,7 @@ use workmode_core::memory::reclaim::{Answer, Step};
 use workmode_core::preparation::draft::{Computer, System};
 use workmode_core::preparation::setup::{Elevated, Found, Host, Item, Report};
 use workmode_core::{Action, Distro, Glance, Lock, Platform, Profile, Snapshot, Usage};
+use workmode_core::{Activity, Environment, Launcher, MemoryProbe, MemoryReclaimer, Programs, VirtualDisk};
 
 /// O que falta no computador e o que foi feito nele. Aplicar resolve tudo.
 #[derive(Clone)]
@@ -51,7 +52,7 @@ impl Host for Pc {
         Ok(())
     }
 }
-impl Platform for Pc {
+impl Environment for Pc {
     fn query(&self) -> Result<Snapshot, String> {
         Ok(Snapshot {
             distro: Distro::Stopped,
@@ -68,23 +69,31 @@ impl Platform for Pc {
     fn glance(&self) -> Result<Glance, String> {
         Err("não usado".into())
     }
-    fn measure(&self) -> Result<Usage, String> {
-        Ok(Usage::default())
-    }
-    fn measure_after_off(&self) -> Result<Usage, String> {
-        self.measure()
-    }
     fn lock(&self) -> Result<Lock, String> {
         Ok(Box::new(()))
-    }
-    fn reclaim(&mut self, _: &Step) -> Result<Answer, String> {
-        Err("não usado".into())
     }
     fn execute(&mut self, action: &Action) -> Result<(), String> {
         self.0.borrow_mut().1.push(action.to_string());
         Ok(())
     }
 }
+impl MemoryProbe for Pc {
+    fn measure(&self) -> Result<Usage, String> {
+        Ok(Usage::default())
+    }
+    fn measure_after_off(&self) -> Result<Usage, String> {
+        self.measure()
+    }
+}
+impl MemoryReclaimer for Pc {
+    fn reclaim(&mut self, _: &Step) -> Result<Answer, String> {
+        Err("não usado".into())
+    }
+}
+impl Programs for Pc {}
+impl Activity for Pc {}
+impl VirtualDisk for Pc {}
+impl Launcher for Pc {}
 
 /// Pasta própria, que some no fim. `answers` vazia é fim da entrada; sem ela, não há terminal.
 struct Scene {

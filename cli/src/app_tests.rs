@@ -6,6 +6,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use workmode_core::memory::reclaim::Answer;
 use workmode_core::{Action, Container, Ended, Glance, Gpu, Heavy, Loaded, Lock, Program, Session, SessionKind, Way};
+use workmode_core::{Activity, Environment, Launcher, MemoryProbe, MemoryReclaimer, Programs, VirtualDisk};
 
 const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../config/primary.example.json");
 
@@ -31,7 +32,7 @@ struct World {
 
 struct Fake(Rc<RefCell<World>>);
 
-impl Platform for Fake {
+impl Environment for Fake {
     fn query(&self) -> Result<Snapshot, String> {
         let world = self.0.borrow();
         if world.query_fails { Err("sem resposta do Docker".into()) } else { Ok(world.snapshot.clone()) }
@@ -40,69 +41,11 @@ impl Platform for Fake {
         let now = self.query()?;
         Ok(Glance { distro: now.distro, other_distros: now.other_distros })
     }
-    fn measure(&self) -> Result<Usage, String> {
-        let world = self.0.borrow();
-        if world.measure_fails {
-            return Err("contador indisponível".into());
-        }
-        Ok(Usage {
-            available_mb: world.available_mb,
-            total_mb: 32000,
-            vm_resident_mb: 2200,
-            vm_private_mb: 3000,
-            containers_mb: None,
-        })
-    }
-    fn measure_after_off(&self) -> Result<Usage, String> {
-        let vm_resident_mb = self.0.borrow().vm_left_mb;
-        Ok(Usage { vm_resident_mb, ..self.measure()? })
-    }
-    fn ranking(&self) -> Ranking {
-        let heavy = |name: &str, mb| vec![Heavy { name: name.into(), mb, processes: 3, way: Some(Way::End) }];
-        let problems = vec!["não deu para medir um deles".into()];
-        Ranking { environment: heavy("postgres", 900), cache_mb: Some(1500), computer: heavy("msedge", 1200), problems }
-    }
-    fn programs(&self) -> Result<Vec<Program>, String> {
-        Ok(self.0.borrow().programs.clone())
-    }
-    fn end(&mut self, place: Place, name: &str) -> Result<Ended, String> {
-        let mut world = self.0.borrow_mut();
-        let left = world.stubborn;
-        world.programs.retain(|program| program.place != place || program.name != name);
-        Ok(Ended { asked: 3, left })
-    }
-    fn disk(&self) -> Result<Option<Disk>, String> {
-        let world = self.0.borrow();
-        let mb = if world.compacted { 29_798 } else { 43_827 };
-        let disk = Disk { path: "ext4.vhdx".into(), mb, drive: "C:".into(), free_mb: 102_400, sparse: false };
-        Ok((world.snapshot.distro != Distro::Native).then_some(disk))
-    }
     fn server(&self) -> Result<Option<Server>, String> {
         Ok(self.0.borrow().server.clone())
     }
-    fn compact(&mut self) -> Result<(), String> {
-        self.0.borrow_mut().compacted = true;
-        Ok(())
-    }
-    fn loaded(&self) -> Vec<Loaded> {
-        let models = &self.0.borrow().snapshot.models;
-        models.iter().map(|name| Loaded { name: name.clone(), mb: 5000, vram_mb: 4700 }).collect()
-    }
-    fn gpus(&self) -> Result<Vec<Gpu>, String> {
-        let used_mb = 300 + 4700 * self.0.borrow().snapshot.models.len() as u64;
-        Ok(vec![Gpu { name: "Placa".into(), used_mb, total_mb: 6141 }])
-    }
     fn lock(&self) -> Result<Lock, String> {
         if self.0.borrow().locked { Err("outra operação em andamento".into()) } else { Ok(Box::new(())) }
-    }
-    fn reclaim(&mut self, step: &reclaim::Step) -> Result<Answer, String> {
-        let mut world = self.0.borrow_mut();
-        if !world.fails_on.is_empty() && step.to_string().contains(world.fails_on) {
-            return Err("tempo esgotado".into());
-        }
-        world.available_mb += 1000;
-        world.reclaimed += 1;
-        Ok(Answer::Done(14))
     }
     fn execute(&mut self, action: &Action) -> Result<(), String> {
         let mut world = self.0.borrow_mut();
@@ -132,6 +75,74 @@ impl Platform for Fake {
         Ok(())
     }
 }
+impl MemoryProbe for Fake {
+    fn measure(&self) -> Result<Usage, String> {
+        let world = self.0.borrow();
+        if world.measure_fails {
+            return Err("contador indisponível".into());
+        }
+        Ok(Usage {
+            available_mb: world.available_mb,
+            total_mb: 32000,
+            vm_resident_mb: 2200,
+            vm_private_mb: 3000,
+            containers_mb: None,
+        })
+    }
+    fn measure_after_off(&self) -> Result<Usage, String> {
+        let vm_resident_mb = self.0.borrow().vm_left_mb;
+        Ok(Usage { vm_resident_mb, ..self.measure()? })
+    }
+    fn ranking(&self) -> Ranking {
+        let heavy = |name: &str, mb| vec![Heavy { name: name.into(), mb, processes: 3, way: Some(Way::End) }];
+        let problems = vec!["não deu para medir um deles".into()];
+        Ranking { environment: heavy("postgres", 900), cache_mb: Some(1500), computer: heavy("msedge", 1200), problems }
+    }
+    fn loaded(&self) -> Vec<Loaded> {
+        let models = &self.0.borrow().snapshot.models;
+        models.iter().map(|name| Loaded { name: name.clone(), mb: 5000, vram_mb: 4700 }).collect()
+    }
+    fn gpus(&self) -> Result<Vec<Gpu>, String> {
+        let used_mb = 300 + 4700 * self.0.borrow().snapshot.models.len() as u64;
+        Ok(vec![Gpu { name: "Placa".into(), used_mb, total_mb: 6141 }])
+    }
+}
+impl MemoryReclaimer for Fake {
+    fn reclaim(&mut self, step: &reclaim::Step) -> Result<Answer, String> {
+        let mut world = self.0.borrow_mut();
+        if !world.fails_on.is_empty() && step.to_string().contains(world.fails_on) {
+            return Err("tempo esgotado".into());
+        }
+        world.available_mb += 1000;
+        world.reclaimed += 1;
+        Ok(Answer::Done(14))
+    }
+}
+impl Programs for Fake {
+    fn programs(&self) -> Result<Vec<Program>, String> {
+        Ok(self.0.borrow().programs.clone())
+    }
+    fn end(&mut self, place: Place, name: &str) -> Result<Ended, String> {
+        let mut world = self.0.borrow_mut();
+        let left = world.stubborn;
+        world.programs.retain(|program| program.place != place || program.name != name);
+        Ok(Ended { asked: 3, left })
+    }
+}
+impl Activity for Fake {}
+impl VirtualDisk for Fake {
+    fn disk(&self) -> Result<Option<Disk>, String> {
+        let world = self.0.borrow();
+        let mb = if world.compacted { 29_798 } else { 43_827 };
+        let disk = Disk { path: "ext4.vhdx".into(), mb, drive: "C:".into(), free_mb: 102_400, sparse: false };
+        Ok((world.snapshot.distro != Distro::Native).then_some(disk))
+    }
+    fn compact(&mut self) -> Result<(), String> {
+        self.0.borrow_mut().compacted = true;
+        Ok(())
+    }
+}
+impl Launcher for Fake {}
 
 fn world(distro: Distro) -> Rc<RefCell<World>> {
     let snapshot = Snapshot {

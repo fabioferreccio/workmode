@@ -17,12 +17,30 @@ pub struct Output {
     pub stderr: Vec<u8>,
 }
 
-/// Começo do erro de um programa que não existe ou não pode ser aberto.
-pub const CANNOT_OPEN: &str = "não foi possível abrir";
+/// Por que um programa não respondeu.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Trouble {
+    /// Ele não existe ou não pode ser aberto.
+    NotOpened(String),
+    Other(String),
+}
+
+impl From<Trouble> for String {
+    fn from(trouble: Trouble) -> Self {
+        let (Trouble::NotOpened(text) | Trouble::Other(text)) = trouble;
+        text
+    }
+}
+
+impl From<String> for Trouble {
+    fn from(text: String) -> Self {
+        Self::Other(text)
+    }
+}
 
 pub trait System {
     /// Roda até o fim. Passou do limite, encerra o programa e devolve erro.
-    fn run(&self, program: &str, args: &[&str], limit: Duration) -> Result<Output, String>;
+    fn run(&self, program: &str, args: &[&str], limit: Duration) -> Result<Output, Trouble>;
     /// Roda com a pessoa vendo e respondendo, sem limite de tempo, e devolve o código. `own_window` abre um terminal só para ele;
     /// sem isso, usa o atual.
     fn show(&self, program: &str, args: &[&str], own_window: bool) -> Result<i32, String>;
@@ -74,7 +92,7 @@ fn in_window(command: &mut Command, own: bool) {
 }
 
 impl System for Real {
-    fn run(&self, program: &str, args: &[&str], limit: Duration) -> Result<Output, String> {
+    fn run(&self, program: &str, args: &[&str], limit: Duration) -> Result<Output, Trouble> {
         let mut command = Command::new(program);
         #[cfg(windows)]
         {
@@ -89,7 +107,7 @@ impl System for Real {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|e| format!("{CANNOT_OPEN} o {program}: {e}"))?;
+            .map_err(|e| Trouble::NotOpened(format!("não foi possível abrir o {program}: {e}")))?;
         let stdout = read_all(child.stdout.take());
         let stderr = read_all(child.stderr.take());
         let start = Instant::now();
@@ -100,7 +118,7 @@ impl System for Real {
             if start.elapsed() >= limit {
                 child.kill().ok();
                 child.wait().ok();
-                return Err(format!("o {program} não respondeu em {} s", limit.as_secs()));
+                return Err(format!("o {program} não respondeu em {} s", limit.as_secs()).into());
             }
             thread::sleep(Duration::from_millis(20));
         };
@@ -120,12 +138,12 @@ impl System for Real {
         if let Some(folder) = folder {
             command.current_dir(folder);
         }
-        let mut child = command.args(args).spawn().map_err(|e| format!("{CANNOT_OPEN} o {program}: {e}"))?;
+        let mut child = command.args(args).spawn().map_err(|e| format!("não foi possível abrir o {program}: {e}"))?;
         let (send, ended) = mpsc::channel();
         // Sem ninguém esperando, no Linux ele continuaria na lista de processos depois de terminar
         thread::spawn(move || send.send(child.wait()));
         match ended.recv_timeout(Duration::from_millis(700)) {
-            Ok(Ok(status)) if !status.success() => Err(format!("{CANNOT_OPEN} o {program}: {status}")),
+            Ok(Ok(status)) if !status.success() => Err(format!("não foi possível abrir o {program}: {status}")),
             _ => Ok(()),
         }
     }
@@ -280,8 +298,12 @@ mod tests {
     fn programa_que_trava_ou_nao_existe_e_erro() {
         let start = Instant::now();
         let error = Real::new().run("sleep", &["30"], Duration::from_millis(100)).unwrap_err();
-        assert!(error.contains("não respondeu") && start.elapsed() < Duration::from_secs(5));
-        assert!(Real::new().run("programa-que-nao-existe", &[], Duration::from_secs(1)).is_err());
+        assert!(
+            matches!(error, Trouble::Other(text) if text.contains("não respondeu"))
+                && start.elapsed() < Duration::from_secs(5)
+        );
+        let missing = Real::new().run("programa-que-nao-existe", &[], Duration::from_secs(1));
+        assert!(matches!(missing, Err(Trouble::NotOpened(_))));
     }
     #[test]
     fn ollama_responde_recusa_ou_esta_fechado() {

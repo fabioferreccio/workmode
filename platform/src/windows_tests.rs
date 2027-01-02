@@ -1,6 +1,7 @@
 //! A plataforma do Windows contra um `wsl.exe`, um Docker e um Ollama falsos.
 
 use super::*;
+use crate::system::Trouble;
 use std::cell::RefCell;
 use std::rc::Rc;
 use workmode_core::memory::reclaim::{self, Status};
@@ -46,7 +47,7 @@ struct Machine {
 #[derive(Clone)]
 struct Fake(Rc<RefCell<Machine>>);
 
-fn ok(text: impl Into<Vec<u8>>) -> Result<Output, String> {
+fn ok(text: impl Into<Vec<u8>>) -> Result<Output, Trouble> {
     Ok(Output { stdout: text.into(), ..Output::default() })
 }
 fn utf16(text: &str) -> Vec<u8> {
@@ -54,12 +55,12 @@ fn utf16(text: &str) -> Vec<u8> {
 }
 
 impl System for Fake {
-    fn run(&self, program: &str, args: &[&str], _: Duration) -> Result<Output, String> {
+    fn run(&self, program: &str, args: &[&str], _: Duration) -> Result<Output, Trouble> {
         let mut machine = self.0.borrow_mut();
         let call = format!("{program} {}", args.join(" "));
         machine.calls.push(call.clone());
         if machine.calls.len() > machine.dies_at {
-            return Err("queda forcada".into());
+            return Err(Trouble::Other("queda forcada".into()));
         }
         if !machine.fails_on.is_empty() && call.contains(machine.fails_on) {
             return Ok(Output { code: 1, stderr: b"falha forcada\n".to_vec(), ..Output::default() });
@@ -92,7 +93,11 @@ impl System for Fake {
                     ["cat", "/proc/meminfo"] => {
                         ok("Buffers: 0 kB\nCached: 2048000 kB\nSReclaimable: 0 kB\nShmem: 1024000 kB\n")
                     }
-                    ["sh", "-c", common::PROJECTS] => ok("/home/ana/a;b\n"),
+                    ["sh", "-c", common::LOCATE, "sh", "lazygit", "sem/lazygit"] => {
+                        Ok(Output { code: 4, ..Output::default() })
+                    }
+                    ["sh", "-c", common::LOCATE, "sh", _, ""] => ok("/home/ana/a;b\n"),
+                    ["sh", "-c", common::LOCATE, "sh", _, folder] => ok(format!("/home/ana/{folder}\n")),
                     ["sync"] => ok(""),
                     ["docker", "stats", ..] => ok("db|1.5GiB / 15GiB\n"),
                     ["ps", ..] if machine.clock < machine.held_at => ok(IDLE),
@@ -215,7 +220,7 @@ impl System for Fake {
         if machine.fails_on == "enxugar" { Err("acesso negado".into()) } else { Ok(14) }
     }
     fn apps(&self) -> Result<Vec<String>, String> {
-        ok("").map(|_| vec!["code".into(), "code".into()])
+        Ok(vec!["code".into(), "code".into()])
     }
     fn end_app(&self, name: &str) -> Result<Ended, String> {
         self.0.borrow_mut().calls.push(format!("encerrar {name}"));
@@ -818,14 +823,31 @@ fn inicio_automatico_e_processos_de_verdade() {
 #[test]
 fn terminal_abre_na_distro_ligada_e_nunca_a_liga() {
     let (windows, shared) = start(machine());
-    assert!(windows.open_terminal().unwrap_err().contains("desligada"));
+    assert!(windows.open(&Folder::root(), Tool::Terminal).unwrap_err().contains("desligada"));
     assert!(shared.borrow().running.is_empty() && !shared.borrow().calls.iter().any(|call| call.contains("-d ")));
 
     let (windows, shared) = start(Machine { running: vec!["Ubuntu"], ..machine() });
-    windows.open_terminal().unwrap();
+    windows.open(&Folder::root(), Tool::Terminal).unwrap();
     let last = || shared.borrow().calls.last().unwrap().clone();
     assert_eq!(last(), r"abrir wt.exe new-tab|wsl.exe|-d|Ubuntu|--cd|/home/ana/a\;b None false");
     shared.borrow_mut().fails_on = "wt.exe";
-    windows.open_terminal().unwrap();
+    windows.open(&Folder::root(), Tool::Terminal).unwrap();
     assert_eq!(last(), "abrir wsl.exe -d|Ubuntu|--cd|/home/ana/a;b None true");
+}
+#[test]
+fn lazygit_abre_na_pasta_do_projeto_e_o_nome_dela_e_so_um_argumento() {
+    let (windows, shared) = start(Machine { running: vec!["Ubuntu"], ..machine() });
+    let open = |folder| {
+        let result = windows.open(&Folder::parse(folder).unwrap(), Tool::Lazygit);
+        (result, shared.borrow().calls.last().unwrap().clone())
+    };
+    let run = "--exec|bash|-lic|export PATH=$PATH:$HOME/.local/bin && exec lazygit";
+    assert_eq!(
+        open("loja; rm").1,
+        format!(r"abrir wt.exe new-tab|wsl.exe|-d|Ubuntu|--cd|/home/ana/loja\; rm|{run} None false")
+    );
+    // Com aspas no nome, sem passar pelo Terminal
+    assert_eq!(open("a \"b\"").1, format!("abrir wsl.exe -d|Ubuntu|--cd|/home/ana/a \"b\"|{run} None true"));
+    let (result, last) = open("sem/lazygit");
+    assert!(result.unwrap_err().contains("não está instalado") && !last.starts_with("abrir"));
 }

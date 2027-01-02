@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 use workmode_core::automation::routine::{Act, Clock, Routine};
 use workmode_core::text::{self, Limit};
 use workmode_core::{Command, Look, Platform, Prepared, Profile, State, Usage, Watch};
+use workmode_core::{Folder, Tool};
 
 const NO_ICON: &str = "\
 Este ambiente gráfico não está mostrando ícones na barra, e a bandeja do Workmode depende deles.
@@ -235,10 +236,9 @@ impl<S: Screen> Desk<S> {
             Err(problem) => {
                 self.watch = Watch::default();
                 Menu {
-                    // Nunca ter escolhido não é um problema
-                    face: if problem.is_some() { Face::Problem } else { Face::Off },
+                    face: if problem == NoProfile::NotChosen { Face::Off } else { Face::Problem },
                     headline: "Escolha um perfil".into(),
-                    notes: problem.into_iter().collect(),
+                    notes: if let NoProfile::Invalid(why) = problem { vec![why] } else { vec![] },
                     offers: &[],
                     ready: false,
                     terminal: false,
@@ -282,14 +282,14 @@ impl<S: Screen> Desk<S> {
 
     /// Devolve o texto do resultado; `None` quando a pessoa desistiu.
     fn operate(&mut self, command: Command) -> Result<Option<String>, String> {
-        let profile = self.profile().map_err(|problem| problem.unwrap_or_else(|| "Escolha um perfil.".into()))?;
+        let profile = self.profile().map_err(|problem| problem.or("Escolha um perfil."))?;
         let mut platform = self.platform(&profile)?;
         operation::run(command, platform.as_mut(), &profile, LIMIT, self)
     }
 
     fn open_terminal(&self) -> Result<(), String> {
-        let profile = self.profile().map_err(|problem| problem.unwrap_or_else(|| "escolha um perfil".into()))?;
-        self.platform(&profile)?.open_terminal()
+        let profile = self.profile().map_err(|problem| problem.or("escolha um perfil"))?;
+        self.platform(&profile)?.open(&Folder::root(), Tool::Terminal)
     }
 
     fn show_busy(&mut self, headline: String) {
@@ -305,20 +305,18 @@ impl<S: Screen> Desk<S> {
 
     /// O inventário completo, ou o motivo de não conseguir mostrá-lo.
     fn status(&mut self) -> String {
-        let text = self.profile().map_err(|problem| problem.unwrap_or_else(|| "Escolha um perfil.".into())).and_then(
-            |profile| {
-                let platform = self.platform(&profile)?;
-                // Só confere e solta: a consulta não pode fazer a CLI ser recusada
-                drop(platform.lock()?);
-                let view = self.watch.look(Look::Full, platform.as_ref(), &profile)?;
-                let now = view.snapshot.ok_or("a consulta voltou sem o inventário")?;
-                Ok(text::status(&now, &profile, &view.usage, LIMIT).join("\n"))
-            },
-        );
+        let text = self.profile().map_err(|problem| problem.or("Escolha um perfil.")).and_then(|profile| {
+            let platform = self.platform(&profile)?;
+            // Só confere e solta: a consulta não pode fazer a CLI ser recusada
+            drop(platform.lock()?);
+            let view = self.watch.look(Look::Full, platform.as_ref(), &profile)?;
+            let now = view.snapshot.ok_or("a consulta voltou sem o inventário")?;
+            Ok(text::status(&now, &profile, &view.usage, LIMIT).join("\n"))
+        });
         text.unwrap_or_else(|error| error)
     }
 
-    fn profile(&self) -> Result<Profile, Option<String>> {
+    fn profile(&self) -> Result<Profile, NoProfile> {
         read_profile(&self.settings).map(|(_, profile)| profile)
     }
 
@@ -337,10 +335,28 @@ impl<S: Screen> Asker for Desk<S> {
     }
 }
 
-/// Relido a cada uso, para valer o que está no arquivo agora. `Err(None)` é nunca ter escolhido.
-pub fn read_profile(settings: &Path) -> Result<(PathBuf, Profile), Option<String>> {
-    let path = settings::load(settings).ok_or(None)?;
-    let profile = workmode_platform::load_profile(&path).map_err(|error| Some(first_line(&error)))?;
+/// Por que não há um perfil para usar.
+#[derive(Debug, PartialEq, Eq)]
+pub enum NoProfile {
+    /// Nunca escolheu. Não é um problema.
+    NotChosen,
+    Invalid(String),
+}
+
+impl NoProfile {
+    /// O motivo ou, para quem nunca escolheu, este texto.
+    pub fn or(self, never: &str) -> String {
+        match self {
+            Self::NotChosen => never.into(),
+            Self::Invalid(why) => why,
+        }
+    }
+}
+
+/// Relido a cada uso, para valer o que está no arquivo agora.
+pub fn read_profile(settings: &Path) -> Result<(PathBuf, Profile), NoProfile> {
+    let path = settings::load(settings).ok_or(NoProfile::NotChosen)?;
+    let profile = workmode_platform::load_profile(&path).map_err(|error| NoProfile::Invalid(first_line(&error)))?;
     Ok((path, profile))
 }
 

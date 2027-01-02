@@ -1,15 +1,48 @@
 //! O que é igual em todo sistema: esperar, parar um contêiner sem matá-lo e falar com o Ollama.
 
-use crate::system::{CANNOT_OPEN, Output, System};
+use crate::system::{Output, System, Trouble};
 use serde_json::Value;
 use std::time::Duration;
+use workmode_core::Tool;
 use workmode_core::memory::ranking::Resident;
 use workmode_core::memory::reclaim::Answer;
 use workmode_core::{Ended, Gpu, Loaded, memory::gpu};
 
+/// Recebe a ferramenta e a pasta, e responde onde ela fica. Um link que sai de `~/projetos` é recusado, com 3; a ferramenta que falta, com 4.
+/// Sem `~/projetos`, a raiz é a pasta pessoal. A pasta vem por último: o `wsl.exe` pode perder um argumento vazio.
+pub const LOCATE: &str = r#"root=$(cd "$HOME/projetos" 2>/dev/null && pwd -P)
+if [ -z "$2" ]; then cd "$HOME/projetos" 2>/dev/null || cd
+else
+  [ -n "$root" ] && cd "$root/$2" 2>/dev/null || exit 3
+  case "$(pwd -P)" in "$root"/*) ;; *) exit 3 ;; esac
+fi
+PATH="$PATH:$HOME/.local/bin"
+[ "$1" = terminal ] || command -v "$1" > /dev/null || exit 4
+pwd"#;
+
+/// Pelo shell da pessoa: o lazygit chama o Git, e os ganchos dele podem precisar do que o `~/.bashrc` prepara. Sem aspas nem `;`, que o
+/// Terminal do Windows interpretaria.
+const LAZYGIT: [&str; 3] = ["bash", "-lic", "export PATH=$PATH:$HOME/.local/bin && exec lazygit"];
+
+/// O que rodar no terminal. Nada, para o shell de sempre.
+pub fn command(tool: Tool) -> &'static [&'static str] {
+    match tool {
+        Tool::Terminal => &[],
+        Tool::Lazygit => &LAZYGIT,
+    }
+}
+
+/// Onde a pasta fica, se ela existe e a ferramenta também.
+pub fn located(output: &Output, tool: Tool) -> Result<String, String> {
+    match output.code {
+        0 => Ok(String::from_utf8_lossy(&output.stdout).trim_end_matches(['\r', '\n']).into()),
+        3 => Err("a pasta não existe mais em ~/projetos ou é um link para fora dela".into()),
+        4 => Err(format!("o {tool} não está instalado no ambiente. Instale-o em \"Preparar este computador\"")),
+        _ => Err(reason(output)),
+    }
+}
+
 /// Para consultas. Só passa disso o que travou.
-/// A pasta que o setup cria ou, sem ela, a pasta pessoal.
-pub const PROJECTS: &str = "cd \"$HOME/projetos\" 2>/dev/null || cd; pwd";
 pub const QUERY_LIMIT: Duration = Duration::from_secs(30);
 
 /// Para o Docker e os serviços ficarem prontos. O primeiro `on` pode baixar imagens.
@@ -137,7 +170,7 @@ pub fn user(text: &str) -> Result<u32, String> {
 /// Sem o `nvidia-smi`, que vem com o driver, não há placa NVIDIA em uso.
 pub fn gpus(system: &impl System) -> Result<Vec<Gpu>, String> {
     let output = match system.run("nvidia-smi", &gpu::ARGS, GPU_LIMIT) {
-        Err(error) if error.starts_with(CANNOT_OPEN) => return Ok(vec![]),
+        Err(Trouble::NotOpened(_)) => return Ok(vec![]),
         other => other?,
     };
     let text = String::from_utf8_lossy(&output.stdout);

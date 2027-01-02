@@ -1,6 +1,6 @@
 //! Os programas da própria conta, que podem ser encerrados a pedido. Nunca inclui parte do sistema (decisão 0021).
 
-use crate::Platform;
+use crate::Programs;
 use serde::Serialize;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -40,7 +40,7 @@ pub struct Ended {
 }
 
 /// Os programas com este nome, sem diferenciar maiúsculas.
-pub fn named(platform: &dyn Platform, name: &str) -> Result<Vec<Program>, String> {
+pub fn named(platform: &dyn Programs, name: &str) -> Result<Vec<Program>, String> {
     let mut all = platform.programs()?;
     all.retain(|program| program.name.to_lowercase() == name.to_lowercase());
     if all.is_empty() {
@@ -52,7 +52,7 @@ pub fn named(platform: &dyn Platform, name: &str) -> Result<Vec<Program>, String
 }
 
 /// O programa que a pessoa escolheu, se ainda estiver aberto no mesmo lugar.
-pub fn find(platform: &dyn Platform, place: Place, name: &str) -> Result<Program, String> {
+pub fn find(platform: &dyn Programs, place: Place, name: &str) -> Result<Program, String> {
     let program = named(platform, name)?.into_iter().find(|program| program.place == place);
     program.ok_or(format!("{name} não está mais aberto ali. Nada foi alterado"))
 }
