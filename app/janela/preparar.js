@@ -1,6 +1,5 @@
 // As telas de "Preparar este computador"
-import { botao, cartao, faixa, selo } from "./antigas.js";
-import { Field } from "./componentes.js";
+import { Badge, Banner, Button, Card, Choices, Field, Option } from "./componentes.js";
 import { criar, enviar, espera, etapas, trocar } from "./janela.js";
 
 /** Uma função por tela. */
@@ -22,10 +21,6 @@ function naEtapa(numero) {
   mostrarEtapas(numero);
 }
 
-function opcao(titulo, ajuda, aoClicar, classe = "") {
-  return criar("button", { type: "button", className: "opcao " + classe, onclick: aoClicar }, titulo, criar("small", {}, ajuda));
-}
-
 telas.welcome = (dados) => {
   naEtapa(0);
   const conteudo = [
@@ -33,13 +28,13 @@ telas.welcome = (dados) => {
       ? "O Workmode confere o que já existe, mostra o que falta e só instala depois que você confirmar."
       : "O Workmode cria o seu perfil e confere o que já existe. No Linux, ele não instala nada."),
   ];
-  if (dados.error) conteudo.push(faixa("error", criar("p", {}, dados.error)));
-  if (dados.existing) conteudo.push(opcao("Continuar com o perfil que já existe", dados.existing, () => enviar("use"), "destaque"));
+  if (dados.error) conteudo.push(Banner({ tone: "error" }, criar("p", {}, dados.error)));
+  if (dados.existing) conteudo.push(Option({ help: dados.existing, onClick: () => enviar("use"), highlight: true }, "Continuar com o perfil que já existe"));
   conteudo.push(
-    opcao("Criar um perfil", "Algumas perguntas, quase todas já respondidas", () => enviar("new")),
-    opcao("Escolher um arquivo de perfil", "Se você já tem um perfil pronto", () => enviar("pick")),
+    Option({ help: "Algumas perguntas, quase todas já respondidas", onClick: () => enviar("new") }, "Criar um perfil"),
+    Option({ help: "Se você já tem um perfil pronto", onClick: () => enviar("pick") }, "Escolher um arquivo de perfil"),
   );
-  trocar("Preparar este computador", conteudo, [botao("Cancelar", () => enviar("close"))]);
+  trocar("Preparar este computador", conteudo, [Button({ onClick: () => enviar("close") }, "Cancelar")]);
 };
 
 telas.form = (dados) => {
@@ -51,15 +46,13 @@ telas.form = (dados) => {
     .map((pergunta) => [pergunta.key, campos.get(pergunta.key)(), pergunta.default])
     .filter(([, agora, padrao]) => agora !== padrao).map(([chave, agora]) => [chave, agora]));
   const conteudo = [criar("p", { className: "fraco" }, "Dá para mudar tudo depois, no arquivo do perfil.")];
-  if (dados.errors.length) conteudo.push(faixa("error", ...dados.errors.map((erro) => criar("p", {}, erro))));
+  if (dados.errors.length) conteudo.push(Banner({ tone: "error" }, ...dados.errors.map((erro) => criar("p", {}, erro))));
   if (dados.windows) {
-    const tipo = (valor, titulo, ajuda) => criar("label", {}, criar("input", {
-      type: "radio", name: "tipo", checked: dados.secondary === valor,
-      onchange: () => enviar("mode", { secondary: valor, answers: mudadas() }),
-    }), " ", criar("strong", {}, titulo), criar("small", {}, ajuda));
-    conteudo.push(cartao("Esta conta do Windows", null, criar("div", { className: "escolhas", role: "radiogroup", "aria-label": "Esta conta do Windows" },
-      tipo(false, "Principal", "É a que administra o computador"),
-      tipo(true, "Secundária", "Outra conta já preparou o computador"))));
+    const label = "Esta conta do Windows";
+    const trocarTipo = (secondary) => enviar("mode", { secondary, answers: mudadas() });
+    conteudo.push(Card(Card.Header(label), Choices({ name: "tipo", label, current: dados.secondary, onChange: trocarTipo },
+      { value: false, title: "Principal", help: "É a que administra o computador" },
+      { value: true, title: "Secundária", help: "Outra conta já preparou o computador" })));
   }
   const textos = [], marcas = [];
   for (const pergunta of dados.questions) {
@@ -80,11 +73,11 @@ telas.form = (dados) => {
       }));
     }
   }
-  if (textos.length) conteudo.push(cartao("Seus dados", null, criar("div", {}, ...textos)));
-  if (marcas.length) conteudo.push(cartao("Opções", null, criar("div", {}, ...marcas)));
+  if (textos.length) conteudo.push(Card(Card.Header("Seus dados"), criar("div", {}, ...textos)));
+  if (marcas.length) conteudo.push(Card(Card.Header("Opções"), criar("div", {}, ...marcas)));
   trocar("Seu perfil", conteudo, [
-    Object.assign(botao("Voltar", () => enviar("back")), { className: "esquerda" }),
-    botao("Gravar e conferir", () => enviar("save", { secondary: dados.secondary, answers: respostas() }), "principal"),
+    Button({ onClick: () => enviar("back"), apart: true }, "Voltar"),
+    Button({ onClick: () => enviar("save", { secondary: dados.secondary, answers: respostas() }), variant: "primary" }, "Gravar e conferir"),
   ]);
 };
 
@@ -100,8 +93,8 @@ function linha(item, marca) {
 
 function grupo(titulo, tom, itens, desenhar = (item) => linha(item)) {
   if (!itens.length) return [];
-  const total = selo(itens.length === 1 ? "1 item" : itens.length + " itens", tom);
-  return [cartao(titulo, total, criar("ul", {}, ...itens.map(desenhar)))];
+  const total = Badge({ tone: tom }, itens.length === 1 ? "1 item" : itens.length + " itens");
+  return [Card(Card.Header(titulo, total), criar("ul", {}, ...itens.map(desenhar)))];
 }
 
 telas.review = (dados) => {
@@ -119,24 +112,24 @@ telas.review = (dados) => {
       ? "Nada é instalado no Linux: resolva o que falta e repita, ou siga se não precisar."
       : "Nada foi alterado até aqui. Confira antes de continuar."),
     ...grupo("Com problema", "error", de("failed")),
-    ...grupo(dados.manual ? "Falta" : "Vai ser instalado ou configurado", "azul", de("absent")),
+    ...grupo(dados.manual ? "Falta" : "Vai ser instalado ou configurado", "info", de("absent")),
     ...grupo("Diferente do perfil: marque o que pode ser trocado", "warning", de("different"), comMarca),
   ];
-  if (prontos.length) conteudo.push(faixa("ok", criar("p", {}, "Já está certo, e fica como está: " + prontos.map(nome).join(", "))));
+  if (prontos.length) conteudo.push(Banner({ tone: "ok" }, criar("p", {}, "Já está certo, e fica como está: " + prontos.map(nome).join(", "))));
   const trocados = () => [...marcas].filter(([, marca]) => marca.checked).map(([chave]) => chave);
+  const aplicar = () => {
+    etapa = 3;
+    enviar("apply", { overwrite: trocados() });
+  };
   trocar("O que foi encontrado", conteudo, [
-    Object.assign(botao("Cancelar", () => enviar("back")), { className: "esquerda" }),
-    botao(dados.manual ? "Continuar e ligar" : "Instalar o que falta", () => {
-      etapa = 3;
-      enviar("apply", { overwrite: trocados() });
-    }, "principal"),
+    Button({ onClick: () => enviar("back"), apart: true }, "Cancelar"),
+    Button({ onClick: aplicar, variant: "primary" }, dados.manual ? "Continuar e ligar" : "Instalar o que falta"),
   ]);
 };
 
 telas.busy = (dados) => {
   mostrarEtapas(etapa);
-  trocar("Um momento", [criar("section", { className: "card" }, criar("p", {}, dados.text), espera(),
-    criar("small", {}, "Pode levar alguns minutos."))], []);
+  trocar("Um momento", [Card(criar("p", {}, dados.text), espera(), criar("small", {}, "Pode levar alguns minutos."))], []);
 };
 
 telas.end = (dados) => {
@@ -144,11 +137,11 @@ telas.end = (dados) => {
   const textos = { retry: "Tentar de novo", back: "Voltar ao início", forget: "Não continuar depois" };
   const selos = { ok: "Pronto", warning: "Atenção", error: "Erro" };
   trocar(dados.title, [
-    criar("p", {}, selo(selos[dados.tone], "ponto " + dados.tone)),
-    criar("section", { className: "card" }, ...dados.lines.map((texto) => criar("p", {}, texto))),
+    criar("p", {}, Badge({ tone: dados.tone, dot: true }, selos[dados.tone])),
+    Card(...dados.lines.map((texto) => criar("p", {}, texto))),
     ...grupo("Ficou como estava ou ainda falta", "warning", dados.items),
   ], [
-    ...dados.buttons.map((chave) => botao(textos[chave], () => enviar(chave))),
-    botao(dados.buttons.includes("forget") ? "Entendi" : "Fechar", () => enviar("close"), "principal"),
+    ...dados.buttons.map((chave) => Button({ onClick: () => enviar(chave) }, textos[chave])),
+    Button({ onClick: () => enviar("close"), variant: "primary" }, dados.buttons.includes("forget") ? "Entendi" : "Fechar"),
   ]);
 };
