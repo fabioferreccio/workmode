@@ -181,6 +181,92 @@
     exigir(document.getElementById("aba-automation").ariaSelected === "true", "não foi");
   });
 
+  const { projetos, projetosSemLazygit, projetosDesligado, projetosSemPerfil } = cenas;
+  const busca = () => document.querySelector("input[type=search]");
+  const digitar = (texto) => { busca().value = texto; busca().dispatchEvent(new Event("input", { bubbles: true })); };
+  const nomes = () => tudo("li .nome").map((item) => item.textContent);
+  const filtro = (texto) => tudo("[aria-pressed]").find((item) => item.textContent.startsWith(texto));
+  await conferir("projetos: um clique abre o lazygit ou o terminal na pasta certa", async () => {
+    mostrar(projetos);
+    igual(nomes().length, 9);
+    document.querySelector('[aria-label="Abrir lazygit em trabalho/cliente-a/portal"]').click();
+    igual(pedido(), { kind: "open", path: "trabalho/cliente-a/portal", tool: "lazygit" });
+    document.querySelector('[aria-label="Abrir terminal em sandbox/modelo-pesado"]').click();
+    igual(pedido(), { kind: "open", path: "sandbox/modelo-pesado", tool: "terminal" });
+    exigir(document.querySelector('[aria-label="Abrir lazygit em sandbox/modelo-pesado"]').disabled, "o ilegível oferece o lazygit");
+  });
+  await conferir("projetos: busca, filtros e áreas se somam", async () => {
+    tecla("/", document.body);
+    exigir(document.activeElement === busca(), "a barra não levou à busca");
+    digitar("COBRANCA");
+    igual(nomes(), ["cliente-b/cobrança"]);
+    digitar("main");
+    filtro("Com alterações").click();
+    igual(nomes(), ["jogo", "cliente-a/api-pagamentos"]);
+    filtro("trabalho").click();
+    igual(nomes(), ["cliente-a/api-pagamentos"]);
+    igual(tudo("[aria-pressed=true]").map((item) => item.firstChild.textContent), ["Com alterações", "trabalho"]);
+    filtro("Conflitos").click();
+    digitar("nada disso");
+    igual(nomes(), []);
+    clicar("Limpar filtros");
+    igual([nomes().length, busca().value, document.activeElement === busca()], [9, "", true]);
+    igual(pedidos, []);
+  });
+  await conferir("projetos: ler de novo ao voltar mantém a busca, o filtro, o foco e a rolagem", async () => {
+    mostrar({ ...projetos, notes: [] });
+    window.dispatchEvent(new Event("focus"));
+    igual(pedido(), { kind: "focus" });
+    const lista = () => document.querySelector(".painel");
+    lista().scrollTop = 120;
+    const botao = document.querySelector('[aria-label="Abrir terminal em rascunho"]');
+    botao.focus({ preventScroll: true });
+    igual(lista().scrollTop, 120);
+    mostrar({ ...projetos, notes: [], quiet: true });
+    exigir(!botao.isConnected, "a tela não foi refeita");
+    igual([document.activeElement.ariaLabel, lista().scrollTop], ["Abrir terminal em rascunho", 120]);
+    filtro("Conflitos").click();
+    busca().focus();
+    digitar("api");
+    mostrar({ ...projetos, notes: [], quiet: true });
+    igual([nomes(), busca().value, document.activeElement === busca()], [["cliente-a/api-pagamentos"], "api", true]);
+  });
+  await conferir("projetos: Esc limpa a busca e, sem ela, fecha; F5 lê de novo", async () => {
+    tecla("Escape");
+    igual([busca().value, pedidos], ["", []]);
+    tecla("F5");
+    igual(pedido(), { kind: "refresh" });
+    mostrar({ kind: "progress", text: "Lendo" });
+    tecla("F5");
+    tecla("Escape");
+    igual(pedidos.length, 1);
+    mostrar(projetos);
+    tecla("Escape");
+    igual(pedido(), { kind: "close" });
+  });
+  await conferir("projetos: nome estranho nunca vira HTML", async () => {
+    const nome = "<img src=x onerror=alert(1)>; rm 'x' \"y\"";
+    mostrar({ ...projetos, areas: [{ name: "a", title: nome, projects: [{ ...projetos.areas[0].projects[0], name: nome, path: nome, head: nome }] }] });
+    filtro("Todos").click();
+    exigir(!document.querySelector("#tela img"), "o nome virou HTML");
+    clicar(">_ Terminal");
+    igual(pedido(), { kind: "open", path: nome, tool: "terminal" });
+  });
+  await conferir("projetos: sem lazygit, só ele fica desabilitado", async () => {
+    mostrar(projetosSemLazygit);
+    exigir(botoes("lazygit").length === 9 && botoes("lazygit").every((item) => item.disabled && item.title), "o lazygit ainda abre");
+    exigir(botoes(">_ Terminal").every((item) => !item.disabled), "o terminal não abre");
+  });
+  await conferir("projetos: desligado oferece ligar; sem perfil, preparar", async () => {
+    mostrar(projetosDesligado);
+    igual(pedidos, []);
+    clicar("Ligar ambiente");
+    igual(pedido(), { kind: "on" });
+    mostrar(projetosSemPerfil);
+    clicar("Preparar este computador");
+    igual(pedido(), { kind: "prepare" });
+  });
+
   await conferir("preparar: as escolhas do começo", async () => {
     mostrar(inicio);
     for (const [titulo, kind] of [["Continuar com o perfil que já existe", "use"], ["Criar um perfil", "new"], ["Escolher um arquivo de perfil", "pick"]]) {

@@ -58,9 +58,12 @@ andamento.
  Pausar                                   só as ações que cabem no estado
  Desligar ambiente…
  ─────────
+ Abrir terminal nos projetos              nunca liga a distro
+ Projetos…                                abre a janela de projetos
  Ver detalhes…                            abre a janela de detalhes
- Preparar este computador…                abre a janela de preparação
  Configurações…                           abre a janela de configurações
+ Preparar este computador…                abre a janela de preparação
+ ─────────
  Sair (o ambiente continua como está)
 ```
 
@@ -127,6 +130,7 @@ termina inteira ao fechar.
 |---|---|
 | **Uma operação, duas portas** | `operation.rs` pergunta e executa, para o menu e para a janela. Só muda quem mostra a pergunta |
 | **Atualizar sozinha** | Com a janela de detalhes aberta, uma consulta leve 5 s depois da anterior, sem mexer no foco nem na rolagem. Não entra em uma distro que ia parar sozinha nem com outra operação em andamento ([decisão 0025](../decisoes/0025-detalhes-ao-vivo.md)) |
+| **Projetos** | `projects.rs`. Lê ao abrir, em **Atualizar** e ao voltar de algo que ela abriu; nunca em laço, para não segurar a distro. Com ela desligada, não entra. A página devolve só o caminho, e o programa o procura na última lista lida ([decisão 0029](../decisoes/0029-projetos-git.md)) |
 | **Avisar a bandeja** | Depois de uma ação, a janela abre o programa com `--mudou`. A bandeja aberta se atualiza; sem bandeja, ele sai na hora |
 | **Abas** | `Tabs` em `componentes.js`. Só o painel rola; o topo, as abas e o rodapé ficam. A aba aberta continua a mesma quando a tela é refeita |
 | **Perguntas na própria linha** | `Confirm` em `componentes.js`, com o foco em Cancelar. Quem confere o alvo de novo é o `core/`, com a trava na mão |

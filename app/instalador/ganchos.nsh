@@ -53,4 +53,5 @@
   RMDir /r "$LOCALAPPDATA\dev.workmode.preparar"
   RMDir /r "$LOCALAPPDATA\dev.workmode.detalhes"
   RMDir /r "$LOCALAPPDATA\dev.workmode.configuracoes"
+  RMDir /r "$LOCALAPPDATA\dev.workmode.projetos"
 !macroend

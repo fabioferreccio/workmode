@@ -66,6 +66,7 @@ Clique no ícone. A primeira linha traz o estado e a memória, atualizados a cad
 | Pausar | Para os contêineres e descarrega os modelos do Ollama. Aparece com ele ligado |
 | Desligar ambiente… | Mostra o que será fechado, **pergunta** e encerra a distro. Aparece com ele ligado ou pausado |
 | Abrir terminal nos projetos | Abre o seu terminal na pasta `~/projetos` ou, sem ela, na sua pasta pessoal. No Windows, só com o ambiente ligado: nunca o liga |
+| Projetos… | Abre a [janela de projetos](#a-janela-de-projetos): o lazygit na pasta certa em um clique |
 | Ver detalhes… | Abre a [janela de detalhes](#a-janela-de-detalhes) |
 | Configurações… | Abre a [janela de configurações](#as-configurações) |
 | Preparar este computador… | Abre a [preparação](#3-preparar-o-computador) |
@@ -108,6 +109,29 @@ livre no computador e a memória de vídeo da placa NVIDIA. Sem essa placa, o te
 - **Desligar** mostra a mesma lista e faz a mesma pergunta do menu. Enter, Esc e fechar não desligam.
 - Fechar no meio de uma ação não a interrompe: ela termina, e a janela encerra sem ficar na memória. A bandeja continua aberta.
 - No Linux, não lista sessões, porque o "Desligar" não as encerra, e a aba do disco só explica que não há disco virtual.
+
+### A janela de projetos
+![Janela de projetos com a lista de repositórios por área, no Linux](../design/capturas/projetos.png)
+
+Lista os repositórios Git de `~/projetos`, até três pastas abaixo dela, separados pela primeira pasta: a área. Em cada linha: a branch, o que
+mudou e os botões **lazygit** e **>_ Terminal**, que abrem direto naquela pasta.
+
+| Sinal | O que quer dizer |
+|---|---|
+| `~3` | 3 arquivos alterados |
+| `+1` | 1 arquivo preparado para o commit |
+| `?2` | 2 arquivos novos, que o Git ainda não acompanha |
+| Conflito (2) | 2 arquivos em conflito. Vem sempre primeiro na área |
+| commit solto | O projeto não está em uma branch |
+
+- **Só olha:** não muda nada nos projetos nem usa a rede. Por isso não diz se há commits para enviar ou receber.
+- **Quando lê:** ao abrir, em **Atualizar** (ou F5) e ao voltar para a janela depois de abrir algo por ela. Não se atualiza sozinha.
+- **Com o ambiente desligado**, não o liga: oferece **Ligar ambiente**.
+- **Encontrar:** digite parte do nome, da área ou da branch. `/` leva à busca, Esc a limpa e, sem nada digitado, fecha a janela.
+- **Um projeto que não pôde ser lido** aparece com o motivo, e o terminal dele continua disponível.
+- Sem o lazygit no ambiente, só o botão dele fica desativado.
+
+O mesmo pelo terminal: [`workmode projects`](../referencia/cli.md#os-projetos).
 
 ### As configurações
 ![Janela de configurações, no Linux](../design/capturas/configuracoes.png)

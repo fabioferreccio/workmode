@@ -24,6 +24,7 @@ A marca traduz a proposta central do Workmode em um símbolo geométrico único:
 |---|---|
 | [Sistema de Design](design-system.md) | Paleta de cores (escuro + claro), tokens CSS prontos, tipografia nativa, espaçamento, raios e componentes |
 | [Janelas da v0.6.0](janelas-v06.md) | Abas, medidores e as telas de **Detalhes** e **Configurações** em vigor |
+| [Janela Projetos](janela-projetos-v07.md) | A lista de repositórios Git, os filtros e os estados da janela **Projetos** |
 | [Logo e Ícones da Bandeja](icones-bandeja.md) | Anatomia da marca, matriz de estados 16×16 / 32×32 e especificações vetoriais |
 | [Especificação das 3 Janelas](janelas.md) | Direção de layout, wireframes, estados e interações para **Detalhes**, **Configurações** e **Preparar este computador**. As duas primeiras foram substituídas pelas da v0.6.0 |
 | [`assets/logo.svg`](assets/logo.svg) | Logo completa, em vetor |

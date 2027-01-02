@@ -16,6 +16,7 @@ use workmode_bandeja::desk::{Click, Desk, Face, Menu, Screen, read_profile};
 use workmode_bandeja::details::{CHANGED, DETAILS, Details};
 use workmode_bandeja::pane::{Page, Pane};
 use workmode_bandeja::preferences::{AUTOMATION, Preferences, SETTINGS, System};
+use workmode_bandeja::projects::{self, PROJECTS};
 use workmode_bandeja::settings;
 use workmode_bandeja::wizard::{self, CREATE, PREPARE, RESUME, Start, Wizard};
 use workmode_core::{Command, Platform, Server, environment::ollama};
@@ -66,6 +67,13 @@ const SETTINGS_WINDOW: Kind = Kind {
     smallest: (540.0, 460.0),
     instead: "workmode --help",
 };
+const PROJECTS_WINDOW: Kind = Kind {
+    title: "Workmode — Projetos",
+    identifier: "dev.workmode.projetos",
+    size: (860.0, 640.0),
+    smallest: (660.0, 500.0),
+    instead: "workmode projects",
+};
 
 struct Tray {
     app: AppHandle,
@@ -98,6 +106,12 @@ pub fn run() {
             let starter = app.clone();
             let start = Box::new(move |argument: &str| start(&starter, argument));
             Details::new(pane, Box::new(workmode_platform::open), settings, profiles(), start).run();
+        });
+    } else if asked(PROJECTS) {
+        window(PROJECTS_WINDOW, |app, pane, settings| {
+            let starter = app.clone();
+            let start = Box::new(move |argument: &str| start(&starter, argument));
+            projects::Window::new(pane, Box::new(workmode_platform::open), settings, start).run();
         });
     } else if asked(SETTINGS) || asked(AUTOMATION) {
         let tab = if asked(AUTOMATION) { "automation" } else { "general" };
@@ -291,6 +305,7 @@ fn forward(id: &str, clicks: &Sender<Click>) {
         "pause" => Click::Run(Command::Pause),
         "off" => Click::Run(Command::Off),
         "terminal" => Click::Terminal,
+        "projects" => Click::Projects,
         "details" => Click::Details,
         "settings" => Click::Settings,
         "prepare" => Click::Prepare,
@@ -408,6 +423,7 @@ impl Tray {
             items.push(Box::new(line()?));
         }
         items.push(Box::new(item("terminal", "Abrir terminal nos projetos", ready && menu.terminal)?));
+        items.push(Box::new(item("projects", "Projetos…", ready)?));
         items.push(Box::new(item("details", "Ver detalhes…", ready)?));
         items.push(Box::new(item("settings", "Configurações…", free)?));
         items.push(Box::new(item("prepare", "Preparar este computador…", free)?));

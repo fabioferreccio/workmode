@@ -232,8 +232,93 @@ fn settings() -> Settings {
     }
 }
 
+fn projects() -> Projects {
+    let count = |text: &str, label: &str, tone| Count { text: text.into(), label: label.into(), tone };
+    let row = |path: &str, head: &str, tone, counts: Vec<Count>| Row {
+        name: path.split_once('/').map_or(path, |(_, name)| name).into(),
+        path: path.into(),
+        head: head.into(),
+        loose: head.starts_with("commit"),
+        tone,
+        changed: !counts.is_empty(),
+        conflict: counts.iter().any(|count| count.tone == Tone::Error),
+        summary: counts.iter().map(|count| count.label.as_str()).collect::<Vec<_>>().join(", "),
+        counts,
+    };
+    let broken = Row {
+        summary: "não foi possível ler: o Git não respondeu em 5 s".into(),
+        ..row("sandbox/modelo-pesado", "", Tone::Info, vec![])
+    };
+    let area = |name: &str, title: &str, projects| Area { name: name.into(), title: title.into(), projects };
+    let (amber, green) = (Tone::Warning, Tone::Ok);
+    Projects {
+        state: Some(State::On),
+        label: "Ligado".into(),
+        profile: "principal".into(),
+        lazygit: true,
+        notes: vec!["Um projeto não pôde ser lido. O motivo está na linha dele.".into()],
+        total: 9,
+        changed: 4,
+        conflicts: 1,
+        areas: vec![
+            area(
+                "pessoal",
+                "pessoal",
+                vec![
+                    row(
+                        "pessoal/site",
+                        "feat/nova-capa",
+                        amber,
+                        vec![count("~2", "2 alterados", amber), count("?1", "1 novo", Tone::Info)],
+                    ),
+                    row("pessoal/anotações de aula", "main", green, vec![]),
+                    row("pessoal/receitas", "commit solto a1b2c3d", green, vec![]),
+                ],
+            ),
+            area(
+                "sandbox",
+                "sandbox",
+                vec![row("sandbox/jogo", "main", amber, vec![count("+4", "4 preparados", green)]), broken],
+            ),
+            area(
+                "trabalho",
+                "trabalho",
+                vec![
+                    row(
+                        "trabalho/cliente-a/api-pagamentos",
+                        "main",
+                        Tone::Error,
+                        vec![count("Conflito (2)", "2 em conflito", Tone::Error), count("~1", "1 alterado", amber)],
+                    ),
+                    row(
+                        "trabalho/cliente-a/portal",
+                        "feat/uma-branch-de-nome-muito-comprido-mesmo",
+                        amber,
+                        vec![
+                            count("~3", "3 alterados", amber),
+                            count("+1", "1 preparado", green),
+                            count("?12", "12 novos", Tone::Info),
+                        ],
+                    ),
+                    row("trabalho/cliente-b/cobrança", "main", green, vec![]),
+                ],
+            ),
+            area("", "Raiz", vec![row("rascunho", "main", green, vec![])]),
+        ],
+        ..Projects::default()
+    }
+}
+
 fn scenes() -> Vec<(&'static str, Screen)> {
     let details = |details| Screen::Details(Box::new(details));
+    let projects_with = |projects| Screen::Projects(Box::new(projects));
+    let nothing = || Projects {
+        state: Some(State::On),
+        label: "Ligado".into(),
+        profile: "principal".into(),
+        lazygit: true,
+        ..Projects::default()
+    };
     let settings_with = |settings| Screen::Settings(Box::new(settings));
     let rules = Automation {
         idle: Idle { on: true, minutes: 45, act: Act::Off },
@@ -289,6 +374,25 @@ fn scenes() -> Vec<(&'static str, Screen)> {
                 ollama: Some(OllamaChoice { choice: "workmode", came_back: true, ..OllamaChoice::default() }),
                 ..settings()
             }),
+        ),
+        ("projetos", projects_with(projects())),
+        (
+            "projetosSemLazygit",
+            projects_with(Projects {
+                lazygit: false,
+                notes: lines(&["O lazygit não está instalado no ambiente."]),
+                result: Some(Outcome::error("Não foi possível abrir o terminal: nenhum abriu.")),
+                ..projects()
+            }),
+        ),
+        (
+            "projetosDesligado",
+            projects_with(Projects { state: Some(State::Off), label: "Desligado".into(), off: true, ..nothing() }),
+        ),
+        ("projetosVazio", projects_with(nothing())),
+        (
+            "projetosSemPerfil",
+            projects_with(Projects { problem: some(missing), no_profile: true, ..Projects::default() }),
         ),
         ("inicio", Screen::Welcome { existing: some(r"C:\Users\ana\.workmode\perfil.json"), windows: true, error: None }),
         (

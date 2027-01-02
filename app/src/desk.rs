@@ -3,6 +3,7 @@
 use crate::details::DETAILS;
 use crate::operation::{self, Asker};
 use crate::preferences::SETTINGS;
+use crate::projects::PROJECTS;
 use crate::settings;
 use crate::wizard::PREPARE;
 use std::path::{Path, PathBuf};
@@ -76,6 +77,7 @@ pub trait Screen {
 pub enum Click {
     Run(Command),
     Terminal,
+    Projects,
     Details,
     Settings,
     Prepare,
@@ -211,6 +213,7 @@ impl<S: Screen> Desk<S> {
                     self.screen.tell(&format!("Não foi possível abrir o terminal: {error}."));
                 }
             }
+            Click::Projects => self.screen.open(PROJECTS),
             Click::Details => self.screen.open(DETAILS),
             Click::Settings => self.screen.open(SETTINGS),
             Click::Prepare => self.screen.open(PREPARE),

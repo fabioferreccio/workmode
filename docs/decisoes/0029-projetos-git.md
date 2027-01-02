@@ -12,6 +12,7 @@ Para abrir o lazygit é preciso entrar antes na pasta certa, e saber quais proje
 - **Onde:** repositórios até três pastas abaixo de `~/projetos`. A primeira é a área, e as áreas nunca se misturam. Não procura dentro de um
   repositório, em pasta escondida, em `node_modules` nem por link.
 - **Não liga a distro.** Com ela desligada, recusa e explica. Com ela ligada, entra uma vez para ler todos.
+- **A janela não lê em laço:** lê ao abrir, a pedido e ao voltar de algo que ela abriu. De tempos em tempos, seguraria a distro ligada.
 - **Um projeto não derruba os outros:** cada um tem 5 s. O que não der para ler aparece com o motivo, e o terminal continua disponível nele.
 - **A leitura não altera o repositório,** não disputa o índice com quem trabalha nele e desliga o `core.fsmonitor`. Os nomes dos arquivos não
   saem do ambiente, só as contagens.

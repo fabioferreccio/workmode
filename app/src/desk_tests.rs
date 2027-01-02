@@ -269,8 +269,9 @@ fn so_redesenha_quando_algo_muda() {
 #[test]
 fn detalhes_abrem_a_janela_sem_consultar_nada() {
     let mut tray = with_profile(Distro::Running);
+    tray.desk.click(Click::Projects);
     tray.desk.click(Click::Details);
-    assert_eq!(tray.seen.borrow().opened, [DETAILS]);
+    assert_eq!(tray.seen.borrow().opened, [PROJECTS, DETAILS]);
     assert!(tray.seen.borrow().told.is_empty() && tray.world.lock().unwrap().entered == 0);
 }
 #[test]

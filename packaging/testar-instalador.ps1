@@ -126,6 +126,7 @@ function Close-Window([string]$What) {
 }
 $windows = @(
     @('--preparar', 'preparar', 'Preparar este computador'),
+    @('--projetos', 'projetos', "Workmode $([char]0x2014) Projetos"),
     @('--detalhes', 'detalhes', "Workmode $([char]0x2014) Detalhes"),
     @('--configuracoes', 'configuracoes', "Workmode $([char]0x2014) Configurações")
 )

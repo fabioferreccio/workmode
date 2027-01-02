@@ -71,11 +71,20 @@ impl Project {
         Self { area: area.into(), name: name.into(), folder, state }
     }
 
+    pub fn in_conflict(&self) -> bool {
+        matches!(&self.state, GitState::Read { changes, .. } if changes.conflicts > 0)
+    }
+
+    /// Há algo por guardar, inclusive um conflito.
+    pub fn changed(&self) -> bool {
+        matches!(&self.state, GitState::Read { changes, .. } if changes.any())
+    }
+
     /// Dentro da área, o que pede atenção vem antes.
     fn urgency(&self) -> u8 {
         match &self.state {
-            GitState::Read { changes, .. } if changes.conflicts > 0 => 0,
-            GitState::Read { changes, .. } if changes.any() => 1,
+            _ if self.in_conflict() => 0,
+            _ if self.changed() => 1,
             GitState::Unreadable { .. } => 2,
             GitState::Read { .. } => 3,
         }
