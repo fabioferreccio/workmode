@@ -176,6 +176,40 @@
     salvar.click();
     igual(pedidos, [{ kind: "save", draft: { startup: !configuracoes.saved.startup } }]);
   });
+  await conferir("configurações: cada escolha da automação parte do que está na tela", async () => {
+    mostrar(configuracoes);
+    irPara("automation");
+    const marcar = (texto) => tudo("#painel-automation label").find((item) => item.textContent.includes(texto)).querySelector("input").click();
+    const escolher = (texto, valor) => {
+      const lista = tudo("#painel-automation label").find((item) => item.textContent.startsWith(texto)).querySelector("select");
+      lista.value = valor;
+      lista.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    const permitir = () => tudo("#painel-automation label").find((item) => item.textContent.startsWith("Permitir desligar"));
+    exigir(!visivel(permitir()), "a permissão aparece só com pausa");
+    escolher("Depois de", "60");
+    marcar("Desligar ambiente");
+    exigir(visivel(permitir()), "a permissão não aparece ao desligar");
+    permitir().querySelector("input").click();
+    marcar("em um horário");
+    escolher("Dias", "all");
+    clicar("Salvar alterações");
+    const { automation } = configuracoes.saved;
+    igual(pedido(), { kind: "save", draft: { automation: { ...automation, idle: { ...automation.idle, minutes: 60, act: "off" },
+      daily: { ...automation.daily, on: true, days: "all" }, offWithSessions: true } } });
+  });
+  await conferir("configurações: Ollama e perfis levam junto o que ainda não foi salvo", async () => {
+    mostrar(cenas.ollamaVoltou);
+    irPara("general");
+    tudo("#painel-general input[name=ollama]")[1].click();
+    clicar("Desativar novamente");
+    igual(pedido(), { kind: "ollama", draft: { ollama: "system" } });
+    irPara("profiles");
+    clicar("Ativar");
+    igual(pedido(), { kind: "activate", path: configuracoes.profiles[1].path, draft: { ollama: "system" } });
+    window.dispatchEvent(new Event("focus"));
+    igual(pedidos.find(({ kind }) => kind === "focus"), { kind: "focus", draft: { ollama: "system" } });
+  });
   await conferir("configurações: o programa leva para a automação", async () => {
     irPara("automation");
     exigir(document.getElementById("aba-automation").ariaSelected === "true", "não foi");
