@@ -6,7 +6,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use workmode_core::preparation::draft::{self, Answers, Computer, Kind, Question, System};
 use workmode_core::preparation::setup::{self, ELEVATED, End, Found, Host, Talk};
-use workmode_core::{Mode, Profile, text};
+use workmode_core::{Mode, Profile, Releases, text};
 
 /// O computador e a pessoa na frente dele.
 pub trait Desk {
@@ -16,6 +16,8 @@ pub trait Desk {
     fn default_profile(&self) -> Result<PathBuf, String>;
     /// Onde a bandeja guarda as preferências.
     fn settings(&self) -> Result<PathBuf, String>;
+    /// As versões publicadas.
+    fn releases(&self) -> Box<dyn Releases>;
     /// `own_terminal`: o texto do setup não pode sair na saída atual.
     fn host(&self, path: &Path, profile: &Profile, own_terminal: bool) -> Result<Box<dyn Host>, String>;
     /// Uma linha digitada. `None` quando não há terminal para perguntar.
@@ -36,6 +38,9 @@ impl Desk for Real {
     }
     fn settings(&self) -> Result<PathBuf, String> {
         workmode_platform::settings::file()
+    }
+    fn releases(&self) -> Box<dyn Releases> {
+        workmode_platform::releases()
     }
     fn host(&self, path: &Path, profile: &Profile, own_terminal: bool) -> Result<Box<dyn Host>, String> {
         workmode_platform::setup(path, profile, workmode_platform::Door::Terminal { own_terminal })

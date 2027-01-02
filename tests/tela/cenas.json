@@ -1119,6 +1119,7 @@
     "saved": {
       "startup": true,
       "turnOn": false,
+      "prereleases": false,
       "automation": {
         "idle": {
           "on": true,
@@ -1164,6 +1165,22 @@
       "systemWide": false,
       "refusal": null
     },
+    "installed": {
+      "version": "0.7.0",
+      "notes": {
+        "groups": [
+          {
+            "title": "Adicionado",
+            "items": [
+              "Janela \"Projetos\": abre o lazygit na pasta certa.",
+              "Comandos novos na CLI."
+            ]
+          }
+        ]
+      }
+    },
+    "update": null,
+    "checked": false,
     "result": null
   },
   "automacao": {
@@ -1173,6 +1190,7 @@
     "saved": {
       "startup": true,
       "turnOn": false,
+      "prereleases": false,
       "automation": {
         "idle": {
           "on": true,
@@ -1233,6 +1251,22 @@
       "systemWide": false,
       "refusal": null
     },
+    "installed": {
+      "version": "0.7.0",
+      "notes": {
+        "groups": [
+          {
+            "title": "Adicionado",
+            "items": [
+              "Janela \"Projetos\": abre o lazygit na pasta certa.",
+              "Comandos novos na CLI."
+            ]
+          }
+        ]
+      }
+    },
+    "update": null,
+    "checked": false,
     "result": null
   },
   "ollamaVoltou": {
@@ -1242,6 +1276,7 @@
     "saved": {
       "startup": true,
       "turnOn": false,
+      "prereleases": false,
       "automation": {
         "idle": {
           "on": true,
@@ -1287,7 +1322,114 @@
       "systemWide": false,
       "refusal": null
     },
+    "installed": {
+      "version": "0.7.0",
+      "notes": {
+        "groups": [
+          {
+            "title": "Adicionado",
+            "items": [
+              "Janela \"Projetos\": abre o lazygit na pasta certa.",
+              "Comandos novos na CLI."
+            ]
+          }
+        ]
+      }
+    },
+    "update": null,
+    "checked": false,
     "result": null
+  },
+  "versaoNova": {
+    "kind": "settings",
+    "tab": "general",
+    "windows": true,
+    "saved": {
+      "startup": true,
+      "turnOn": false,
+      "prereleases": false,
+      "automation": {
+        "idle": {
+          "on": true,
+          "minutes": 30,
+          "act": "pause"
+        },
+        "daily": {
+          "on": false,
+          "time": "19:00",
+          "days": "weekdays",
+          "act": "pause"
+        },
+        "offWithSessions": false
+      }
+    },
+    "draft": {
+      "prereleases": true
+    },
+    "profiles": [
+      {
+        "path": "C:\\Users\\ana\\.workmode\\principal.json",
+        "name": "principal",
+        "current": true,
+        "summary": "Ubuntu · até 12 GB · 2 arquivos do Compose",
+        "error": null
+      },
+      {
+        "path": "D:\\perfis\\leve.json",
+        "name": "leve",
+        "current": false,
+        "summary": "Ubuntu · até 6 GB · sem contêineres próprios",
+        "error": null
+      },
+      {
+        "path": "D:\\perfis\\pessoal.json",
+        "name": "pessoal",
+        "current": false,
+        "summary": null,
+        "error": "perfil inválido:\nperfil.wsl: campo obrigatório no Windows"
+      }
+    ],
+    "ollama": {
+      "choice": "system",
+      "cameBack": false,
+      "systemWide": false,
+      "refusal": null
+    },
+    "installed": {
+      "version": "0.7.0",
+      "notes": {
+        "groups": [
+          {
+            "title": "Adicionado",
+            "items": [
+              "Janela \"Projetos\": abre o lazygit na pasta certa.",
+              "Comandos novos na CLI."
+            ]
+          }
+        ]
+      }
+    },
+    "update": {
+      "tone": "info",
+      "text": "Há uma versão mais nova: 0.8.0, um pré-lançamento. A sua é a 0.7.0.",
+      "notes": {
+        "groups": [
+          {
+            "title": "Corrigido",
+            "items": [
+              "Um texto de fora com <img src=x onerror=alert(1)>."
+            ]
+          }
+        ],
+        "more": 2
+      }
+    },
+    "checked": true,
+    "result": null
+  },
+  "consultando": {
+    "kind": "progress",
+    "text": "Consultando o GitHub…"
   },
   "projetos": {
     "kind": "projects",

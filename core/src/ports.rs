@@ -9,6 +9,7 @@ use crate::memory::ranking::Ranking;
 use crate::memory::reclaim;
 use crate::projects::Projects;
 use crate::projects::folder::{Folder, Tool};
+use crate::updates::{Failure, Reply, Version};
 use crate::{Action, Glance, Snapshot, Usage};
 use std::time::Duration;
 
@@ -118,6 +119,15 @@ pub trait Repositories {
     fn repositories(&self) -> Result<Projects, String> {
         Err("não há como ler os projetos aqui".into())
     }
+}
+
+/// As versões publicadas. É a única porta que usa a internet, e só quando a pessoa pede. Não depende de perfil nem do ambiente, e por isso fica
+/// fora de [`Platform`].
+pub trait Releases {
+    /// A lista pública, do jeito que veio. Nada da pessoa nem do computador vai no pedido.
+    fn releases(&self) -> Result<Reply, Failure>;
+    /// Abre a página de uma versão no navegador.
+    fn open_page(&self, version: Version) -> Result<(), String>;
 }
 
 /// Um sistema inteiro: todas as portas. Para quem usa várias ao mesmo tempo, como o ciclo e as janelas.

@@ -1,6 +1,6 @@
 // A tela de "Configurações": uma função por aba. Todas leem e mudam o mesmo rascunho
 import { Badge, Banner, Button, Card, Choices, Select, Switch, Tabs } from "./componentes.js";
-import { criar, enviar, tela, trocar } from "./janela.js";
+import { criar, enviar, semChamarAtencao, tela, trocar } from "./janela.js";
 
 /** Uma função por tela. */
 export const telas = {};
@@ -65,7 +65,38 @@ function ollama(dados, rascunho) {
   return Card(Card.Header("Ollama"), criar("div", {}, ...avisos, quemCuida));
 }
 
-const geral = (dados, rascunho) => [inicializacao(dados, rascunho), ...(dados.ollama ? [ollama(dados, rascunho)] : [])];
+/** O que mudou em uma versão. */
+const mudancas = ({ groups, more }) => [
+  ...groups.flatMap(({ title, items }) => [criar("strong", {}, title), criar("ul", {}, ...items.map((item) => criar("li", {}, item)))]),
+  ...(more ? [criar("p", {}, `E mais ${more}, na página da versão.`)] : []),
+];
+
+function versao(dados, rascunho) {
+  const { installed, update } = dados;
+  // Refazer a tela não fecha o que a pessoa abriu
+  const nesta = criar("details", { className: "mudancas", open: Boolean(document.querySelector("details.mudancas")?.open) },
+    criar("summary", {}, `O que mudou na ${installed.version}`), ...mudancas(installed.notes));
+  const verificar = Button({ onClick: () => enviar("checkUpdate", { draft: rascunho.mudou }) }, "Verificar atualizações");
+  const resposta = [];
+  if (update) {
+    const aviso = Banner({ tone: update.tone }, criar("p", {}, update.text));
+    if (update.notes) {
+      aviso.append(criar("div", { className: "mudancas" }, ...mudancas(update.notes)),
+        Button({ onClick: () => enviar("openRelease", { draft: rascunho.mudou }), small: true }, "Abrir a página da versão"));
+    }
+    aviso.id = "atualizacao";
+    aviso.tabIndex = -1;
+    resposta.push(aviso);
+  }
+  return Card(Card.Header("Versão", Badge({}, installed.version)), criar("div", {}, nesta,
+    Switch({ label: "Incluir pré-lançamentos", help: "Versões que ainda esperam provas em uso real.", checked: rascunho.agora("prereleases"),
+      onChange: (valor) => rascunho.mudar("prereleases", valor) }),
+    criar("div", { className: "linha" }, verificar,
+      criar("small", { className: "dica" }, "Consulta a lista pública de versões no GitHub, só quando você clica, e não baixa nem instala nada. O pedido não leva dados seus, mas o GitHub vê o endereço de rede, como qualquer site.")),
+    ...resposta));
+}
+
+const geral = (dados, rascunho) => [inicializacao(dados, rascunho), ...(dados.ollama ? [ollama(dados, rascunho)] : []), versao(dados, rascunho)];
 
 // Cada mudança parte do que está na tela
 function automacao(_, rascunho) {
@@ -124,6 +155,14 @@ function perfis(dados, rascunho) {
 }
 
 telas.settings = (dados) => {
+  if (!dados.checked) return desenhar(dados);
+  semChamarAtencao(() => desenhar(dados));
+  const resposta = document.getElementById("atualizacao");
+  resposta.focus({ preventScroll: true });
+  resposta.scrollIntoView({ block: "nearest" });
+};
+
+function desenhar(dados) {
   abaAberta ??= dados.tab;
   const aviso = criar("div", { role: "status" });
   if (dados.result) aviso.append(Banner({ tone: dados.result.tone }, criar("p", {}, dados.result.text)));
@@ -144,4 +183,4 @@ telas.settings = (dados) => {
   aoVoltar = () => enviar("focus", { draft: rascunho.mudou });
   trocar(criar("h1", { className: "oculto" }, "Configurações"), [aviso, ...abas], [fechar, salvar]);
   tela.className = "fixa";
-};
+}

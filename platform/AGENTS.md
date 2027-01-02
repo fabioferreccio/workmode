@@ -8,6 +8,7 @@ Cumpre as portas do `core/` no Windows e no Linux. Lê e executa; não decide. V
 | `src/common.rs` | O que é igual nos dois: comandos, prazos (como os 120 s do Docker) e a leitura dos projetos |
 | `src/system.rs` | Chamar programas, com prazo, e o que mais toca o sistema direto. É o que os testes trocam por um falso |
 | `src/apps.rs`, `src/disk.rs` | Programas do Windows e disco virtual. Os únicos com `unsafe` ([0020](../docs/decisoes/0020-liberar-memoria-sem-fechar-nada.md) a [0022](../docs/decisoes/0022-compactar-o-disco-do-wsl.md)) |
+| `src/releases.rs` | A consulta de versões, pelo `curl`. O único acesso à internet |
 | `src/setup.rs`, `src/settings.rs` | A preparação e as preferências da bandeja |
 
 - Todo comando tem prazo. Sem resposta, é erro, nunca "vazio".

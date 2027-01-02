@@ -11,6 +11,7 @@ pub mod preparation;
 pub mod profile;
 pub mod projects;
 pub mod text;
+pub mod updates;
 
 pub use environment::cycle::{Consent, Finish, Memory, Prepared, Step};
 pub use environment::ollama::Server;
@@ -24,7 +25,8 @@ pub use memory::programs::{Ended, Place, Program, Way};
 pub use memory::ranking::{Heavy, Ranking};
 pub use memory::reclaim::Reclaimed;
 pub use ports::{
-    Activity, Environment, Launcher, Lock, MemoryProbe, MemoryReclaimer, Platform, Programs, Repositories, VirtualDisk,
+    Activity, Environment, Launcher, Lock, MemoryProbe, MemoryReclaimer, Platform, Programs, Releases, Repositories,
+    VirtualDisk,
 };
 pub use profile::{Mode, Profile};
 pub use projects::folder::{Folder, Tool};

@@ -4,13 +4,14 @@
 use crate::details::CHANGED;
 use crate::pane::{Closed, Page, Pane};
 use crate::profiles;
-use crate::screens::{self, OllamaChoice, Outcome, Saved, Screen};
+use crate::screens::{self, OllamaChoice, Outcome, Saved, Screen, Tone, UpdateAnswer};
 use crate::settings;
 use crate::wizard::CREATE;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
-use workmode_core::Server;
 use workmode_core::automation::routine::Automation;
+use workmode_core::updates::{self, Update};
+use workmode_core::{Releases, Server};
 
 /// Argumento que abre esta janela em vez da bandeja.
 pub const SETTINGS: &str = "--configuracoes";
@@ -28,6 +29,8 @@ pub trait System {
     fn ollama(&self) -> Result<Option<Server>, String>;
     /// Diz quem cuida dele. Muda o início automático.
     fn control_ollama(&self, managed: bool) -> Result<(), String>;
+    /// As versões publicadas. Só é usada quando a pessoa pede.
+    fn releases(&self) -> Box<dyn Releases>;
     /// Abre outra janela do Workmode, ou avisa a bandeja, pelo argumento.
     fn start(&self, argument: &str);
 }
@@ -56,16 +59,30 @@ impl<P: Page, S: System> Preferences<P, S> {
         let mut draft = json!({});
         let mut result = None;
         let mut shown = Value::Null;
+        let mut update: Option<Result<Update, String>> = None;
+        let mut checked = false;
         // Perguntar leva cerca de um segundo: só ao abrir e depois de mudar
         let mut ollama = self.ollama();
         loop {
-            let screen = self.screen(&draft, ollama.clone(), result.take());
+            let screen =
+                self.screen(&draft, ollama.clone(), update.as_ref(), std::mem::take(&mut checked), result.take());
             // Ao voltar para a janela sem novidade, redesenhar só tiraria o foco do lugar
-            if json!(screen) != shown {
+            let mut now = json!(screen);
+            now["checked"] = false.into();
+            if now != shown {
                 self.pane.show(&screen);
-                shown = json!(screen);
+                shown = now;
             }
-            let answer = self.pane.wait(&["focus", "pick", "new", "activate", "ollama", "save"])?;
+            let answer = self.pane.wait(&[
+                "focus",
+                "pick",
+                "new",
+                "activate",
+                "ollama",
+                "save",
+                "checkUpdate",
+                "openRelease",
+            ])?;
             if answer["draft"].is_object() {
                 draft = answer["draft"].clone();
             }
@@ -89,6 +106,23 @@ impl<P: Page, S: System> Preferences<P, S> {
                     ollama = self.ollama();
                     shown = Value::Null;
                 }
+                // Vale o que está marcado na tela, mesmo sem salvar
+                Some("checkUpdate") => {
+                    self.pane.show(&Screen::Progress { text: "Consultando o GitHub…".into() });
+                    let saved = || settings::read(&self.file).prereleases;
+                    let prereleases = draft["prereleases"].as_bool().unwrap_or_else(saved);
+                    update = Some(updates::check(self.system.releases().as_ref(), prereleases));
+                    checked = true;
+                    shown = Value::Null;
+                }
+                // A página não diz qual: vale a que a consulta achou
+                Some("openRelease") => {
+                    let release = update.as_ref().and_then(|found| found.as_ref().ok()?.available.as_ref());
+                    if let Some(Err(error)) = release.map(|found| self.system.releases().open_page(found.version)) {
+                        result = Some(Outcome::error(error));
+                        shown = Value::Null;
+                    }
+                }
                 Some("new") => self.system.start(CREATE),
                 Some("save") => {
                     result = Some(match self.save(&draft) {
@@ -108,7 +142,14 @@ impl<P: Page, S: System> Preferences<P, S> {
         }
     }
 
-    fn screen(&self, draft: &Value, ollama: Option<OllamaChoice>, result: Option<Outcome>) -> Screen {
+    fn screen(
+        &self,
+        draft: &Value,
+        ollama: Option<OllamaChoice>,
+        update: Option<&Result<Update, String>>,
+        checked: bool,
+        result: Option<Outcome>,
+    ) -> Screen {
         let saved = settings::read(&self.file);
         Screen::Settings(Box::new(screens::Settings {
             tab: self.tab,
@@ -116,11 +157,15 @@ impl<P: Page, S: System> Preferences<P, S> {
             saved: Saved {
                 startup: self.system.opens_at_login(),
                 turn_on: saved.turn_on,
+                prereleases: saved.prereleases,
                 automation: saved.automation,
             },
             draft: draft.clone(),
             profiles: profiles::known(&self.file, self.system.profiles().as_deref()),
             ollama,
+            installed: updates::installed(),
+            update: update.map(answer),
+            checked,
             result,
         }))
     }
@@ -166,6 +211,9 @@ impl<P: Page, S: System> Preferences<P, S> {
         if let Some(on) = draft["turnOn"].as_bool() {
             settings::save_turn_on(&self.file, on)?;
         }
+        if let Some(included) = draft["prereleases"].as_bool() {
+            settings::save_prereleases(&self.file, included)?;
+        }
         if let Some(choice) = draft["ollama"].as_str() {
             self.control_ollama(choice == "workmode")?;
         }
@@ -178,6 +226,19 @@ impl<P: Page, S: System> Preferences<P, S> {
                 .map_err(|error| format!("Não foi possível mudar a abertura automática: {error}"))?;
         }
         Ok(())
+    }
+}
+
+fn answer(update: &Result<Update, String>) -> UpdateAnswer {
+    match update {
+        Ok(update) => UpdateAnswer {
+            tone: if update.available.is_some() { Tone::Info } else { Tone::Ok },
+            text: update.summary(),
+            notes: update.available.as_ref().map(|release| release.notes.clone()),
+        },
+        Err(error) => {
+            UpdateAnswer { tone: Tone::Error, text: format!("Não deu para verificar: {error}."), notes: None }
+        }
     }
 }
 

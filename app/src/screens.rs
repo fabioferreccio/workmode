@@ -7,6 +7,7 @@ use serde_json::Value;
 use workmode_core::automation::routine::Automation;
 use workmode_core::preparation::draft::{Answers, Question};
 use workmode_core::preparation::setup::Item;
+use workmode_core::updates::{Installed, Notes};
 use workmode_core::{Command, Place, State, Way};
 
 #[derive(Debug, Clone, Serialize)]
@@ -262,7 +263,21 @@ pub struct Settings {
     pub draft: Value,
     pub profiles: Vec<Known>,
     pub ollama: Option<OllamaChoice>,
+    pub installed: Installed,
+    /// A última consulta. Vazio até a pessoa pedir.
+    pub update: Option<UpdateAnswer>,
+    /// Esta tela é a resposta à consulta: a atenção vai para ela.
+    pub checked: bool,
     pub result: Option<Outcome>,
+}
+
+/// O que a consulta de versões trouxe.
+#[derive(Debug, Clone, Serialize)]
+pub struct UpdateAnswer {
+    pub tone: Tone,
+    pub text: String,
+    /// Só com versão mais nova.
+    pub notes: Option<Notes>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -270,6 +285,7 @@ pub struct Settings {
 pub struct Saved {
     pub startup: bool,
     pub turn_on: bool,
+    pub prereleases: bool,
     pub automation: Automation,
 }
 

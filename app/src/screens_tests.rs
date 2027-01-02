@@ -10,6 +10,7 @@ use workmode_core::environment::single;
 use workmode_core::preparation::draft::Kind;
 use workmode_core::preparation::setup::{self, Found};
 use workmode_core::text;
+use workmode_core::updates::{Group, Version};
 
 const MAIN: &str = r"C:\Users\ana\.workmode\principal.json";
 const LIGHT: &str = r"D:\perfis\leve.json";
@@ -204,6 +205,13 @@ fn compacted() -> Outcome {
     Outcome { compacted, ..Outcome::ok("Disco compactado.") }
 }
 
+fn notes(title: &str, items: &[&str]) -> Notes {
+    Notes {
+        groups: vec![Group { title: title.into(), items: items.iter().map(|item| item.to_string()).collect() }],
+        more: 0,
+    }
+}
+
 fn settings() -> Settings {
     let known = |path: &str, name: &str, current, summary: Option<&str>, error: Option<&str>| Known {
         path: path.into(),
@@ -219,6 +227,7 @@ fn settings() -> Settings {
         saved: Saved {
             startup: true,
             turn_on: false,
+            prereleases: false,
             automation: Automation { idle: Idle { on: true, ..Idle::default() }, ..Automation::default() },
         },
         draft: serde_json::json!({}),
@@ -228,6 +237,15 @@ fn settings() -> Settings {
             known(r"D:\perfis\pessoal.json", "pessoal", false, None, Some(wrong)),
         ],
         ollama: Some(OllamaChoice { choice: "system", ..OllamaChoice::default() }),
+        installed: Installed {
+            version: Version::parse("0.7.0").unwrap(),
+            notes: notes(
+                "Adicionado",
+                &["Janela \"Projetos\": abre o lazygit na pasta certa.", "Comandos novos na CLI."],
+            ),
+        },
+        update: None,
+        checked: false,
         result: None,
     }
 }
@@ -375,6 +393,20 @@ fn scenes() -> Vec<(&'static str, Screen)> {
                 ..settings()
             }),
         ),
+        (
+            "versaoNova",
+            settings_with(Settings {
+                draft: serde_json::json!({ "prereleases": true }),
+                update: Some(UpdateAnswer {
+                    tone: Tone::Info,
+                    text: "Há uma versão mais nova: 0.8.0, um pré-lançamento. A sua é a 0.7.0.".into(),
+                    notes: Some(Notes { more: 2, ..notes("Corrigido", &["Um texto de fora com <img src=x onerror=alert(1)>."]) }),
+                }),
+                checked: true,
+                ..settings()
+            }),
+        ),
+        ("consultando", Screen::Progress { text: "Consultando o GitHub…".into() }),
         ("projetos", projects_with(projects())),
         (
             "projetosSemLazygit",

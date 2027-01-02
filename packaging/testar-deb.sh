@@ -16,7 +16,12 @@ on_lts() {
     quiet install /pacote/workmode.deb
     for program in workmode workmode-bandeja; do ! ldd "/usr/bin/$program" | grep "not found" || fail "biblioteca do $program"; done
     ldconfig -p | grep -q libayatana-appindicator3.so.1 || fail "biblioteca do ícone"
+    # O curl é só recomendado: o apt o traz por padrão, e sem ele o resto funciona
+    ! command -v curl > /dev/null || fail "o curl veio sem ser pedido"
+    code=0; workmode check-update > /tmp/versao 2>&1 || code=$?
+    [ "$code" = 1 ] && grep -q "^Versão instalada: $VERSION" /tmp/versao && grep -q "falta o curl" /tmp/versao || { cat /tmp/versao; fail "explicar a falta do curl"; }
     quiet purge workmode
+    apt-get -s install /pacote/workmode.deb | grep -q "^Inst curl " || fail "o apt não instalaria o curl por padrão"
 
     # Daqui em diante, só o pacote muda: o que ele traz junto já está instalado
     quiet install xvfb xauth dbus x11-utils

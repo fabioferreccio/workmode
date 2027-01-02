@@ -1,4 +1,4 @@
-use crate::automation;
+use crate::{automation, updates};
 use workmode_core::preparation::draft::{self, Answers};
 use workmode_core::{Command, Mode, Place, Tool};
 
@@ -42,6 +42,10 @@ Manutenção, com o ambiente desligado:
 Agir sozinho (vale com a bandeja aberta; não usa --profile):
   automation  mostra as regras ou, com as opções abaixo, muda
 
+Atualizações (não usa --profile):
+  check-update   mostra a versão instalada, o que mudou nela e se há uma mais nova. Consulta
+                 o GitHub só nessa hora, e não baixa nem instala nada
+
 Opções:
   --profile <arquivo>  perfil usado no setup
   --dry-run            só mostra o que seria feito (menos no status)
@@ -62,6 +66,10 @@ Opções do automation:
   --idle-action --daily-action <pause|off>   off só desliga sem sessões abertas
   --off-with-sessions <yes|no>   permite desligar mesmo com sessões abertas
 
+Opções do check-update:
+  --include-prereleases   conta também as versões de teste, mesmo que a opção esteja desligada
+                          nas configurações
+
 Opções do setup:
   --overwrite <a,b>    troca também estes componentes, que já existem diferentes do perfil
   --wait               no fim, espera Enter antes de fechar
@@ -76,6 +84,7 @@ pub enum Request {
     Run(Options),
     Prepare(Prepare),
     Automation(automation::Options),
+    CheckUpdate(updates::Options),
 }
 
 /// `init` e `setup`.
@@ -97,6 +106,7 @@ enum Name {
     Init,
     Setup,
     Automation,
+    CheckUpdate,
     Run(Task),
     /// Falta o nome do alvo, que vem depois.
     One(Kind),
@@ -165,7 +175,7 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
         return Ok(Request::Version);
     }
     let (mut command, mut target, mut place, mut prepare) = (None, None, None, Prepare::default());
-    let mut rules = vec![];
+    let (mut rules, mut prereleases) = (vec![], false);
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         let mut value =
@@ -174,6 +184,7 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
             "--json" => prepare.json = true,
             "--dry-run" => prepare.dry_run = true,
             "--yes" => prepare.yes = true,
+            "--include-prereleases" => prereleases = true,
             "--wait" => prepare.wait = true,
             "--profile" => prepare.profile = Some(value()?),
             "--overwrite" => prepare.overwrite = value()?.split(',').map(|name| name.trim().into()).collect(),
@@ -207,6 +218,7 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
                     "init" => Name::Init,
                     "setup" => Name::Setup,
                     "automation" => Name::Automation,
+                    "check-update" => Name::CheckUpdate,
                     "status" => Name::Run(Task::Status),
                     "on" => Name::Run(Task::Run(Command::On)),
                     "pause" => Name::Run(Task::Run(Command::Pause)),
@@ -241,7 +253,14 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
     if !matches!(command, Name::Automation) && !rules.is_empty() {
         return Err("--idle, --daily e as outras regras só valem para o automation".into());
     }
+    if prereleases && !matches!(command, Name::CheckUpdate) {
+        return Err("--include-prereleases só vale para o check-update".into());
+    }
     let task = match command {
+        Name::CheckUpdate if prepare.profile.is_some() || prepare.dry_run || prepare.yes => {
+            return Err("--profile, --dry-run e --yes não valem para o check-update".into());
+        }
+        Name::CheckUpdate => return Ok(Request::CheckUpdate(updates::Options { prereleases, json: prepare.json })),
         Name::Automation if prepare.profile.is_some() => return Err("--profile não vale para o automation".into()),
         Name::Automation => {
             let Prepare { json, dry_run, .. } = prepare;

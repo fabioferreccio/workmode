@@ -17,6 +17,8 @@ pub struct Settings {
     pub turn_on: bool,
     /// O Workmode liga e desliga o servidor do Ollama com o ambiente.
     pub ollama: bool,
+    /// Ao verificar atualizações, conta também os pré-lançamentos.
+    pub prereleases: bool,
     /// Pausar ou desligar sozinho.
     pub automation: Automation,
 }
@@ -29,6 +31,7 @@ pub fn read(file: &Path) -> Settings {
         recent: value["recent"].as_array().into_iter().flatten().filter_map(Value::as_str).map(PathBuf::from).collect(),
         turn_on: value["turnOnAtStartup"] == true,
         ollama: value["ollamaManaged"] == true,
+        prereleases: value["includePrereleases"] == true,
         // Um valor que não dá para usar desliga tudo: nada age sozinho por engano
         automation: serde_json::from_value::<Automation>(value["automation"].clone())
             .ok()
@@ -64,6 +67,10 @@ pub fn save_turn_on(file: &Path, on: bool) -> Result<(), String> {
 
 pub fn save_ollama(file: &Path, managed: bool) -> Result<(), String> {
     change(file, &[("ollamaManaged", json!(managed))])
+}
+
+pub fn save_prereleases(file: &Path, included: bool) -> Result<(), String> {
+    change(file, &[("includePrereleases", json!(included))])
 }
 
 pub fn save_automation(file: &Path, automation: &Automation) -> Result<(), String> {
@@ -123,9 +130,12 @@ mod tests {
         // O que a 0.3 gravava, mais um campo de uma versão futura
         fs::write(&file, r#"{"profile":"/0.json","futuro":1}"#).unwrap();
         save_turn_on(&file, true).unwrap();
+        save_prereleases(&file, true).unwrap();
         save(&file, Path::new("/1.json")).unwrap();
         let settings = read(&file);
-        assert!(settings.turn_on && settings.recent == [Path::new("/1.json"), Path::new("/0.json")]);
+        assert!(
+            settings.turn_on && settings.prereleases && settings.recent == [Path::new("/1.json"), Path::new("/0.json")]
+        );
         for number in 2..9 {
             save(&file, Path::new(&format!("/{number}.json"))).unwrap();
         }

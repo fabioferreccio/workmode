@@ -245,7 +245,7 @@ telas.fresh = ({ screen }) => {
 // Mantém a tela à vista, com tudo desabilitado, e mostra a etapa no rodapé
 telas.progress = (dados) => {
   clearTimeout(proxima);
-  tela.querySelectorAll("button, select").forEach((item) => { item.disabled = true; });
+  tela.querySelectorAll("button, select, input").forEach((item) => { item.disabled = true; });
   tela.querySelector(".espera")?.remove();
   botoes.replaceChildren(criar("div", { className: "andamento", role: "status" }, criar("small", {}, dados.text), espera()));
 };
