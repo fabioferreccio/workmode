@@ -22,6 +22,9 @@ Uma coisa só:
   unload <modelo>     descarrega o modelo do Ollama e devolve a memória de vídeo
   end <programa>      encerra um programa da sua conta; nunca uma parte do sistema
 
+Manutenção, com o ambiente desligado:
+  compact     devolve ao Windows o espaço livre do disco virtual do WSL (.vhdx)
+
 Opções:
   --profile <arquivo>  perfil usado no setup
   --dry-run            só mostra o que seria feito (menos no status)
@@ -87,6 +90,8 @@ pub enum Task {
     Run(Command),
     /// Liberar memória.
     Reclaim,
+    /// Compactar o disco virtual.
+    Compact,
     /// Parar, descarregar ou encerrar uma coisa só.
     One {
         kind: Kind,
@@ -151,6 +156,7 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
                     "on" => Name::Run(Task::Run(Command::On)),
                     "pause" => Name::Run(Task::Run(Command::Pause)),
                     "off" => Name::Run(Task::Run(Command::Off)),
+                    "compact" => Name::Run(Task::Compact),
                     "stop" => Name::One(Kind::Container),
                     "unload" => Name::One(Kind::Model),
                     "end" => Name::One(Kind::Program),

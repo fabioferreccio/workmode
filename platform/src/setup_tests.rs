@@ -49,6 +49,9 @@ impl System for Fake {
     fn end_app(&self, name: &str) -> Result<workmode_core::Ended, String> {
         panic!("{name}: preparar não encerra programas")
     }
+    fn compact_disk(&self, path: &str) -> Result<bool, String> {
+        panic!("{path}: só existe no Windows")
+    }
     fn lock(&self) -> Result<Lock, String> {
         Ok(Box::new(()))
     }

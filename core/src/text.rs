@@ -4,7 +4,7 @@ use crate::cycle::{Memory, Prepared};
 use crate::plan::count;
 use crate::reclaim::{Outcome, Reclaimed, Status, Step};
 use crate::setup::{End, Found, Item, Report, shown};
-use crate::{Action, Command, Distro, Heavy, Profile, Ranking, Snapshot, State, Usage, Vram};
+use crate::{Action, Command, Compacted, Disk, Distro, Heavy, Profile, Ranking, Snapshot, State, Usage, Vram};
 
 pub const NOTHING: &str = "Nada a fazer.";
 pub const CHANGED: &str = "O ambiente mudou desde a lista acima. Nada foi alterado; rode de novo.";
@@ -54,6 +54,26 @@ pub fn ranking(ranking: &Ranking, native: bool) -> Vec<String> {
     lines.extend(ranking.cache_mb.map(|mb| format!("Cache do Linux que pode ser liberado: cerca de {mb} MB")));
     lines.extend(ranking.problems.iter().map(|problem| attention(problem)));
     lines
+}
+
+/// "42,8 GB"; abaixo de 1 GB, em MB.
+pub fn size(megabytes: u64) -> String {
+    if megabytes < 1000 {
+        return format!("{megabytes} MB");
+    }
+    format!("{:.1} GB", megabytes as f64 / 1024.0).replace('.', ",")
+}
+
+pub fn disk(disk: &Disk) -> String {
+    format!("Disco do WSL (.vhdx): {} em {}, com {} livres", size(disk.mb), disk.drive, size(disk.free_mb))
+}
+
+pub fn compacted(result: &Compacted) -> String {
+    let freed = match result.freed_mb() {
+        0 => "não havia espaço para devolver".into(),
+        mb => format!("{} devolvidos a {}", size(mb), result.after.drive),
+    };
+    format!("Disco do WSL: {} -> {} ({freed}).", size(result.before.mb), size(result.after.mb))
 }
 
 /// Sem placa NVIDIA não há o que dizer.

@@ -2,6 +2,8 @@
 
 mod apps;
 mod common;
+#[cfg(windows)]
+mod disk;
 mod linux;
 mod setup;
 mod system;

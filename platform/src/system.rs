@@ -34,6 +34,8 @@ pub trait System {
     fn apps(&self) -> Result<Vec<String>, String>;
     /// Pede para todos os processos deste nome fecharem e espera um pouco. Só no Windows.
     fn end_app(&self, name: &str) -> Result<Ended, String>;
+    /// Compacta um disco virtual e só volta ao terminar. `false` se ele ainda está em uso. Só no Windows.
+    fn compact_disk(&self, path: &str) -> Result<bool, String>;
     /// Reserva o ambiente para uma operação, entre todos os programas desta conta.
     fn lock(&self) -> Result<Lock, String>;
     /// Relógio que só anda para a frente.
@@ -161,6 +163,16 @@ impl System for Real {
 
     #[cfg(not(windows))]
     fn end_app(&self, _: &str) -> Result<Ended, String> {
+        Err("só existe no Windows".into())
+    }
+
+    #[cfg(windows)]
+    fn compact_disk(&self, path: &str) -> Result<bool, String> {
+        crate::disk::compact(path.as_ref())
+    }
+
+    #[cfg(not(windows))]
+    fn compact_disk(&self, _: &str) -> Result<bool, String> {
         Err("só existe no Windows".into())
     }
 

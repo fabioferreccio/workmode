@@ -1,6 +1,7 @@
 //! Regras do Workmode. Nada aqui toca no sistema: quem consulta e altera é uma [`Platform`].
 
 pub mod cycle;
+pub mod disk;
 pub mod draft;
 pub mod gpu;
 pub mod inventory;
@@ -15,6 +16,7 @@ pub mod text;
 pub mod watch;
 
 pub use cycle::{Consent, Finish, Memory, Prepared, Step};
+pub use disk::{Compacted, Disk};
 pub use gpu::{Gpu, Loaded, Vram};
 pub use plan::{Action, Command, Plan, Refusal, plan};
 pub use profile::{Mode, Profile};
@@ -52,7 +54,7 @@ pub trait Platform {
     }
     /// Reserva o ambiente para uma operação. É erro se outro programa, ou outra janela, já estiver em uma.
     fn lock(&self) -> Result<Lock, String>;
-    /// Executa uma ação do plano. O sistema só é alterado aqui, em [`Self::reclaim`] e em [`Self::end`].
+    /// Executa uma ação do plano. O sistema só é alterado aqui, em [`Self::reclaim`], em [`Self::end`] e em [`Self::compact`].
     fn execute(&mut self, action: &Action) -> Result<(), String>;
     /// Executa uma etapa de "Liberar memória". Nunca fecha um programa nem liga o ambiente.
     fn reclaim(&mut self, step: &reclaim::Step) -> Result<reclaim::Answer, String>;
@@ -63,6 +65,14 @@ pub trait Platform {
     /// Pede para todos os processos deste nome fecharem, sem forçar os que têm janela, e espera.
     fn end(&mut self, _: Place, name: &str) -> Result<Ended, String> {
         Err(format!("não há como encerrar {name} aqui"))
+    }
+    /// O disco virtual da distro, sem ligá-la. `None` no Linux nativo.
+    fn disk(&self) -> Result<Option<Disk>, String> {
+        Ok(None)
+    }
+    /// Compacta o disco virtual. Recusa com a distro ligada.
+    fn compact(&mut self) -> Result<(), String> {
+        Err(disk::NATIVE.into())
     }
     /// Mede depois de liberar, dando tempo para a VM devolver a memória.
     fn measure_after_reclaim(&self) -> Result<Usage, String> {

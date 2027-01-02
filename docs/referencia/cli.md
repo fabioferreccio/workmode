@@ -9,7 +9,7 @@ Roda no Windows e no Linux nativo. **Dentro do WSL, recusa**: lá, quem controla
 As seções abaixo descrevem o Windows. O que muda está em [No Linux nativo](#no-linux-nativo).
 
 ```
-workmode <status|on|pause|off|reclaim> --profile <arquivo.json> [--dry-run] [--yes] [--json]
+workmode <status|on|pause|off|reclaim|compact> --profile <arquivo.json> [--dry-run] [--yes] [--json]
 workmode <stop|unload|end> <nome> --profile <arquivo.json> [--in <environment|computer>] [--dry-run] [--yes] [--json]
 ```
 
@@ -20,6 +20,7 @@ workmode <stop|unload|end> <nome> --profile <arquivo.json> [--in <environment|co
 | `pause` | Para os contêineres e descarrega os modelos do Ollama | Não |
 | `off` | Faz o mesmo que `pause` e encerra a distro do perfil | **Sim** |
 | `reclaim` | Libera memória sem fechar nada. [Detalhes](#o-que-o-reclaim-faz) | Não |
+| `compact` | Com o ambiente desligado, diminui o disco virtual do WSL no Windows. [Detalhes](#o-que-o-compact-faz) | Não |
 | `stop <contêiner>` | Para um contêiner | **Sim** |
 | `unload <modelo>` | Descarrega um modelo do Ollama e devolve a memória de vídeo | Não |
 | `end <programa>` | Encerra um programa da sua conta. [Detalhes](#o-que-o-end-pode-encerrar) | **Sim** |
@@ -85,6 +86,8 @@ editados depois.
 - **Memória de vídeo:** `nvidia-smi`, que vem com o driver da NVIDIA. Sem placa NVIDIA, a linha não aparece, e isso não é falha. O que volta
   ao descarregar os modelos é o que o Ollama informa que eles ocupam na placa. No `--json`, é o campo `vram`. O `pause`, o `off` e o
   `reclaim` medem antes e depois, se havia modelo carregado.
+- **Disco do WSL:** tamanho do `.vhdx` da distro e espaço livre na unidade, pelo registro do WSL. Não liga a distro. Se não der para ver, a
+  linha não aparece. No `--json`, é o campo `disk`.
 - **Maior consumo de memória:** contador do Windows, para os aplicativos; `ps` e `docker stats`, para o que está na distro, também só
   se ela já estiver ligada.
 
@@ -138,6 +141,16 @@ O nome é o que aparece no `status`, e o comando alcança todos os processos da 
 - **Nada é forçado depois disso.** Ele espera até 10 s e, se algum processo continuar aberto, diz quantos e sai com `2`. No `--json`, o
   resultado é `stillOpen`, com a quantidade em `processesLeft`.
 - No `status --json`, o campo `action` de cada item do ranking diz o que dá para fazer: `end`, `stop` ou nada, quando o campo não vem.
+
+## O que o `compact` faz
+O arquivo `.vhdx` que guarda a distro cresce com o uso e não diminui quando você apaga algo lá dentro. O `compact` devolve esse espaço ao
+Windows ([decisão 0022](../decisoes/0022-compactar-o-disco-do-wsl.md)):
+
+- **Exige o ambiente desligado.** Ligado ou pausado, recusa e sai com `1`. Se a VM do WSL ainda segurar o disco, espera até 2 minutos.
+- **Nenhum arquivo do Linux é apagado,** e não pede administrador.
+- Mede antes e depois e mostra quanto voltou. Pode levar minutos. Não abra o Ubuntu nem desligue o computador até terminar.
+- Com `--dry-run`, mostra o tamanho atual e se dá para compactar. Quanto volta só se sabe compactando.
+- No Linux nativo não há `.vhdx`: diz isso e sai com `0`.
 
 ## No Linux nativo
 Não há distro nem VM, e o Docker é da máquina toda. Por isso os comandos alcançam menos coisa
