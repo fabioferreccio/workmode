@@ -314,6 +314,14 @@
     clicar("Gravar e conferir");
     igual(pedido(), { kind: "save", secondary: false, answers: { "git-email": "ruim", memoria: "6", gpu: "sim" } });
   });
+  await conferir("preparar: trocar o tipo da conta leva só o que a pessoa mudou", async () => {
+    mostrar({ ...formulario, answers: {} });
+    document.getElementById("memoria").value = "6";
+    tudo("#tela input[type=radio]")[1].click();
+    igual(pedidos, [{ kind: "mode", secondary: true, answers: { memoria: "6" } }]);
+    clicar("Voltar");
+    igual(pedido(), { kind: "back" });
+  });
   await conferir("preparar: só troca o que a pessoa marcou", async () => {
     mostrar(revisao);
     clicar("Instalar o que falta");

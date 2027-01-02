@@ -1,9 +1,9 @@
 // As peças das janelas. Cada uma recebe opções com nome e as partes que vão dentro dela. Nenhuma regra e nenhum pedido ao programa aqui
 import { criar } from "./janela.js";
 
-/** `variant`: primary, danger, subtle ou link. `small`: cabe em uma linha de lista. */
-export function Button({ onClick, variant, small, label, title, disabled = false }, text) {
-  const classes = [{ primary: "principal", danger: "perigo", subtle: "sutil", link: "ligacao" }[variant], small && "pequeno"];
+/** `variant`: primary, danger, subtle ou link. `small`: cabe em uma linha de lista. `apart`: no rodapé, fica à esquerda, longe dos outros. */
+export function Button({ onClick, variant, small, apart, label, title, disabled = false }, text) {
+  const classes = [{ primary: "principal", danger: "perigo", subtle: "sutil", link: "ligacao" }[variant], small && "pequeno", apart && "esquerda"];
   return criar("button", { type: "button", className: classes.filter(Boolean).join(" "), onclick: onClick, disabled,
     ...(label && { ariaLabel: label }), ...(title && { title }) }, text);
 }
@@ -63,15 +63,20 @@ export function Field({ id, label, help, inline }, control) {
   return criar("div", { className: "campo" }, criar("label", { htmlFor: id }, label), note, input);
 }
 
+/** Um caminho a seguir, no lugar de um botão simples, quando a escolha pede explicação. `highlight`: o mais provável. */
+export function Option({ help, onClick, highlight }, title) {
+  return criar("button", { type: "button", className: "opcao" + (highlight ? " destaque" : ""), onclick: onClick }, title, criar("small", {}, help));
+}
+
 /** Liga e desliga, com a explicação ao lado. `onChange` recebe como ficou. */
 export function Switch({ label, help, checked, onChange }) {
   const input = criar("input", { type: "checkbox", className: "interruptor", role: "switch", checked, onchange: () => onChange(input.checked) });
   return criar("label", { className: "linha chaveada" }, criar("span", {}, criar("strong", {}, label), criar("small", {}, help)), input);
 }
 
-/** Uma escolha entre poucas opções explicadas, cada uma em um cartão: `{ value, title, help }`. */
-export function Choices({ name, current, onChange, disabled = false }, ...options) {
-  return criar("fieldset", { className: "escolhas", disabled }, ...options.map(({ value, title, help }) =>
+/** Uma escolha entre poucas opções explicadas, cada uma em um cartão: `{ value, title, help }`. `label`: para o leitor de tela. */
+export function Choices({ name, label, current, onChange, disabled = false }, ...options) {
+  return criar("fieldset", { className: "escolhas", disabled, ...(label && { role: "radiogroup", ariaLabel: label }) }, ...options.map(({ value, title, help }) =>
     criar("label", {}, criar("input", { type: "radio", name, checked: current === value, onchange: () => onChange(value) }), " ",
       criar("strong", {}, title), criar("small", {}, help))));
 }
