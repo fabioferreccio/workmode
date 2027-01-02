@@ -26,6 +26,8 @@ pub trait System {
     /// Roda com a pessoa vendo e respondendo, sem limite de tempo, e devolve o código. `own_window` abre um terminal só para ele;
     /// sem isso, usa o atual.
     fn show(&self, program: &str, args: &[&str], own_window: bool) -> Result<i32, String>;
+    /// Abre um programa que continua sozinho. Só é erro se ele não abrir ou falhar logo no começo. `own_window`, como em [`Self::show`].
+    fn launch(&self, program: &str, args: &[&str], folder: Option<&str>, own_window: bool) -> Result<(), String>;
     /// Pede algo ao Ollama desta conta. `None` quando ele está fechado.
     fn ollama(&self, port: u16, method: &str, path: &str, body: &str) -> Result<Option<String>, String>;
     /// Tira da memória as páginas paradas dos aplicativos da conta, sem fechar nenhum, e devolve quantos foram. Só no Windows.
@@ -59,6 +61,16 @@ impl Real {
         let base = base.unwrap_or_else(std::env::temp_dir);
         Self { start: Instant::now(), folder: base.join("workmode") }
     }
+}
+
+fn in_window(command: &mut Command, own: bool) {
+    #[cfg(windows)]
+    if own {
+        const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
+        std::os::windows::process::CommandExt::creation_flags(command, CREATE_NEW_CONSOLE);
+    }
+    #[cfg(not(windows))]
+    let _ = (command, own);
 }
 
 impl System for Real {
@@ -99,15 +111,28 @@ impl System for Real {
         Ok(Output { code: status.code().unwrap_or(-1), stdout: finish(stdout)?, stderr: finish(stderr)? })
     }
 
+    fn launch(&self, program: &str, args: &[&str], folder: Option<&str>, own_window: bool) -> Result<(), String> {
+        let mut command = Command::new(program);
+        in_window(&mut command, own_window);
+        // Um Ctrl+C em quem abriu o Workmode não pode fechá-lo
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        if let Some(folder) = folder {
+            command.current_dir(folder);
+        }
+        let mut child = command.args(args).spawn().map_err(|e| format!("{CANNOT_OPEN} o {program}: {e}"))?;
+        let (send, ended) = mpsc::channel();
+        // Sem ninguém esperando, no Linux ele continuaria na lista de processos depois de terminar
+        thread::spawn(move || send.send(child.wait()));
+        match ended.recv_timeout(Duration::from_millis(700)) {
+            Ok(Ok(status)) if !status.success() => Err(format!("{CANNOT_OPEN} o {program}: {status}")),
+            _ => Ok(()),
+        }
+    }
+
     fn show(&self, program: &str, args: &[&str], own_window: bool) -> Result<i32, String> {
         let mut command = Command::new(program);
-        #[cfg(windows)]
-        if own_window {
-            const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
-            std::os::windows::process::CommandExt::creation_flags(&mut command, CREATE_NEW_CONSOLE);
-        }
-        #[cfg(not(windows))]
-        let _ = own_window;
+        in_window(&mut command, own_window);
         let status = command.args(args).env("WSL_UTF8", "1").status();
         Ok(status.map_err(|e| format!("não foi possível abrir o {program}: {e}"))?.code().unwrap_or(-1))
     }

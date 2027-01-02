@@ -419,6 +419,22 @@ impl<S: System> Platform for Windows<S> {
         }
     }
 
+    /// No Terminal do Windows ou, sem ele, em uma janela do próprio WSL.
+    fn open_terminal(&self) -> Result<(), String> {
+        let _lock = self.lock()?;
+        if !self.running()?.contains(&self.distro) {
+            return Err(format!("a distro {} está desligada. Ligue o ambiente antes", self.distro));
+        }
+        let folder = self.in_distro(&["sh", "-c", common::PROJECTS], QUERY_LIMIT)?;
+        let args = ["wsl.exe", "-d", &self.distro, "--cd", folder.trim()];
+        // Para o Terminal, o ";" começa outro comando
+        let escaped = args.map(|arg| arg.replace(';', "\\;"));
+        let in_tab = [&["new-tab"][..], &escaped.each_ref().map(String::as_str)].concat();
+        self.system
+            .launch("wt.exe", &in_tab, None, false)
+            .or_else(|_| self.system.launch(args[0], &args[1..], None, true))
+    }
+
     fn disk(&self) -> Result<Option<Disk>, String> {
         self.find_disk().map(|(disk, _)| Some(disk))
     }

@@ -290,6 +290,7 @@ fn forward(id: &str, clicks: &Sender<Click>) {
         "on" => Click::Run(Command::On),
         "pause" => Click::Run(Command::Pause),
         "off" => Click::Run(Command::Off),
+        "terminal" => Click::Terminal,
         "details" => Click::Details,
         "settings" => Click::Settings,
         "prepare" => Click::Prepare,
@@ -407,9 +408,11 @@ impl Tray {
         if !menu.offers.is_empty() {
             items.push(Box::new(line()?));
         }
+        items.push(Box::new(item("terminal", "Abrir terminal nos projetos", ready && menu.terminal)?));
         items.push(Box::new(item("details", "Ver detalhes…", ready)?));
-        items.push(Box::new(item("prepare", "Preparar este computador…", free)?));
         items.push(Box::new(item("settings", "Configurações…", free)?));
+        items.push(Box::new(item("prepare", "Preparar este computador…", free)?));
+        items.push(Box::new(line()?));
         items.push(Box::new(item("quit", "Sair (o ambiente continua como está)", free)?));
         let items: Vec<&dyn IsMenuItem<_>> = items.iter().map(AsRef::as_ref).collect();
         self.icon.set_menu(Some(TrayMenu::with_items(app, &items)?))?;

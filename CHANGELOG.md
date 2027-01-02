@@ -13,6 +13,7 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 - **Janela "Detalhes":** dá para parar um contêiner, descarregar um modelo, encerrar um programa da sua conta e compactar o disco do WSL por ela. Parar e encerrar perguntam na própria linha ([usar a bandeja](docs/guias/usar-a-bandeja.md#a-janela-de-detalhes)).
 - **Troca rápida de perfil:** no topo de Detalhes ou em **Configurações → Perfis**, com um clique. Trocar não liga nem desliga nada, e a janela diz o que muda ([usar a bandeja](docs/guias/usar-a-bandeja.md#as-configurações)).
 - **Servidor do Ollama:** dá para ligar e parar em Detalhes ou com `workmode ollama start` e `stop`, sem mexer no resto. Em **Configurações → Geral**, você escolhe se ele inicia com o sistema, como hoje, ou se o Workmode o liga e desliga com o ambiente. Nada muda sem você escolher ([referência](docs/referencia/cli.md#o-servidor-do-ollama)).
+- **Abrir terminal nos projetos:** no menu do ícone e em Detalhes, abre o seu terminal já na pasta dos projetos. Nunca liga o ambiente ([guia](docs/guias/usar-a-bandeja.md)).
 
 ### Alterado
 - **Janela "Detalhes":** maior e em quatro abas, com três medidores sempre à vista: memória da VM, memória livre e memória de vídeo. Maximizada, o conteúdo fica no centro.

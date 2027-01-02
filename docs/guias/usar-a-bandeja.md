@@ -65,9 +65,10 @@ Clique no ícone. A primeira linha traz o estado e a memória, atualizados a cad
 | Ligar ambiente | Liga a distro e sobe os serviços do perfil. Aparece com o ambiente desligado ou pausado |
 | Pausar | Para os contêineres e descarrega os modelos do Ollama. Aparece com ele ligado |
 | Desligar ambiente… | Mostra o que será fechado, **pergunta** e encerra a distro. Aparece com ele ligado ou pausado |
+| Abrir terminal nos projetos | Abre o seu terminal na pasta `~/projetos` ou, sem ela, na sua pasta pessoal. No Windows, só com o ambiente ligado: nunca o liga |
 | Ver detalhes… | Abre a [janela de detalhes](#a-janela-de-detalhes) |
-| Preparar este computador… | Abre a [preparação](#3-preparar-o-computador) |
 | Configurações… | Abre a [janela de configurações](#as-configurações) |
+| Preparar este computador… | Abre a [preparação](#3-preparar-o-computador) |
 | Sair | Fecha só o ícone. **O ambiente continua como está** |
 
 O ícone mostra o estado pela cor e pelo desenho: verde, ligado; âmbar, com duas barras, pausado; cinza e vazado, desligado; com um ponto

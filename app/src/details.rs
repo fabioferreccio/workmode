@@ -83,6 +83,14 @@ impl<P: Page> Details<P> {
                     (self.start)(SETTINGS);
                     continue;
                 }
+                Some("terminal") => {
+                    let opened = self.profile().and_then(|(_, profile)| (self.open)(&profile)?.open_terminal());
+                    if let Err(error) = opened {
+                        let text = format!("Não foi possível abrir o terminal: {error}.");
+                        result = json!({ "tone": "error", "text": text });
+                    }
+                    continue;
+                }
                 Some("automation") => {
                     (self.start)(AUTOMATION);
                     continue;
@@ -190,8 +198,9 @@ impl<P: Page> Details<P> {
     }
 }
 
-const ANSWERS: [&str; 14] = [
+const ANSWERS: [&str; 15] = [
     "server",
+    "terminal",
     "refresh",
     "prepare",
     "settings",
@@ -328,6 +337,7 @@ fn view(profile: &Profile, seen: &Seen) -> Value {
         // Ligado, mas pela metade: as observações dizem o que o "on" resolve, e o rodapé só traz pausar e desligar
         "incomplete": state == State::On && !notes.is_empty(),
         "offers": state.offers(),
+        "terminal": native || state != State::Off,
         "meters": [used(profile, usage, &seen.ranking, state), free(usage), video(&seen.vram)],
         "heavy": heavy(&seen.ranking, native),
         // No Linux nativo o Workmode não as lê: dizer "nenhuma" seria falso

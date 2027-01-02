@@ -67,7 +67,8 @@ function visaoGeral(dados) {
     const resto = sessoes.slice(4).map((item) => itemDaLista(item));
     const lista = criar("ul", {}, ...sessoes.slice(0, 4).map((item) => itemDaLista(item)));
     const todas = botao("Ver todas", () => { lista.append(...resto); todas.remove(); }, "ligacao");
-    esquerda.push(cartao("Sessões abertas", selo(String(dados.sessions.length)), dados.sessions.length ? lista : vazio("Nenhuma sessão aberta"), ...(resto.length ? [todas] : [])));
+    esquerda.push(cartao("Sessões abertas", selo(String(dados.sessions.length)), dados.sessions.length ? lista : vazio("Nenhuma sessão aberta"),
+      ...(!dados.sessions.length && dados.terminal ? [botao("Abrir terminal nos projetos →", () => enviar("terminal"), "ligacao")] : []), ...(resto.length ? [todas] : [])));
   }
   if (!dados.calm) {
     const quantos = (numero, um, varios) => (numero === 0 ? `Nenhum ${um}` : numero === 1 ? `1 ${um}` : `${numero} ${varios}`);
@@ -183,7 +184,9 @@ telas.details = (dados) => {
   const hora = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   const titulo = criar("h1", { className: "selo ponto grande " + (dados.state === "problem" ? "error" : dados.state) }, dados.label);
   const resumo = criar("div", { className: "resumo" }, titulo, ...(dados.profiles?.length ? [seletorDePerfil(dados, () => resumo)] : []),
-    criar("small", {}, "Atualizado às " + hora), botao("Atualizar", () => enviar("refresh")));
+    criar("small", {}, "Atualizado às " + hora),
+    ...(dados.terminal ? [Object.assign(botao(">_ Terminal", () => enviar("terminal")), { ariaLabel: "Abrir terminal nos projetos", title: "Abrir terminal nos projetos" })] : []),
+    botao("Atualizar", () => enviar("refresh")));
   const conteudo = [];
   // O resultado da compactação aparece na própria aba
   if (dados.result && !dados.result.compacted) conteudo.push(resultado(dados.result));
