@@ -22,6 +22,8 @@ const EDITORS: [&str; 8] = ["emacs", "helix", "hx", "micro", "nano", "nvim", "vi
 const SHELLS: [&str; 5] = ["bash", "dash", "fish", "sh", "zsh"];
 /// Continuam vivos sem terminal aberto.
 const MULTIPLEXERS: [&str; 3] = ["screen", "tmux", "zellij"];
+/// Ocupam o terminal inteiro. Abertos direto, sem um shell, são o único sinal de que há alguém ali.
+const TERMINAL_APPS: [&str; 2] = ["lazydocker", "lazygit"];
 const INTERPRETERS: [&str; 5] = ["bun", "deno", "node", "python", "python3"];
 const REMOTE_EDITORS: [(&str, &str); 5] = [
     ("/.vscode-server/", "vscode"),
@@ -161,6 +163,8 @@ pub fn parse_processes(output: &str) -> Result<Processes, String> {
             single.insert((name, SessionKind::Editor));
         } else if let Some(name) = known(program, &EDITORS) {
             *counts.entry((name, SessionKind::Editor)).or_default() += 1;
+        } else if let Some(name) = known(program, &TERMINAL_APPS) {
+            *counts.entry((name, SessionKind::Terminal)).or_default() += 1;
         } else if let Some(name) = known(program, &MULTIPLEXERS) {
             single.insert((name, SessionKind::Terminal));
         } else if let Some(tty) = process.tty
@@ -320,6 +324,18 @@ mod tests {
     5     1 ?        /init /mnt/c/x/notepad.exe C:\\workmode\\notas.txt
 ";
         assert_eq!(parse_processes(ps).unwrap(), Processes::default());
+    }
+    #[test]
+    fn lazygit_e_lazydocker_sao_sessao_mesmo_sem_um_shell() {
+        let direct =
+            "1 0 ? /sbin/init\n20 19 pts/0 /home/x/.local/bin/lazygit --path /home/x/segredo\n30 29 pts/1 lazydocker\n";
+        let expected = [session(SessionKind::Terminal, "lazydocker"), session(SessionKind::Terminal, "lazygit")];
+        assert_eq!(sessions(direct), expected);
+        // De dentro de um shell, os dois aparecem, como um editor
+        let inside = "20 19 pts/0 -bash\n21 20 pts/0 lazygit\n";
+        let expected = [session(SessionKind::Terminal, "lazygit"), session(SessionKind::Terminal, "terminal")];
+        assert_eq!(sessions(inside), expected);
+        assert!(sessions("20 19 ? cat /srv/lazygit\n").is_empty());
     }
     #[test]
     fn shell_que_o_proprio_wsl_mantem_nao_e_terminal_aberto() {

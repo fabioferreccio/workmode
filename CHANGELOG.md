@@ -5,6 +5,9 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 
 ## [Unreleased]
 
+### Corrigido
+- **Windows:** um `lazygit` ou `lazydocker` aberto direto, sem um shell, não contava como sessão aberta. Com a automação em "desligar", o ambiente podia ser desligado com ele em uso. Agora ele aparece na lista e, sem a sua permissão, o ambiente só é pausado.
+
 ## [0.6.0] - 2027-01-01
 
 Controle mais fino do ambiente, no Windows 11 e no Ubuntu 24.04/26.04: janela **Detalhes** em quatro abas com atualização ao vivo e memória de vídeo (NVIDIA), ações em um item por vez (`stop`, `unload` e `end`), compactação do disco virtual do WSL (`compact`), controle opcional do servidor do Ollama, automação por ociosidade ou horário, troca rápida de perfil e atalho para abrir o terminal nos projetos.
