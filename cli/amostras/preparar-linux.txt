@@ -1,0 +1,113 @@
+$ workmode init
+[saída 2]
+
+Serviços da sua conta para ligar e desligar junto
+  Serviços do systemd, como api.service, separados por vírgula. Não inclua os da sessão gráfica. Vazio: nenhum
+Falta confirmar: repita com --yes. Nada foi alterado.
+
+$ workmode init --yes
+[saída 0]
+Perfil gravado em <pasta>/perfil.json
+Para preparar o computador: workmode setup
+
+$ workmode init --yes
+[saída 1]
+[erro]
+ERRO: o perfil <pasta>/perfil.json já existe e não foi trocado. Use-o com "workmode setup" ou escolha outro nome com --profile
+
+$ workmode setup --dry-run
+[saída 2]
+Conferindo o que já existe. Nada é alterado.
+Falta:
+  - Limite de memória do WSL (wslconfig): x
+Diferente do perfil (só muda se você escolher):
+  - Programas dentro do Ubuntu (linux): x
+Já está certo, e fica como está: wsl
+Simulação: nada foi alterado.
+
+$ workmode setup --dry-run --json
+[saída 2]
+{"result":"planned","items":[{"name":"wsl","title":"WSL, que roda o Linux dentro do Windows","state":"ok","detail":"x","changes":[]},{"name":"wslconfig","title":"Limite de memória do WSL","state":"absent","detail":"x","changes":[]},{"name":"linux","title":"Programas dentro do Ubuntu","state":"different","detail":"x","changes":[]}]}
+
+$ workmode setup
+[saída 0]
+-> Conferindo o que já existe. Nada é alterado agora.
+Falta:
+  - Limite de memória do WSL (wslconfig): x
+Diferente do perfil (só muda se você escolher):
+  - Programas dentro do Ubuntu (linux): x
+Já está certo, e fica como está: wsl
+O computador está pronto.
+Ficou como estava ou ainda falta:
+  - Limite de memória do WSL (wslconfig): x
+  - Programas dentro do Ubuntu (linux): x
+Ligando o ambiente.
+Será feito:
+  - ligar a distro  e mantê-la ligada
+-> ligar a distro  e mantê-la ligada
+Memória disponível: +0 MB
+
+$ workmode setup --yes --overwrite nada
+[saída 1]
+[erro]
+ERRO: componente desconhecido em --overwrite: nada
+
+$ workmode setup --yes
+[saída 0]
+-> Conferindo o que já existe. Nada é alterado agora.
+Falta:
+  - Limite de memória do WSL (wslconfig): x
+Diferente do perfil (só muda se você escolher):
+  - Programas dentro do Ubuntu (linux): x
+Já está certo, e fica como está: wsl
+O computador está pronto.
+Ficou como estava ou ainda falta:
+  - Limite de memória do WSL (wslconfig): x
+  - Programas dentro do Ubuntu (linux): x
+Ligando o ambiente.
+Será feito:
+  - ligar a distro  e mantê-la ligada
+-> ligar a distro  e mantê-la ligada
+Memória disponível: +0 MB
+
+$ workmode setup --yes --json
+[saída 0]
+{"result":"done","usage":{"availableMb":0,"totalMb":0,"vmResidentMb":0,"vmPrivateMb":0},"plan":{"actions":[{"type":"holdDistro","distro":""}],"warnings":[],"needsConfirmation":false},"completed":1,"gainedMb":0,"items":[{"name":"wslconfig","title":"Limite de memória do WSL","state":"absent","detail":"x","changes":[]},{"name":"linux","title":"Programas dentro do Ubuntu","state":"different","detail":"x","changes":[]}]}
+
+$ workmode automation
+[saída 0]
+Sem uso: não faz nada.
+Horário: não faz nada.
+
+$ workmode automation --json
+[saída 0]
+{"result":"nothing","automation":{"idle":{"on":false,"minutes":30,"act":"pause"},"daily":{"on":false,"time":"19:00","days":"weekdays","act":"pause"},"offWithSessions":false}}
+
+$ workmode automation --idle 30 --daily 19:00 --days all --dry-run
+[saída 2]
+Sem uso: depois de 30 minutos, pausa.
+Horário: às 19:00, todos os dias, pausa.
+Simulação: nada foi alterado.
+Só vale com a bandeja do Workmode aberta.
+
+$ workmode automation --idle 30 --idle-action off --daily 19:00
+[saída 0]
+Sem uso: depois de 30 minutos, desliga; com sessão aberta, só pausa.
+Horário: às 19:00, de segunda a sexta, pausa.
+Preferência gravada.
+Só vale com a bandeja do Workmode aberta.
+
+$ workmode automation --json
+[saída 0]
+{"result":"nothing","automation":{"idle":{"on":true,"minutes":30,"act":"off"},"daily":{"on":true,"time":"19:00","days":"weekdays","act":"pause"},"offWithSessions":false}}
+
+$ workmode automation --off-with-sessions talvez
+[saída 1]
+[erro]
+ERRO: --off-with-sessions é yes ou no, não talvez
+
+$ workmode automation --daily 25:00
+[saída 1]
+[erro]
+ERRO: o horário precisa ser como 19:00
+

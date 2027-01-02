@@ -1,0 +1,60 @@
+$ workmode status
+[saída 0]
+Ligado | distro Ubuntu
+Memória: VM 2200 MB, disponível no sistema 8000 MB
+Contêineres: db
+Sessões: agente-1
+Modelos: bge-m3:latest
+Atenção: nada mantém a distro Ubuntu ligada: ela pode parar ao fechar o último terminal; ligar o ambiente resolve.
+GPU: Placa, 5000 MB em uso de 6141 MB
+Memória de vídeo que volta ao descarregar os modelos: cerca de 4700 MB
+Disco do WSL (.vhdx): 42,8 GB em C:, com 100,0 GB livres
+Servidor do Ollama: ligado; inicia com o sistema
+Maior consumo de memória no ambiente:
+     900 MB  postgres
+Maior consumo de memória no Windows, fora do WSL:
+    1200 MB  msedge
+Cache do Linux que pode ser liberado: cerca de 1500 MB
+Atenção: não deu para medir um deles.
+
+$ workmode status --json
+[saída 0]
+{"result":"done","state":"on","snapshot":{"distro":"running","held":false,"insideDistro":true,"otherDistros":[],"containers":[{"name":"db","composeFile":null}],"sessions":[{"kind":"agent","name":"agente-1"}],"models":["bge-m3:latest"]},"usage":{"availableMb":8000,"totalMb":32000,"vmResidentMb":2200,"vmPrivateMb":3000},"ranking":{"environment":[{"name":"postgres","mb":900,"processes":3,"action":"end"}],"cacheMb":1500,"computer":[{"name":"msedge","mb":1200,"processes":3,"action":"end"}],"problems":["não deu para medir um deles"]},"vram":{"gpus":[{"name":"Placa","usedMb":5000,"totalMb":6141}],"recoverableMb":4700},"disk":{"path":"ext4.vhdx","mb":43827,"drive":"C:","freeMb":102400,"sparse":false},"ollama":{"running":true,"atLogin":true,"managed":false,"systemWide":false},"notes":["nada mantém a distro Ubuntu ligada: ela pode parar ao fechar o último terminal; ligar o ambiente resolve"]}
+
+$ workmode off --yes
+[saída 1]
+[erro]
+ERRO: o comando está rodando dentro da distro Ubuntu e encerraria a si mesmo no meio do processo; rode-o no Windows
+
+$ workmode off --yes --json
+[saída 1]
+{"result":"failed","error":"o comando está rodando dentro da distro Ubuntu e encerraria a si mesmo no meio do processo; rode-o no Windows"}
+
+$ workmode reclaim
+[saída 0]
+-> descarregar o modelo bge-m3:latest do Ollama
+-> liberar o cache do Linux
+-> enxugar os aplicativos abertos na sua conta do Windows
+-> medindo o resultado
+Memória da VM: 2200 MB -> 2200 MB (+0 MB)
+Memória livre no PC: 8000 MB -> 11000 MB (+3000 MB)
+Memória de vídeo em uso: 5000 MB -> 5000 MB (+0 MB)
+Modelo descarregado: bge-m3:latest.
+Cache do Linux liberado.
+14 aplicativos enxugados.
+No Windows, as páginas paradas dos aplicativos vão para a espera ou para o arquivo de paginação e voltam quando eles as usam: por alguns instantes, eles podem ficar mais lentos. Já a memória do cache do Linux e dos modelos volta a ficar livre de fato.
+
+$ workmode reclaim --json
+[saída 0]
+{"result":"done","reclaim":{"steps":[{"type":"unloadModel","name":"bge-m3:latest","status":"done"},{"type":"dropCaches","status":"done"},{"type":"trimApps","status":"done","apps":14}],"before":{"availableMb":8000,"totalMb":32000,"vmResidentMb":2200,"vmPrivateMb":3000},"after":{"availableMb":11000,"totalMb":32000,"vmResidentMb":2200,"vmPrivateMb":3000},"vramBeforeMb":5000,"vramAfterMb":5000},"gainedMb":3000}
+
+$ workmode stop db --yes
+[saída 0]
+Será feito: parar o contêiner db.
+Atenção: ele não está nos serviços do perfil: o "on" não vai religá-lo.
+Contêiner parado: db.
+
+$ workmode stop db --yes --json
+[saída 0]
+{"result":"done","target":{"type":"container","name":"db"}}
+

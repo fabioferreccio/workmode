@@ -4,3 +4,5 @@ pub mod app;
 mod args;
 mod automation;
 pub mod prepare;
+#[cfg(test)]
+mod samples_tests;

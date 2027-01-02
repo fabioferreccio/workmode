@@ -1,0 +1,62 @@
+$ workmode status
+[saída 0]
+Ligado | distro Ubuntu
+Memória: VM 2200 MB, disponível no sistema 8000 MB
+Contêineres: db
+Sessões: agente-1
+Modelos: bge-m3:latest
+Atenção: nada mantém a distro Ubuntu ligada: ela pode parar ao fechar o último terminal; ligar o ambiente resolve.
+GPU: Placa, 5000 MB em uso de 6141 MB
+Memória de vídeo que volta ao descarregar os modelos: cerca de 4700 MB
+Disco do WSL (.vhdx): 42,8 GB em C:, com 100,0 GB livres
+Servidor do Ollama: ligado; inicia com o sistema
+Maior consumo de memória no ambiente:
+     900 MB  postgres
+Maior consumo de memória no Windows, fora do WSL:
+    1200 MB  msedge
+Cache do Linux que pode ser liberado: cerca de 1500 MB
+Atenção: não deu para medir um deles.
+
+$ workmode status --json
+[saída 0]
+{"result":"done","state":"on","snapshot":{"distro":"running","held":false,"insideDistro":false,"otherDistros":[],"containers":[{"name":"db","composeFile":null}],"sessions":[{"kind":"agent","name":"agente-1"}],"models":["bge-m3:latest"]},"usage":{"availableMb":8000,"totalMb":32000,"vmResidentMb":2200,"vmPrivateMb":3000},"ranking":{"environment":[{"name":"postgres","mb":900,"processes":3,"action":"end"}],"cacheMb":1500,"computer":[{"name":"msedge","mb":1200,"processes":3,"action":"end"}],"problems":["não deu para medir um deles"]},"vram":{"gpus":[{"name":"Placa","usedMb":5000,"totalMb":6141}],"recoverableMb":4700},"disk":{"path":"ext4.vhdx","mb":43827,"drive":"C:","freeMb":102400,"sparse":false},"ollama":{"running":true,"atLogin":true,"managed":false,"systemWide":false},"notes":["nada mantém a distro Ubuntu ligada: ela pode parar ao fechar o último terminal; ligar o ambiente resolve"]}
+
+$ workmode off --yes
+[saída 1]
+Aberto agora:
+Contêineres: db
+Sessões: agente-1
+Modelos: bge-m3:latest
+Será feito:
+  - parar o contêiner db (prazo de 30 s)
+  - descarregar o modelo bge-m3:latest do Ollama
+  - encerrar a distro Ubuntu
+Atenção: o contêiner db não está nos serviços do perfil: o "on" não vai religá-lo.
+Atenção: tudo o que estiver aberto na distro Ubuntu será encerrado, inclusive uso pessoal; o que não foi salvo se perde.
+[erro]
+ERRO: outra operação em andamento
+
+$ workmode off --yes --json
+[saída 1]
+{"result":"failed","error":"outra operação em andamento"}
+
+$ workmode reclaim
+[saída 1]
+[erro]
+ERRO: outra operação em andamento
+
+$ workmode reclaim --json
+[saída 1]
+{"result":"failed","error":"outra operação em andamento"}
+
+$ workmode stop db --yes
+[saída 1]
+Será feito: parar o contêiner db.
+Atenção: ele não está nos serviços do perfil: o "on" não vai religá-lo.
+[erro]
+ERRO: outra operação em andamento
+
+$ workmode stop db --yes --json
+[saída 1]
+{"result":"failed","error":"outra operação em andamento"}
+

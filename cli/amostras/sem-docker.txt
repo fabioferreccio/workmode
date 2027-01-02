@@ -1,0 +1,36 @@
+$ workmode status
+[saída 1]
+[erro]
+ERRO: sem resposta do Docker
+
+$ workmode status --json
+[saída 1]
+{"result":"failed","error":"sem resposta do Docker"}
+
+$ workmode off --yes
+[saída 1]
+[erro]
+ERRO: sem resposta do Docker
+
+$ workmode off --yes --json
+[saída 1]
+{"result":"failed","error":"sem resposta do Docker"}
+
+$ workmode reclaim
+[saída 1]
+[erro]
+ERRO: sem resposta do Docker
+
+$ workmode reclaim --json
+[saída 1]
+{"result":"failed","error":"sem resposta do Docker"}
+
+$ workmode stop db --yes
+[saída 1]
+[erro]
+ERRO: sem resposta do Docker
+
+$ workmode stop db --yes --json
+[saída 1]
+{"result":"failed","error":"sem resposta do Docker"}
+
