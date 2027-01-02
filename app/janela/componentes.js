@@ -63,6 +63,26 @@ export function Field({ id, label, help, inline }, control) {
   return criar("div", { className: "campo" }, criar("label", { htmlFor: id }, label), note, input);
 }
 
+/** Liga e desliga, com a explicação ao lado. `onChange` recebe como ficou. */
+export function Switch({ label, help, checked, onChange }) {
+  const input = criar("input", { type: "checkbox", className: "interruptor", role: "switch", checked, onchange: () => onChange(input.checked) });
+  return criar("label", { className: "linha chaveada" }, criar("span", {}, criar("strong", {}, label), criar("small", {}, help)), input);
+}
+
+/** Uma escolha entre poucas opções explicadas, cada uma em um cartão: `{ value, title, help }`. */
+export function Choices({ name, current, onChange, disabled = false }, ...options) {
+  return criar("fieldset", { className: "escolhas", disabled }, ...options.map(({ value, title, help }) =>
+    criar("label", {}, criar("input", { type: "radio", name, checked: current === value, onchange: () => onChange(value) }), " ",
+      criar("strong", {}, title), criar("small", {}, help))));
+}
+
+/** Uma lista que abre, com o rótulo na mesma linha: `{ value, title }`. */
+export function Select({ label, current, onChange }, ...options) {
+  const select = criar("select", { onchange: () => onChange(select.value) }, ...options.map(({ value, title }) => criar("option", { value }, title)));
+  select.value = current;
+  return criar("label", { className: "junto" }, criar("span", {}, label), select);
+}
+
 /** Campo de busca, sem botão de enviar: filtra enquanto a pessoa digita. */
 export function Search({ label, placeholder, onInput }) {
   return criar("input", { type: "search", className: "busca", ariaLabel: label, placeholder, autocomplete: "off", spellcheck: false, oninput: onInput });

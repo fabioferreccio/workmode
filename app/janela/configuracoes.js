@@ -1,132 +1,147 @@
-// A tela de "Configurações": Geral, Automação e Perfis
-import { abas, botao, cartao, faixa, selo } from "./antigas.js";
+// A tela de "Configurações": uma função por aba. Todas leem e mudam o mesmo rascunho
+import { Badge, Banner, Button, Card, Choices, Select, Switch, Tabs } from "./componentes.js";
 import { criar, enviar, tela, trocar } from "./janela.js";
 
 /** Uma função por tela. */
 export const telas = {};
 
-let abaDasConfiguracoes = null;
+let abaAberta = null;
+let aoVoltar = () => {};
+window.addEventListener("focus", () => aoVoltar());
 
 const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-telas.settings = (dados) => {
-  const saved = { ...dados.saved, ollama: dados.ollama?.choice };
-  abaDasConfiguracoes ??= dados.tab;
-  // Só o que difere do que está valendo: voltar ao valor original desfaz a mudança
-  const mudou = Object.fromEntries(Object.entries(dados.draft).filter(([chave, valor]) => !igual(valor, saved[chave])));
-  const agora = (chave) => mudou[chave] ?? saved[chave];
-
-  const salvar = botao("Salvar alterações", () => enviar("save", { draft: mudou }), "principal");
-  const fechar = botao("", () => enviar("close"));
-  const aviso = criar("div", { role: "status" });
-  if (dados.result) aviso.append(faixa(dados.result.tone, criar("p", {}, dados.result.text)));
+/** O que a pessoa mudou. Só o que difere do que está valendo: voltar ao valor original desfaz a mudança. */
+function criarRascunho(salvo, inicial, aoMudar) {
+  const mudou = Object.fromEntries(Object.entries(inicial).filter(([chave, valor]) => !igual(valor, salvo[chave])));
   const conferencias = [];
-  function mudar(chave, valor) {
-    mudou[chave] = valor;
-    if (igual(valor, saved[chave])) delete mudou[chave];
-    aviso.replaceChildren();
-    conferir();
-  }
-
-  // Peças
-  const cartaoSimples = (...conteudo) => criar("section", { className: "card" }, ...conteudo);
-  const chave = (titulo, ajuda, ligada, aoMudar) => {
-    const campo = criar("input", { type: "checkbox", className: "interruptor", role: "switch", checked: ligada, onchange: () => aoMudar(campo.checked) });
-    return criar("label", { className: "linha chaveada" }, criar("span", {}, criar("strong", {}, titulo), criar("small", {}, ajuda)), campo);
+  const conferir = () => conferencias.forEach((conferencia) => conferencia());
+  return {
+    mudou,
+    conferir,
+    agora: (chave) => mudou[chave] ?? salvo[chave],
+    mudar(chave, valor) {
+      mudou[chave] = valor;
+      if (igual(valor, salvo[chave])) delete mudou[chave];
+      aoMudar();
+      conferir();
+    },
+    /** Uma parte da tela que depende do que está marcado em outra. */
+    aoConferir: (conferencia) => conferencias.push(conferencia),
   };
-  const escolhas = (nome, atual, opcoes, aoMudar) => criar("fieldset", { className: "escolhas" }, ...opcoes.map(([valor, titulo, ajuda]) =>
-    criar("label", {}, criar("input", { type: "radio", name: nome, checked: atual === valor, onchange: () => aoMudar(valor) }), " ",
-      criar("strong", {}, titulo), criar("small", {}, ajuda))));
-  const seletor = (rotulo, atual, opcoes, aoMudar) => {
-    const lista = criar("select", { onchange: () => aoMudar(lista.value) }, ...opcoes.map(([valor, texto]) => criar("option", { value: valor }, texto)));
-    lista.value = atual;
-    return criar("label", { className: "junto" }, criar("span", {}, rotulo), lista);
-  };
+}
 
-  // Geral
+function inicializacao(dados, rascunho) {
   const abrir = dados.windows ? "Abrir com o Windows" : "Abrir ao entrar na conta";
-  const inicio = escolhas("iniciar", agora("turnOn"), [
-    [false, "Começar desligado", "Recomendado. O computador fica leve até você ligar."],
-    [true, "Ligar sozinho", dados.windows ? "Liga o WSL, o Docker e os serviços logo ao entrar." : "Sobe os contêineres e os serviços logo ao entrar."],
-  ], (valor) => mudar("turnOn", valor));
+  const inicio = Choices({ name: "iniciar", current: rascunho.agora("turnOn"), onChange: (valor) => rascunho.mudar("turnOn", valor) },
+    { value: false, title: "Começar desligado", help: "Recomendado. O computador fica leve até você ligar." },
+    { value: true, title: "Ligar sozinho",
+      help: dados.windows ? "Liga o WSL, o Docker e os serviços logo ao entrar." : "Sobe os contêineres e os serviços logo ao entrar." });
   const depende = criar("small", {}, `Só vale com "${abrir}" ativado.`);
-  conferencias.push(() => { inicio.disabled = !agora("startup"); depende.hidden = agora("startup"); });
-  const geral = [cartao("Inicialização", null, criar("div", {},
-    chave(abrir, "Mostra o ícone ao entrar na conta. Vale só para a sua.", agora("startup"), (valor) => mudar("startup", valor)),
-    criar("div", { className: "linha" }, criar("strong", {}, "Ao iniciar o computador"), depende, inicio)))];
+  rascunho.aoConferir(() => {
+    inicio.disabled = !rascunho.agora("startup");
+    depende.hidden = rascunho.agora("startup");
+  });
+  return Card(Card.Header("Inicialização"), criar("div", {},
+    Switch({ label: abrir, help: "Mostra o ícone ao entrar na conta. Vale só para a sua.", checked: rascunho.agora("startup"),
+      onChange: (valor) => rascunho.mudar("startup", valor) }),
+    criar("div", { className: "linha" }, criar("strong", {}, "Ao iniciar o computador"), depende, inicio)));
+}
 
-  if (dados.ollama) {
-    const sistema = dados.windows ? "Iniciar com o Windows" : "Iniciar com o sistema";
-    const quemCuida = escolhas("ollama", agora("ollama"), [
-      ["workmode", "Controlado pelo Workmode", "Recomendado. Liga e desliga junto com o ambiente, e não inicia mais com o sistema."],
-      ["system", sistema, "O padrão do Ollama. O Workmode não o liga nem o desliga."],
-    ], (valor) => mudar("ollama", valor));
-    quemCuida.disabled = Boolean(dados.ollama.refusal);
-    const avisos = [];
-    if (dados.ollama.refusal) avisos.push(criar("p", { className: "dica" }, dados.ollama.refusal));
-    else if (!agora("ollama")) avisos.push(criar("p", { className: "dica" }, "Hoje ele não inicia sozinho, e o Workmode não mexe nele."));
-    if (dados.ollama.systemWide) avisos.push(criar("p", { className: "dica" }, "Aqui ele é um serviço do sistema: só muda se a sua conta puder usar o sudo sem senha."));
-    if (dados.ollama.cameBack) avisos.push(faixa("warning", criar("p", {}, "O Ollama voltou a iniciar com o sistema, talvez por uma atualização."),
-      botao("Desativar novamente", () => enviar("ollama", { draft: mudou }), "pequeno")));
-    geral.push(cartao("Ollama", null, criar("div", {}, ...avisos, quemCuida)));
+function ollama(dados, rascunho) {
+  const { refusal, systemWide, cameBack } = dados.ollama;
+  const dica = (texto) => criar("p", { className: "dica" }, texto);
+  const avisos = [];
+  if (refusal) avisos.push(dica(refusal));
+  else if (!rascunho.agora("ollama")) avisos.push(dica("Hoje ele não inicia sozinho, e o Workmode não mexe nele."));
+  if (systemWide) avisos.push(dica("Aqui ele é um serviço do sistema: só muda se a sua conta puder usar o sudo sem senha."));
+  if (cameBack) {
+    avisos.push(Banner({ tone: "warning" }, criar("p", {}, "O Ollama voltou a iniciar com o sistema, talvez por uma atualização."),
+      Button({ onClick: () => enviar("ollama", { draft: rascunho.mudou }), small: true }, "Desativar novamente")));
   }
+  const quemCuida = Choices({ name: "ollama", current: rascunho.agora("ollama"), disabled: Boolean(refusal), onChange: (valor) => rascunho.mudar("ollama", valor) },
+    { value: "workmode", title: "Controlado pelo Workmode", help: "Recomendado. Liga e desliga junto com o ambiente, e não inicia mais com o sistema." },
+    { value: "system", title: dados.windows ? "Iniciar com o Windows" : "Iniciar com o sistema", help: "O padrão do Ollama. O Workmode não o liga nem o desliga." });
+  return Card(Card.Header("Ollama"), criar("div", {}, ...avisos, quemCuida));
+}
 
-  // Automação: cada mudança parte do que está na tela
-  const regras = () => agora("automation");
-  const regra = (qual, campos) => mudar("automation", { ...regras(), [qual]: { ...regras()[qual], ...campos } });
-  const minutos = [...new Set([15, 30, 60, 120, regras().idle.minutes])].sort((a, b) => a - b).map((numero) => [String(numero), `${numero} min`]);
-  const fazer = escolhas("sem-uso", regras().idle.act, [
-    ["pause", "Só pausar", "Padrão. Para os contêineres e descarrega os modelos. Nada é fechado."],
-    ["off", "Desligar ambiente", "Devolve toda a memória. Com sessão aberta, só pausa."],
-  ], (valor) => regra("idle", { act: valor }));
-  const permitir = criar("input", { type: "checkbox", checked: regras().offWithSessions, onchange: () => mudar("automation", { ...regras(), offWithSessions: permitir.checked }) });
+const geral = (dados, rascunho) => [inicializacao(dados, rascunho), ...(dados.ollama ? [ollama(dados, rascunho)] : [])];
+
+// Cada mudança parte do que está na tela
+function automacao(_, rascunho) {
+  const regras = () => rascunho.agora("automation");
+  const mudar = (campos) => rascunho.mudar("automation", { ...regras(), ...campos });
+  const regra = (qual, campos) => mudar({ [qual]: { ...regras()[qual], ...campos } });
+  const { idle, daily, offWithSessions } = regras();
+
+  const minutos = [...new Set([15, 30, 60, 120, idle.minutes])].sort((a, b) => a - b);
+  const semUso = criar("fieldset", { className: "regra" },
+    Select({ label: "Depois de", current: String(idle.minutes), onChange: (valor) => regra("idle", { minutes: Number(valor) }) },
+      ...minutos.map((numero) => ({ value: String(numero), title: `${numero} min` }))),
+    Choices({ name: "sem-uso", current: idle.act, onChange: (act) => regra("idle", { act }) },
+      { value: "pause", title: "Só pausar", help: "Padrão. Para os contêineres e descarrega os modelos. Nada é fechado." },
+      { value: "off", title: "Desligar ambiente", help: "Devolve toda a memória. Com sessão aberta, só pausa." }));
+
+  const horario = criar("input", { type: "time", value: daily.time, required: true, onchange: () => { if (horario.value) regra("daily", { time: horario.value }); } });
+  const rotina = criar("fieldset", { className: "regra em-linha" }, criar("label", { className: "junto" }, criar("span", {}, "Às"), horario),
+    Select({ label: "Dias", current: daily.days, onChange: (days) => regra("daily", { days }) }, { value: "weekdays", title: "Seg a sex" }, { value: "all", title: "Todos" }),
+    Select({ label: "Fazer", current: daily.act, onChange: (act) => regra("daily", { act }) }, { value: "pause", title: "Só pausar" }, { value: "off", title: "Desligar" }));
+
+  const permitir = criar("input", { type: "checkbox", checked: offWithSessions, onchange: () => mudar({ offWithSessions: permitir.checked }) });
   const trava = criar("label", { className: "card faixa warning marca" }, permitir, criar("span", {}, criar("strong", {}, "Permitir desligar mesmo com sessões abertas"),
     criar("small", {}, "Fecha terminais, editores e agentes, e o que não foi salvo se perde.")));
-  const horario = criar("input", { type: "time", value: regras().daily.time, required: true, onchange: () => { if (horario.value) regra("daily", { time: horario.value }); } });
-  const semUso = criar("fieldset", { className: "regra" },
-    seletor("Depois de", String(regras().idle.minutes), minutos, (valor) => regra("idle", { minutes: Number(valor) })), fazer);
-  const rotina = criar("fieldset", { className: "regra em-linha" }, criar("label", { className: "junto" }, criar("span", {}, "Às"), horario),
-    seletor("Dias", regras().daily.days, [["weekdays", "Seg a sex"], ["all", "Todos"]], (valor) => regra("daily", { days: valor })),
-    seletor("Fazer", regras().daily.act, [["pause", "Só pausar"], ["off", "Desligar"]], (valor) => regra("daily", { act: valor })));
-  conferencias.push(() => {
+
+  rascunho.aoConferir(() => {
     semUso.hidden = !regras().idle.on;
     rotina.hidden = !regras().daily.on;
     trava.hidden = !["idle", "daily"].some((qual) => regras()[qual].on && regras()[qual].act === "off");
   });
-  const automacao = [
-    cartaoSimples(chave("Pausar ou desligar por falta de uso", "Ninguém no teclado e o ambiente parado. Uma compilação conta como uso.", regras().idle.on, (on) => regra("idle", { on })), semUso),
-    cartaoSimples(chave("Pausar ou desligar em um horário", "Vale com a bandeja aberta, mesmo com você usando o computador.", regras().daily.on, (on) => regra("daily", { on })), rotina),
+  return [
+    Card(Switch({ label: "Pausar ou desligar por falta de uso", help: "Ninguém no teclado e o ambiente parado. Uma compilação conta como uso.",
+      checked: idle.on, onChange: (on) => regra("idle", { on }) }), semUso),
+    Card(Switch({ label: "Pausar ou desligar em um horário", help: "Vale com a bandeja aberta, mesmo com você usando o computador.",
+      checked: daily.on, onChange: (on) => regra("daily", { on }) }), rotina),
     trava,
   ];
+}
 
-  // Perfis: ativar vale na hora
-  const perfis = [
+// Ativar vale na hora
+function perfis(dados, rascunho) {
+  const pedir = (kind, extra) => () => enviar(kind, { ...extra, draft: rascunho.mudou });
+  const situacao = ({ path, current, error }) => [
+    ...(error ? [Badge({ tone: "error" }, "Inválido")] : []),
+    ...(current ? [Badge({ tone: "ok", dot: true }, "Ativo")] : []),
+    ...(current || error ? [] : [Button({ onClick: pedir("activate", { path }), small: true }, "Ativar")]),
+  ];
+  return [
     ...(dados.profiles.length ? [] : [criar("p", { className: "apagado" }, "Nenhum perfil conhecido ainda.")]),
     ...dados.profiles.map((perfil) => criar("section", { className: "card perfil" + (perfil.current ? " atual" : "") },
       criar("div", {}, criar("strong", {}, perfil.name), criar("small", { title: perfil.path }, perfil.summary ?? perfil.path),
         ...(perfil.error ? [criar("small", { className: "motivo" }, perfil.error)] : [])),
-      ...(perfil.error ? [selo("Inválido", "error")] : []),
-      ...(perfil.current ? [selo("Ativo", "ok ponto")] : perfil.error ? [] : [botao("Ativar", () => enviar("activate", { path: perfil.path, draft: mudou }), "pequeno")]))),
-    criar("div", { className: "botoes" }, botao("Escolher arquivo de perfil…", () => enviar("pick", { draft: mudou })),
-      botao("+ Criar novo perfil", () => enviar("new", { draft: mudou }))),
+      ...situacao(perfil))),
+    criar("div", { className: "botoes" }, Button({ onClick: pedir("pick") }, "Escolher arquivo de perfil…"), Button({ onClick: pedir("new") }, "+ Criar novo perfil")),
   ];
+}
 
-  function conferir() {
-    conferencias.forEach((conferencia) => conferencia());
-    salvar.disabled = !Object.keys(mudou).length;
+telas.settings = (dados) => {
+  abaAberta ??= dados.tab;
+  const aviso = criar("div", { role: "status" });
+  if (dados.result) aviso.append(Banner({ tone: dados.result.tone }, criar("p", {}, dados.result.text)));
+  const rascunho = criarRascunho({ ...dados.saved, ollama: dados.ollama?.choice }, dados.draft, () => aviso.replaceChildren());
+
+  const salvar = Button({ onClick: () => enviar("save", { draft: rascunho.mudou }), variant: "primary" }, "Salvar alterações");
+  const fechar = Button({ onClick: () => enviar("close") }, "");
+  rascunho.aoConferir(() => {
+    salvar.disabled = !Object.keys(rascunho.mudou).length;
     fechar.textContent = salvar.disabled ? "Fechar" : "Cancelar";
-  }
-  conferir();
+  });
+  const abas = Tabs({ current: abaAberta, onChange: (nome) => { abaAberta = nome; } },
+    Tabs.Tab({ name: "general", title: "Geral" }, ...geral(dados, rascunho)),
+    Tabs.Tab({ name: "automation", title: "Automação" }, ...automacao(dados, rascunho)),
+    Tabs.Tab({ name: "profiles", title: "Perfis", count: dados.profiles.length }, ...perfis(dados, rascunho)));
+  rascunho.conferir();
   // Ao voltar para a janela, mostra o que mudou por fora, como um perfil recém-criado
-  aoVoltar = () => enviar("focus", { draft: mudou });
-
-  const titulo = criar("h1", { className: "oculto" }, "Configurações");
-  trocar(titulo, [aviso, ...abas([
-    { nome: "general", titulo: "Geral", painel: geral },
-    { nome: "automation", titulo: "Automação", painel: automacao },
-    { nome: "profiles", titulo: "Perfis", conta: dados.profiles.length, painel: perfis },
-  ], abaDasConfiguracoes, (nome) => { abaDasConfiguracoes = nome; })], [fechar, salvar]);
+  aoVoltar = () => enviar("focus", { draft: rascunho.mudou });
+  trocar(criar("h1", { className: "oculto" }, "Configurações"), [aviso, ...abas], [fechar, salvar]);
   tela.className = "fixa";
 };
-let aoVoltar = () => {};
-window.addEventListener("focus", () => aoVoltar());
