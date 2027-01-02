@@ -14,6 +14,8 @@ pub trait Desk {
     fn supported(&self) -> Result<(), String>;
     fn computer(&self) -> Result<Computer, String>;
     fn default_profile(&self) -> Result<PathBuf, String>;
+    /// Onde a bandeja guarda as preferências.
+    fn settings(&self) -> Result<PathBuf, String>;
     /// `own_terminal`: o texto do setup não pode sair na saída atual.
     fn host(&self, path: &Path, profile: &Profile, own_terminal: bool) -> Result<Box<dyn Host>, String>;
     /// Uma linha digitada. `None` quando não há terminal para perguntar.
@@ -31,6 +33,9 @@ impl Desk for Real {
     }
     fn default_profile(&self) -> Result<PathBuf, String> {
         workmode_platform::default_profile()
+    }
+    fn settings(&self) -> Result<PathBuf, String> {
+        workmode_platform::settings::file()
     }
     fn host(&self, path: &Path, profile: &Profile, own_terminal: bool) -> Result<Box<dyn Host>, String> {
         workmode_platform::setup(path, profile, workmode_platform::Door::Terminal { own_terminal })

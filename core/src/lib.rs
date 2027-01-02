@@ -9,6 +9,7 @@ pub mod plan;
 pub mod profile;
 pub mod ranking;
 pub mod reclaim;
+pub mod routine;
 pub mod setup;
 pub mod single;
 pub mod state;
@@ -24,6 +25,7 @@ pub use ranking::{Heavy, Ranking};
 pub use reclaim::Reclaimed;
 pub use single::{Ended, Place, Program, Target, Way};
 pub use state::{Container, Distro, Session, SessionKind, Snapshot, State, Usage};
+use std::time::Duration;
 pub use watch::{Glance, Look, View, Watch};
 
 /// Vale enquanto existir. O sistema a solta mesmo se o programa cair.
@@ -65,6 +67,14 @@ pub trait Platform {
     /// Pede para todos os processos deste nome fecharem, sem forçar os que têm janela, e espera.
     fn end(&mut self, _: Place, name: &str) -> Result<Ended, String> {
         Err(format!("não há como encerrar {name} aqui"))
+    }
+    /// Há quanto tempo ninguém usa o teclado nem o mouse.
+    fn keyboard_idle(&self) -> Result<Duration, String> {
+        Err("não dá para saber há quanto tempo ninguém usa o computador".into())
+    }
+    /// Tempo de processador que o ambiente já usou, somando os núcleos. Não entra na distro.
+    fn processor_used(&self) -> Result<Duration, String> {
+        Err("não dá para saber se o ambiente está trabalhando".into())
     }
     /// O disco virtual da distro, sem ligá-la. `None` no Linux nativo.
     fn disk(&self) -> Result<Option<Disk>, String> {

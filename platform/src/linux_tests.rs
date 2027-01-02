@@ -76,6 +76,8 @@ impl System for Fake {
             ["ps", ..] => ok(DOWN),
             ["id", "-u"] => ok("1000\n"),
             ["kill", "-TERM", "--", ..] => ok(""), // este não atende ao pedido
+            ["gdbus", ..] => ok("(uint64 61500,)\n"),
+            ["cat", "/proc/stat"] => ok("cpu  100 20 30 99999 5 1 2 3 0 0\ncpu0 1 1 1 1 1 1 1 1 0 0\n"),
             ["nvidia-smi", ..] => Err(format!("{} o nvidia-smi: não existe", crate::system::CANNOT_OPEN)),
             ["cat", "/proc/meminfo"] => ok(
                 "MemTotal:  16000000 kB\nMemAvailable:  9216000 kB\nBuffers: 0 kB\nCached: 2048000 kB\nSReclaimable: 0 kB\nShmem: 1024000 kB\n",
@@ -159,6 +161,9 @@ impl System for Fake {
     }
     fn compact_disk(&self, path: &str) -> Result<bool, String> {
         panic!("{path}: só existe no Windows")
+    }
+    fn keyboard_idle(&self) -> Result<Duration, String> {
+        panic!("só existe no Windows")
     }
     fn lock(&self) -> Result<Lock, String> {
         Ok(Box::new(()))
@@ -262,6 +267,12 @@ fn encerrar_poupa_o_servico_do_perfil_o_docker_e_o_sistema_e_nunca_forca() {
     }
     let calls = shared.borrow().calls.clone();
     assert_eq!(calls.iter().filter(|call| call.contains("kill")).collect::<Vec<_>>(), ["kill -TERM -- 500"]);
+}
+#[test]
+fn uso_do_teclado_e_do_processador() {
+    let (linux, _) = start(busy());
+    assert_eq!(linux.keyboard_idle(), Ok(Duration::from_millis(61_500)));
+    assert_eq!(linux.processor_used(), Ok(Duration::from_millis(1560)));
 }
 #[test]
 fn sem_placa_nvidia_nao_ha_erro_nem_o_que_mostrar() {

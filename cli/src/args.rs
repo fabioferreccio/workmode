@@ -1,3 +1,4 @@
+use crate::automation;
 use workmode_core::draft::{self, Answers};
 use workmode_core::{Command, Mode, Place};
 
@@ -25,6 +26,9 @@ Uma coisa só:
 Manutenção, com o ambiente desligado:
   compact     devolve ao Windows o espaço livre do disco virtual do WSL (.vhdx)
 
+Agir sozinho (vale com a bandeja aberta; não usa --profile):
+  automation  mostra as regras ou, com as opções abaixo, muda
+
 Opções:
   --profile <arquivo>  perfil usado no setup
   --dry-run            só mostra o que seria feito (menos no status)
@@ -37,6 +41,13 @@ Opções do init (o que faltar é perguntado ou, com --yes, usa o padrão):
   --mode <primary|secondary>   conta principal ou secundária do Windows
   --empresa --areas --git-nome --git-email --memoria --modelos --gpu --chave-ssh
   --edge --contas-secundarias --compose --servicos --porta-ollama   cada uma com um valor
+
+Opções do automation:
+  --idle <minutos|off>        depois de um tempo sem uso
+  --daily <HH:MM|off>         em um horário
+  --days <weekdays|all>       de segunda a sexta ou todos os dias
+  --idle-action --daily-action <pause|off>   off só desliga sem sessões abertas
+  --off-with-sessions <yes|no>   permite desligar mesmo com sessões abertas
 
 Opções do setup:
   --overwrite <a,b>    troca também estes componentes, que já existem diferentes do perfil
@@ -51,6 +62,7 @@ pub enum Request {
     Version,
     Run(Options),
     Prepare(Prepare),
+    Automation(automation::Options),
 }
 
 /// `init` e `setup`.
@@ -71,6 +83,7 @@ pub struct Prepare {
 enum Name {
     Init,
     Setup,
+    Automation,
     Run(Task),
     /// Falta o nome do alvo, que vem depois.
     One(Kind),
@@ -117,6 +130,7 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
         return Ok(Request::Version);
     }
     let (mut command, mut target, mut place, mut prepare) = (None, None, None, Prepare::default());
+    let mut rules = vec![];
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         let mut value =
@@ -142,6 +156,9 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
                     other => return Err(format!("--mode é primary ou secondary, não {other}")),
                 });
             }
+            option if automation::KEYS.iter().any(|key| option.strip_prefix("--") == Some(key)) => {
+                rules.push((option[2..].to_string(), value()?));
+            }
             option if option.starts_with('-') => {
                 let key = draft::keys().find(|key| option.strip_prefix("--") == Some(key));
                 let key = key.ok_or_else(|| format!("opção desconhecida: {option}"))?;
@@ -152,6 +169,7 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
                 let parsed = match name {
                     "init" => Name::Init,
                     "setup" => Name::Setup,
+                    "automation" => Name::Automation,
                     "status" => Name::Run(Task::Status),
                     "on" => Name::Run(Task::Run(Command::On)),
                     "pause" => Name::Run(Task::Run(Command::Pause)),
@@ -179,7 +197,15 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
     if place.is_some() && !matches!(command, Name::One(Kind::Program)) {
         return Err("--in só vale para o end".into());
     }
+    if !matches!(command, Name::Automation) && !rules.is_empty() {
+        return Err("--idle, --daily e as outras regras só valem para o automation".into());
+    }
     let task = match command {
+        Name::Automation if prepare.profile.is_some() => return Err("--profile não vale para o automation".into()),
+        Name::Automation => {
+            let Prepare { json, dry_run, .. } = prepare;
+            return Ok(Request::Automation(automation::Options { changes: rules, json, dry_run }));
+        }
         Name::Init => return Ok(Request::Prepare(Prepare { init: true, ..prepare })),
         Name::Setup => return Ok(Request::Prepare(prepare)),
         Name::Run(task) => task,

@@ -1,5 +1,5 @@
 //! Os aplicativos da própria conta do Windows: enxugar todos sem fechar nenhum (decisão 0020) e encerrar o que a pessoa escolheu
-//! (decisão 0021). Usa `unsafe` porque só a API do Windows faz isto.
+//! (decisão 0021). Aqui também se sabe há quanto tempo ninguém usa o computador e que horas são. Usa `unsafe` porque só a API do Windows faz isto.
 
 /// Ficam como estão: partes do Windows que rodam na conta da pessoa, o WSL, o Ollama, que pode estar respondendo, e o próprio Workmode.
 const KEPT: [&str; 26] = [
@@ -56,7 +56,7 @@ fn plain(name: &str) -> String {
 }
 
 #[cfg(windows)]
-pub use real::{end, list, trim};
+pub use real::{clock, end, keyboard_idle, list, trim};
 
 #[cfg(windows)]
 #[allow(unsafe_code)]
@@ -66,22 +66,27 @@ mod real {
     use std::mem::size_of;
     use std::ptr::null_mut;
     use std::time::{Duration, Instant};
-    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, HWND, INVALID_HANDLE_VALUE, LPARAM, WAIT_TIMEOUT};
+    use windows_sys::Win32::Foundation::{
+        CloseHandle, HANDLE, HWND, INVALID_HANDLE_VALUE, LPARAM, SYSTEMTIME, WAIT_TIMEOUT,
+    };
     use windows_sys::Win32::Security::{EqualSid, GetTokenInformation, TOKEN_QUERY, TOKEN_USER, TokenUser};
     use windows_sys::Win32::System::Diagnostics::ToolHelp::{
         CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
     };
     use windows_sys::Win32::System::ProcessStatus::K32EmptyWorkingSet;
     use windows_sys::Win32::System::RemoteDesktop::ProcessIdToSessionId;
+    use windows_sys::Win32::System::SystemInformation::{GetLocalTime, GetTickCount};
     use windows_sys::Win32::System::Threading::{
         GetCurrentProcess, GetCurrentProcessId, IsProcessCritical, OpenProcess, OpenProcessToken,
         PROCESS_ACCESS_RIGHTS, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_QUOTA, PROCESS_SYNCHRONIZE,
         PROCESS_TERMINATE, QueryFullProcessImageNameW, TerminateProcess, WaitForSingleObject,
     };
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         EnumWindows, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, WM_CLOSE,
     };
     use workmode_core::Ended;
+    use workmode_core::routine::Clock;
 
     /// Para o programa fechar sozinho. Se ele estiver perguntando algo à pessoa, o resultado diz que continua aberto.
     const CLOSE_LIMIT: Duration = Duration::from_secs(10);
@@ -135,6 +140,28 @@ mod real {
             open(process, CLOSE_LIMIT.saturating_sub(start.elapsed()).as_millis() as u32);
         }
         Ok(Ended { asked: found.len(), left: found.iter().filter(|(_, _, process)| open(process, 0)).count() })
+    }
+
+    /// Há quanto tempo ninguém usa o teclado nem o mouse, nesta sessão.
+    pub fn keyboard_idle() -> Result<Duration, String> {
+        let mut last = LASTINPUTINFO { cbSize: size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
+        // SAFETY: "last" tem o tamanho informado em cbSize
+        if unsafe { GetLastInputInfo(&mut last) } == 0 {
+            return Err("o Windows não informou o último uso do teclado".into());
+        }
+        // SAFETY: a função não recebe ponteiro. Os dois contadores têm 32 bits e recomeçam juntos a cada 49 dias
+        let passed = unsafe { GetTickCount() }.wrapping_sub(last.dwTime);
+        Ok(Duration::from_millis(passed.into()))
+    }
+
+    pub fn clock() -> Clock {
+        let mut now = SYSTEMTIME::default();
+        // SAFETY: "now" vive até a chamada voltar
+        unsafe { GetLocalTime(&mut now) };
+        let day = u32::from(now.wYear) * 10_000 + u32::from(now.wMonth) * 100 + u32::from(now.wDay);
+        // No Windows, domingo é 0
+        let weekday = if now.wDayOfWeek == 0 { 7 } else { now.wDayOfWeek as u8 };
+        Clock { day, weekday, minute: now.wHour * 60 + now.wMinute }
     }
 
     /// Janelas à vista destes processos.

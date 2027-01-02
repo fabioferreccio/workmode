@@ -7,9 +7,10 @@ use crate::settings;
 use crate::wizard::PREPARE;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
+use workmode_core::routine::{Act, Clock, Routine};
 use workmode_core::text::{self, Limit};
-use workmode_core::{Command, Look, Platform, Profile, State, Usage, Watch};
+use workmode_core::{Command, Look, Platform, Prepared, Profile, State, Usage, Watch};
 
 const NO_ICON: &str = "\
 Este ambiente gráfico não está mostrando ícones na barra, e a bandeja do Workmode depende deles.
@@ -81,17 +82,31 @@ pub enum Click {
 
 pub type Open = Box<dyn Fn(&Profile) -> Result<Box<dyn Platform>, String> + Send>;
 
+/// O tempo desde um instante qualquer e o relógio da parede.
+pub type Time = Box<dyn Fn() -> (Duration, Option<Clock>) + Send>;
+
 pub struct Desk<S> {
     screen: S,
     open: Open,
     settings: PathBuf,
     watch: Watch,
     shown: Option<Menu>,
+    routine: Routine,
+    time: Time,
+    /// Já disse que a automação por falta de uso não funciona aqui.
+    complained: bool,
 }
 
 impl<S: Screen> Desk<S> {
     pub fn new(screen: S, open: Open, settings: PathBuf) -> Self {
-        Self { screen, open, settings, watch: Watch::default(), shown: None }
+        let start = Instant::now();
+        let time = Box::new(move || (start.elapsed(), workmode_platform::clock()));
+        let (watch, routine) = (Watch::default(), Routine::default());
+        Self { screen, open, settings, watch, shown: None, routine, time, complained: false }
+    }
+
+    pub fn with_time(self, time: Time) -> Self {
+        Self { time, ..self }
     }
 
     /// Atende os cliques e, sem nenhum, atualiza a cada intervalo. Termina quando não houver mais quem clique.
@@ -107,7 +122,10 @@ impl<S: Screen> Desk<S> {
                         self.click(Click::Prepared);
                     }
                 }
-                Err(RecvTimeoutError::Timeout) => self.refresh(),
+                Err(RecvTimeoutError::Timeout) => {
+                    self.refresh();
+                    self.automate();
+                }
                 Err(RecvTimeoutError::Disconnected) => return,
             }
         }
@@ -128,6 +146,49 @@ impl<S: Screen> Desk<S> {
         }
         if let Err(error) = self.operate(Command::On) {
             self.screen.tell(&format!("O ambiente não ligou sozinho ao iniciar o computador.\n\n{error}"));
+        }
+    }
+
+    /// Depois de cada atualização sem ninguém clicando. Relê as preferências: outra janela ou a CLI pode ter mudado.
+    pub fn automate(&mut self) {
+        let rules = settings::read(&self.settings).automation;
+        let face = self.shown.as_ref().filter(|menu| menu.ready).map(|menu| menu.face);
+        let fits = |act| face == Some(Face::On) || (face == Some(Face::Paused) && act == Act::Off);
+        if !rules.idle.on && !rules.daily.on {
+            self.routine = Routine::default();
+            return;
+        }
+        let Ok(profile) = self.profile() else { return };
+        // Com outra operação em andamento, pergunta de novo na próxima
+        let Ok(mut platform) = self.platform(&profile).and_then(|it| it.lock().map(drop).map(|()| it)) else { return };
+        let (now, clock) = (self.time)();
+        let daily = clock.is_some_and(|clock| self.routine.daily(&rules.daily, clock)) && fits(rules.daily.act);
+        let mut idle = Ok(false);
+        if rules.idle.on && fits(rules.idle.act) {
+            idle = platform
+                .keyboard_idle()
+                .and_then(|keyboard| self.routine.idle(&rules.idle, now, keyboard, || platform.processor_used()));
+        } else {
+            self.routine.rest();
+        }
+        let (act, why) = match idle {
+            _ if daily => (rules.daily.act, format!("Horário da rotina: {}.", rules.daily.time)),
+            Ok(true) => (rules.idle.act, format!("{} minutos sem uso.", rules.idle.minutes)),
+            Ok(false) => return,
+            Err(error) => {
+                if !std::mem::replace(&mut self.complained, true) {
+                    self.screen.tell(&format!("A pausa por falta de uso não está funcionando: {error}."));
+                }
+                return;
+            }
+        };
+        let mut progress = |text: &str| self.show_busy(text.into());
+        let result = operation::alone(act, rules.off_with_sessions, platform.as_mut(), &profile, LIMIT, &mut progress);
+        self.refresh_fully();
+        match result {
+            Ok(Some(text)) => self.screen.tell(&format!("{why}\n\n{text}")),
+            Ok(None) => {}
+            Err(error) => self.screen.tell(&format!("{why} A ação automática não terminou.\n\n{error}")),
         }
     }
 
@@ -253,7 +314,7 @@ impl<S: Screen> Asker for Desk<S> {
         self.show_busy(text.into());
     }
 
-    fn confirm(&mut self, lines: &[String]) -> bool {
+    fn confirm(&mut self, _: &Prepared, lines: &[String]) -> bool {
         self.screen.confirm_off(&lines.join("\n"))
     }
 }

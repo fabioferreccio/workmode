@@ -1,5 +1,6 @@
 //! Uma ação pedida pela pessoa, igual no menu e na janela de detalhes. As proteções são do ciclo do `core`.
 
+use workmode_core::routine::Act;
 use workmode_core::text::{self, Limit};
 use workmode_core::{Command, Consent, Finish, Platform, Prepared, Profile};
 
@@ -7,7 +8,7 @@ use workmode_core::{Command, Consent, Finish, Platform, Prepared, Profile};
 pub trait Asker {
     fn progress(&mut self, text: &str);
     /// Mostra o que será encerrado e espera. Só "Desligar" é `true`; Enter, Esc e fechar são "não".
-    fn confirm(&mut self, lines: &[String]) -> bool;
+    fn confirm(&mut self, prepared: &Prepared, lines: &[String]) -> bool;
 }
 
 /// Devolve o texto do resultado; `None` quando a pessoa desistiu.
@@ -27,7 +28,7 @@ pub fn run(
     let mut consent = Consent::NotAsked;
     if prepared.plan.needs_confirmation {
         progress("esperando a sua resposta");
-        if !asker.confirm(&text::plan(&prepared, limit)) {
+        if !asker.confirm(&prepared, &text::plan(&prepared, limit)) {
             return Ok(None);
         }
         consent = Consent::Seen;
@@ -46,6 +47,41 @@ pub fn run(
             lines.extend(memory.iter().flat_map(text::memory));
             Ok(Some(lines.join("\n")))
         }
+    }
+}
+
+/// Pedida pela automação, sem ninguém para responder. Devolve o que foi feito; `None` se não havia nada a fazer.
+/// Desligar com uma sessão aberta vira pausa, a menos que a pessoa tenha permitido.
+pub fn alone(
+    act: Act,
+    with_sessions: bool,
+    platform: &mut dyn Platform,
+    profile: &Profile,
+    limit: Limit,
+    progress: &mut dyn FnMut(&str),
+) -> Result<Option<String>, String> {
+    let pause = act == Act::Pause || (!with_sessions && !platform.query()?.sessions.is_empty());
+    let command = if pause { Command::Pause } else { Command::Off };
+    let mut alone = Alone { with_sessions, progress };
+    let text = run(command, platform, profile, limit, &mut alone)?;
+    Ok(text.filter(|text| text != text::NOTHING).map(|text| match (act, pause) {
+        (Act::Off, true) => format!("{text}\nNão foi desligado porque há sessões abertas."),
+        _ => text,
+    }))
+}
+
+struct Alone<'a> {
+    with_sessions: bool,
+    progress: &'a mut dyn FnMut(&str),
+}
+
+impl Asker for Alone<'_> {
+    fn progress(&mut self, text: &str) {
+        (self.progress)(text);
+    }
+    /// O ciclo confere, com a trava, se nada mudou desde a lista: um terminal aberto agora cancela o desligamento.
+    fn confirm(&mut self, prepared: &Prepared, _: &[String]) -> bool {
+        self.with_sessions || prepared.now.sessions.is_empty()
     }
 }
 

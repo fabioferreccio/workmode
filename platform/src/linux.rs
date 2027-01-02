@@ -14,6 +14,18 @@ use workmode_core::{
 /// O systemd dá 90 s, por padrão, para um serviço ligar ou parar.
 const SERVICE_LIMIT: Duration = Duration::from_secs(120);
 
+const KEYBOARD: [&str; 9] = [
+    "gdbus",
+    "call",
+    "--session",
+    "--dest",
+    "org.gnome.Mutter.IdleMonitor",
+    "--object-path",
+    "/org/gnome/Mutter/IdleMonitor/Core",
+    "--method",
+    "org.gnome.Mutter.IdleMonitor.GetIdletime",
+];
+
 pub struct Linux<S> {
     system: S,
     profile: Profile,
@@ -222,6 +234,26 @@ impl<S: System> Platform for Linux<S> {
             Ok(all.into_iter().filter(|item| item.may_end && item.name.eq_ignore_ascii_case(name)).collect())
         };
         common::end(&self.system, find, |args, limit| self.exec(args, limit))
+    }
+
+    /// Só o GNOME responde.
+    fn keyboard_idle(&self) -> Result<Duration, String> {
+        let text = self.text(&KEYBOARD, QUERY_LIMIT).map_err(|_| "só dá para saber isso no GNOME")?;
+        let number = text.trim().trim_start_matches("(uint64 ").trim_end_matches(",)");
+        number.parse().map(Duration::from_millis).map_err(|_| "resposta inesperada do GNOME".into())
+    }
+
+    /// Aqui os contêineres não têm uma VM só deles: qualquer programa trabalhando conta como uso, e é o lado seguro.
+    fn processor_used(&self) -> Result<Duration, String> {
+        let text = self.text(&["cat", "/proc/stat"], QUERY_LIMIT)?;
+        let line = text.lines().next().and_then(|line| line.strip_prefix("cpu ")).unwrap_or_default();
+        let ticks: Vec<u64> = line.split_whitespace().filter_map(|word| word.parse().ok()).collect();
+        // usuário, prioridade baixa, sistema, parado, esperando o disco, interrupções (2) e outra VM
+        let [user, nice, system, _, _, hard, soft, stolen, ..] = ticks[..] else {
+            return Err("resposta inesperada de /proc/stat".into());
+        };
+        // O Linux sempre conta aqui em centésimos de segundo
+        Ok(Duration::from_millis((user + nice + system + hard + soft + stolen) * 10))
     }
 
     fn loaded(&self) -> Vec<Loaded> {

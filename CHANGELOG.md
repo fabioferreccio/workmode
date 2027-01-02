@@ -9,6 +9,7 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 - **CLI (`workmode status`):** mostra a memória de vídeo das placas NVIDIA, em uso e total, e quanto volta ao descarregar os modelos do Ollama. O `pause`, o `off` e o `reclaim` dizem quanto dela voltou ([referência](docs/referencia/cli.md#o-que-o-status-consulta)).
 - **CLI:** `workmode stop`, `unload` e `end` param um contêiner, descarregam um modelo do Ollama ou encerram um programa da sua conta, um de cada vez. Parar e encerrar perguntam antes, e partes do sistema nunca são encerradas ([referência](docs/referencia/cli.md#o-que-o-end-pode-encerrar)).
 - **CLI (`workmode compact`):** com o ambiente desligado, diminui o disco virtual do WSL (`.vhdx`) e mostra quanto voltou ao Windows, sem apagar nada e sem pedir administrador. O `status` mostra o tamanho dele ([referência](docs/referencia/cli.md#o-que-o-compact-faz)).
+- **Agir sozinho:** a bandeja pode pausar o ambiente depois de um tempo sem uso ou em um horário. Vem desligado e, por padrão, só pausa. Desligar sozinho só acontece sem sessões abertas, a menos que você permita. Na CLI, `workmode automation` ([referência](docs/referencia/cli.md#agir-sozinho)).
 
 ### Corrigido
 - **Windows:** ao instalar por cima de uma versão anterior, o atalho da Área de Trabalho e a barra de tarefas continuavam com o ícone antigo até o Windows reiniciar. Agora o instalador manda o Windows refazer os ícones.
