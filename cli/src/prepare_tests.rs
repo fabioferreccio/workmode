@@ -333,6 +333,10 @@ fn amostras_da_preparacao_e_da_automacao() {
         "automation --daily 25:00",
     ];
     for (name, system) in [("preparar-windows", System::Windows), ("preparar-linux", System::Linux)] {
+        // O Windows recusa um perfil sem WSL, e cada resposta viraria essa recusa
+        if cfg!(windows) && system == System::Linux {
+            continue;
+        }
         let needs = [("wsl", Found::Ok), ("wslconfig", Found::Absent), ("linux", Found::Different)];
         let mut scene = Scene::new(name, system).needs(&needs);
         let folder = scene.folder.display().to_string();
