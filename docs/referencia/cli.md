@@ -257,6 +257,13 @@ espera, porque a VM não vai parar.
 | `result` | `done`, `nothing`, `planned`, `needsConfirmation`, `cancelled`, `changed`, `restart` ou `failed` |
 | `state`, `snapshot`, `usage` | Estado, inventário e consumo, em MB. `usage.totalMb` é a memória total do computador |
 | `ranking` | No `status`: `environment` e `computer`, com `name` e `mb`; `cacheMb`, o cache do Linux que pode ser liberado; e `problems`, o que não deu para medir |
+| `vram` | No `status`: `gpus`, com `name`, `usedMb` e `totalMb`; `recoverableMb`, o que volta ao descarregar os modelos; e `problem` |
+| `vramFreedMb` | Quanto de memória de vídeo voltou, no `pause`, no `off` e no `reclaim` |
+| `disk` | No `status` e no `compact --dry-run`, só no Windows: `path`, `mb`, `drive`, `freeMb` e `sparse` |
+| `compact` | No `compact`: o disco em `before` e `after` |
+| `ollama` | No `status` e no `ollama`: `running`, `atLogin`, `managed`, `systemWide` e `refusal`, o motivo de o Workmode não poder cuidar dele |
+| `automation` | No `automation`: as regras em vigor |
+| `target`, `processesLeft` | No `stop`, no `unload` e no `end`: o alvo e quantos processos continuam abertos |
 | `notes` | No `status`: o que explica um ambiente pela metade e o que fazer |
 | `plan` | `actions`, `warnings` e `needsConfirmation` |
 | `completed` | Quantas ações terminaram |
