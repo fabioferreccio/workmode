@@ -1,5 +1,6 @@
 // A tela de "Configurações": Geral, Automação e Perfis
-import { abas, botao, cartao, criar, enviar, faixa, selo, tela, trocar } from "./janela.js";
+import { abas, botao, cartao, faixa, selo } from "./antigas.js";
+import { criar, enviar, tela, trocar } from "./janela.js";
 
 /** Uma função por tela. */
 export const telas = {};

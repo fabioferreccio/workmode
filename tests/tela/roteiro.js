@@ -212,6 +212,8 @@
     for (const aba of tudo("[role=tab]").length ? tudo("[role=tab]").map(({ id }) => id) : [null]) {
       if (aba) document.getElementById(aba).click();
       await dormir(250);
+      // Com o computador ocupado, a transição da aba pode passar do tempo de espera
+      await Promise.all(document.getAnimations().filter((uma) => uma instanceof CSSTransition).map((uma) => uma.finished));
       const pronta = new Promise((pronto) => { window.fotoPronta = pronto; });
       webkit.messageHandlers.foto.postMessage(nome + (aba ? "-" + aba.slice(4) : ""));
       await pronta;

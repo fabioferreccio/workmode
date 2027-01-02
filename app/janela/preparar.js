@@ -1,5 +1,7 @@
 // As telas de "Preparar este computador"
-import { botao, cartao, criar, enviar, espera, etapas, faixa, selo, trocar } from "./janela.js";
+import { botao, cartao, faixa, selo } from "./antigas.js";
+import { Field } from "./componentes.js";
+import { criar, enviar, espera, etapas, trocar } from "./janela.js";
 
 /** Uma função por tela. */
 export const telas = {};
@@ -62,18 +64,20 @@ telas.form = (dados) => {
   const textos = [], marcas = [];
   for (const pergunta of dados.questions) {
     const valor = dados.answers[pergunta.key] ?? pergunta.default;
-    const ajuda = criar("small", { id: "ajuda-" + pergunta.key }, pergunta.help);
+    const { key, label, help } = pergunta;
     if (pergunta.kind === "yesNo") {
-      const marca = criar("input", { type: "checkbox", checked: valor === "sim", "aria-describedby": ajuda.id });
-      campos.set(pergunta.key, () => (marca.checked ? "sim" : "não"));
-      marcas.push(criar("div", { className: "campo marca" }, criar("label", {}, marca, pergunta.label), ajuda));
+      marcas.push(Field({ id: key, label, help, inline: true }, (ajuda) => {
+        const marca = criar("input", { type: "checkbox", checked: valor === "sim", "aria-describedby": ajuda });
+        campos.set(key, () => (marca.checked ? "sim" : "não"));
+        return marca;
+      }));
     } else {
-      const texto = criar("input", {
-        type: "text", id: pergunta.key, value: valor, spellcheck: false, autocomplete: "off", "aria-describedby": ajuda.id,
-      });
-      if (pergunta.kind === "number") texto.inputMode = "numeric";
-      campos.set(pergunta.key, () => texto.value.trim());
-      textos.push(criar("div", { className: "campo" }, criar("label", { htmlFor: pergunta.key }, pergunta.label), ajuda, texto));
+      textos.push(Field({ id: key, label, help }, (ajuda) => {
+        const texto = criar("input", { type: "text", value: valor, spellcheck: false, autocomplete: "off", "aria-describedby": ajuda });
+        if (pergunta.kind === "number") texto.inputMode = "numeric";
+        campos.set(key, () => texto.value.trim());
+        return texto;
+      }));
     }
   }
   if (textos.length) conteudo.push(cartao("Seus dados", null, criar("div", {}, ...textos)));
