@@ -8,7 +8,7 @@ use workmode_core::setup::Item;
 use workmode_core::text::{self, Limit};
 use workmode_core::{
     Command, Consent, Distro, Finish, Plan, Platform, Prepared, Profile, Ranking, Reclaimed, Snapshot, State, Step,
-    Usage,
+    Usage, Vram,
 };
 
 const VERSION: &str = include_str!("../../VERSION");
@@ -56,6 +56,12 @@ pub(crate) struct Report {
     /// Quem mais ocupa memória, no `status`.
     #[serde(skip_serializing_if = "Option::is_none")]
     ranking: Option<Ranking>,
+    /// Placas de vídeo e quanto os modelos ocupam nelas, no `status`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    vram: Option<Vram>,
+    /// Quanto de memória de vídeo voltou ao pausar ou desligar.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    vram_freed_mb: Option<u64>,
     /// O que o `reclaim` fez, com a memória antes e depois.
     #[serde(skip_serializing_if = "Option::is_none")]
     reclaim: Option<Reclaimed>,
@@ -93,6 +99,8 @@ impl Report {
             snapshot: None,
             usage: None,
             ranking: None,
+            vram: None,
+            vram_freed_mb: None,
             reclaim: None,
             reclaim_plan: vec![],
             notes: vec![],
@@ -181,7 +189,9 @@ fn execute(options: &Options, open: Open, confirm: Confirm, out: &mut dyn Write)
         let now = platform.query()?;
         let usage = platform.measure()?;
         let ranking = platform.ranking();
+        let vram = Vram::look(platform.as_ref(), &platform.loaded());
         say(text::status(&now, &profile, &usage, Limit::NONE));
+        say(text::vram(&vram));
         say(text::ranking(&ranking, now.distro == Distro::Native));
         let mut report = Report::new(Outcome::Done);
         report.state = Some(now.state(&profile));
@@ -189,6 +199,7 @@ fn execute(options: &Options, open: Open, confirm: Confirm, out: &mut dyn Write)
         report.snapshot = Some(now);
         report.usage = Some(usage);
         report.ranking = Some(ranking);
+        report.vram = Some(vram);
         return Ok(report);
     };
 
@@ -246,6 +257,7 @@ fn execute(options: &Options, open: Open, confirm: Confirm, out: &mut dyn Write)
             if let Some(memory) = memory {
                 say(text::memory(&memory));
                 report.gained_mb = Some(memory.gained_mb);
+                report.vram_freed_mb = memory.vram_freed_mb;
                 report.usage = Some(memory.usage);
             }
             Ok(report)

@@ -4,7 +4,7 @@ use crate::cycle::{Memory, Prepared};
 use crate::plan::count;
 use crate::reclaim::{Outcome, Reclaimed, Status, Step};
 use crate::setup::{End, Found, Item, Report, shown};
-use crate::{Action, Command, Distro, Heavy, Profile, Ranking, Snapshot, State, Usage};
+use crate::{Action, Command, Distro, Heavy, Profile, Ranking, Snapshot, State, Usage, Vram};
 
 pub const NOTHING: &str = "Nada a fazer.";
 pub const CHANGED: &str = "O ambiente mudou desde a lista acima. Nada foi alterado; rode de novo.";
@@ -53,6 +53,23 @@ pub fn ranking(ranking: &Ranking, native: bool) -> Vec<String> {
     add(if native { "no resto do computador" } else { "no Windows, fora do WSL" }, &ranking.computer);
     lines.extend(ranking.cache_mb.map(|mb| format!("Cache do Linux que pode ser liberado: cerca de {mb} MB")));
     lines.extend(ranking.problems.iter().map(|problem| attention(problem)));
+    lines
+}
+
+/// Sem placa NVIDIA não há o que dizer.
+pub fn vram(vram: &Vram) -> Vec<String> {
+    let mut lines: Vec<_> = vram
+        .gpus
+        .iter()
+        .map(|gpu| format!("GPU: {}, {} MB em uso de {} MB", gpu.name, gpu.used_mb, gpu.total_mb))
+        .collect();
+    if vram.recoverable_mb > 0 {
+        lines
+            .push(format!("Memória de vídeo que volta ao descarregar os modelos: cerca de {} MB", vram.recoverable_mb));
+    }
+    lines.extend(
+        vram.problem.iter().map(|problem| attention(&format!("não foi possível ver a memória de vídeo: {problem}"))),
+    );
     lines
 }
 
@@ -110,6 +127,9 @@ pub fn reclaimed(result: &Reclaimed, native: bool) -> Vec<String> {
             add("Memória da VM", before.vm_resident_mb, after.vm_resident_mb);
         }
         add("Memória livre no PC", before.available_mb, after.available_mb);
+        if let Some((before, after)) = result.vram_before_mb.zip(result.vram_after_mb) {
+            add("Memória de vídeo em uso", before, after);
+        }
     } else {
         lines.push("Não foi possível medir a memória antes e depois.".into());
     }
@@ -202,6 +222,7 @@ pub fn left_open(prepared: &Prepared) -> Option<String> {
 
 pub fn memory(memory: &Memory) -> Vec<String> {
     let mut lines = vec![format!("Memória disponível: {:+} MB", memory.gained_mb)];
+    lines.extend(memory.vram_freed_mb.map(|mb| format!("Memória de vídeo que voltou: {mb} MB")));
     if memory.vm_still_on {
         let vm = memory.usage.vm_resident_mb;
         lines.push(format!("A VM do WSL ainda ocupa {vm} MB. Confira depois com o status."));

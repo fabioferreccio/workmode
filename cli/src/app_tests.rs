@@ -5,7 +5,7 @@ use serde_json::Value;
 use std::cell::RefCell;
 use std::rc::Rc;
 use workmode_core::reclaim::Answer;
-use workmode_core::{Action, Container, Glance, Heavy, Lock, Session, SessionKind};
+use workmode_core::{Action, Container, Glance, Gpu, Heavy, Loaded, Lock, Session, SessionKind};
 
 const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../config/primary.example.json");
 
@@ -56,6 +56,14 @@ impl Platform for Fake {
         let heavy = |name: &str, mb| vec![Heavy { name: name.into(), mb }];
         let problems = vec!["não deu para medir um deles".into()];
         Ranking { environment: heavy("postgres", 900), cache_mb: Some(1500), computer: heavy("msedge", 1200), problems }
+    }
+    fn loaded(&self) -> Vec<Loaded> {
+        let models = &self.0.borrow().snapshot.models;
+        models.iter().map(|name| Loaded { name: name.clone(), mb: 5000, vram_mb: 4700 }).collect()
+    }
+    fn gpus(&self) -> Result<Vec<Gpu>, String> {
+        let used_mb = 300 + 4700 * self.0.borrow().snapshot.models.len() as u64;
+        Ok(vec![Gpu { name: "Placa".into(), used_mb, total_mb: 6141 }])
     }
     fn lock(&self) -> Result<Lock, String> {
         if self.0.borrow().locked { Err("outra operação em andamento".into()) } else { Ok(Box::new(())) }
@@ -185,6 +193,8 @@ fn status_mostra_estado_consumo_e_inventario_sem_alterar() {
         "Maior consumo de memória no ambiente:\n     900 MB  postgres\n",
         "no Windows, fora do WSL:\n    1200 MB  msedge\n",
         "liberado: cerca de 1500 MB",
+        "GPU: Placa, 5000 MB em uso de 6141 MB",
+        "volta ao descarregar os modelos: cerca de 4700 MB",
         "Atenção: não deu para medir um deles.",
     ] {
         assert!(out.contains(text), "{text}: {out}");
@@ -195,6 +205,8 @@ fn status_mostra_estado_consumo_e_inventario_sem_alterar() {
     let (code, report) = json(&world, "status");
     assert_eq!((code, &report["state"], &report["usage"]["availableMb"]), (0, &"on".into(), &8000.into()));
     assert_eq!(report["snapshot"]["sessions"][0]["kind"], "agent");
+    let gpu = serde_json::json!({ "name": "Placa", "usedMb": 5000, "totalMb": 6141 });
+    assert_eq!(report["vram"], serde_json::json!({ "gpus": [gpu], "recoverableMb": 4700 }));
     assert_eq!(report["ranking"]["environment"][0], serde_json::json!({ "name": "postgres", "mb": 900 }));
     assert_eq!((&report["ranking"]["cacheMb"], &report["ranking"]["computer"][0]["mb"]), (&1500.into(), &1200.into()));
     assert!(out.contains("Atenção: nada mantém a distro Ubuntu ligada"));

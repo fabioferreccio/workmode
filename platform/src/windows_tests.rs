@@ -4,7 +4,7 @@ use super::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 use workmode_core::reclaim::{self, Status};
-use workmode_core::{Command, Look, State, Watch, plan, text};
+use workmode_core::{Command, Look, State, Vram, Watch, plan, text};
 
 const IDLE: &str = "1 0 ? /sbin/init\n";
 const BUSY: &str = "1 0 ? /sbin/init\n5 1 ? /usr/bin/dockerd\n8 7 pts/0 -bash\n9 8 pts/0 claude\n";
@@ -137,6 +137,11 @@ impl System for Fake {
                 ok("900000000 vmmemWSL\r\n629145600 Code\r\n104857600 Code#1\r\n")
             }
             ("powershell.exe", _) if machine.clock < machine.vm_stops_at => ok("6000 2200 3000 32000"),
+            // A placa se esvazia quando o modelo sai
+            ("nvidia-smi", _) if machine.ollama.as_ref().is_some_and(|text| text.contains("name")) => {
+                ok("Placa, 5000, 6141\n")
+            }
+            ("nvidia-smi", _) => ok("Placa, 300, 6141\n"),
             ("powershell.exe", _) => ok(machine.memory),
             _ => panic!("pedido inesperado: {call}"),
         }
@@ -240,6 +245,25 @@ fn com_a_distro_ligada_monta_o_inventario() {
     assert!(machine.borrow().calls.contains(&"ollama 11434 GET /api/ps".to_string()));
 }
 #[test]
+fn memoria_de_video_e_quanto_dela_os_modelos_devolvem() {
+    let model = r#"{"models":[{"name":"m","size":5242880000,"size_vram":4194304000},{"name":"cpu","size":1048576}]}"#;
+    let (windows, shared) = start(Machine { ollama: Some(model.into()), ..machine() });
+    let vram = Vram::look(&windows, &windows.loaded());
+    assert_eq!((vram.total(), vram.recoverable_mb, vram.problem), (Some((5000, 6141)), 4000, None));
+    // Há placa, e ela não respondeu: é diferente de não haver
+    shared.borrow_mut().fails_on = "nvidia-smi";
+    let vram = Vram::look(&windows, &[]);
+    assert!(vram.gpus.is_empty() && vram.problem.unwrap().contains("falha forcada"));
+}
+#[test]
+fn acompanhar_nao_acorda_a_placa_de_video() {
+    let (windows, shared) = start(Machine { running: vec!["Ubuntu"], processes: BUSY.into(), ..machine() });
+    for look in [Look::Light, Look::Full] {
+        Watch::default().look(look, &windows, &profile()).unwrap();
+    }
+    assert!(!shared.borrow().calls.iter().any(|call| call.contains("nvidia")));
+}
+#[test]
 fn sem_docker_rodando_nao_chama_o_docker_que_o_ligaria() {
     let (windows, machine) = start(Machine { running: vec!["Ubuntu"], ..machine() });
     assert!(windows.query().unwrap().containers.is_empty());
@@ -283,12 +307,14 @@ fn liberar_nao_fecha_nada_e_espera_a_vm_devolver_a_memoria() {
     let result = reclaim::run(&mut windows, &mut |_| {}).unwrap();
     assert!(result.steps.iter().all(|step| step.status == Status::Done), "{result:?}");
     assert_eq!(result.steps.last().unwrap().apps, Some(14));
+    assert_eq!((result.vram_before_mb, result.vram_after_mb), (Some(5000), Some(300)));
     let memory = |usage: Option<Usage>| (usage.unwrap().vm_resident_mb, usage.unwrap().available_mb);
     assert_eq!((memory(result.before), memory(result.after)), ((2200, 6000), (1200, 12000)));
     let text = text::reclaimed(&result, false).join("\n");
     for line in [
         "Memória da VM: 2200 MB -> 1200 MB (-1000 MB)",
         "Memória livre no PC: 6000 MB -> 12000 MB (+6000 MB)",
+        "Memória de vídeo em uso: 5000 MB -> 300 MB (-4700 MB)",
         "14 aplicativos enxugados.",
         "voltam quando eles as usam",
     ] {

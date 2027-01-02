@@ -4,7 +4,7 @@ use super::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 use workmode_core::reclaim::{self, Status};
-use workmode_core::{Command, Consent, Finish, Prepared, State, Watch, text};
+use workmode_core::{Command, Consent, Finish, Prepared, State, Vram, Watch, text};
 
 const FILE: &str = "/srv/compose.yaml";
 const MODEL: &str = r#"{"models":[{"name":"bge-m3:latest","size":1}]}"#;
@@ -72,6 +72,7 @@ impl System for Fake {
             ["ps", .., columns] if columns.contains("rss") => ok(&residents()),
             ["ps", ..] if machine.docker => ok(&format!("{DOWN}5 1 ? /usr/bin/dockerd -H fd://\n")),
             ["ps", ..] => ok(DOWN),
+            ["nvidia-smi", ..] => Err(format!("{} o nvidia-smi: não existe", crate::system::CANNOT_OPEN)),
             ["cat", "/proc/meminfo"] => ok(
                 "MemTotal:  16000000 kB\nMemAvailable:  9216000 kB\nBuffers: 0 kB\nCached: 2048000 kB\nSReclaimable: 0 kB\nShmem: 1024000 kB\n",
             ),
@@ -233,6 +234,12 @@ fn status_mostra_conteineres_modelos_e_memoria_mas_nao_o_que_nunca_e_encerrado()
             "Modelos: bge-m3:latest",
         ]
     );
+}
+#[test]
+fn sem_placa_nvidia_nao_ha_erro_nem_o_que_mostrar() {
+    let (linux, _) = start(busy());
+    assert_eq!(linux.gpus(), Ok(vec![]));
+    assert!(text::vram(&Vram::look(&linux, &[])).is_empty());
 }
 #[test]
 fn ranking_separa_o_que_e_do_perfil_do_resto_do_computador() {

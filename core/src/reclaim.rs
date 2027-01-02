@@ -1,6 +1,6 @@
 //! "Liberar memória": devolve o que dá sem fechar nada. Terminais, editores, agentes e contêineres continuam como estão.
 
-use crate::{Distro, Platform, Snapshot, Usage};
+use crate::{Distro, Platform, Snapshot, Usage, gpu};
 use serde::Serialize;
 use std::fmt;
 
@@ -65,6 +65,11 @@ pub struct Reclaimed {
     pub before: Option<Usage>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub after: Option<Usage>,
+    /// Memória de vídeo em uso. Só quando havia modelo para descarregar e há placa NVIDIA.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vram_before_mb: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vram_after_mb: Option<u64>,
 }
 
 impl Reclaimed {
@@ -97,6 +102,8 @@ pub fn run(platform: &mut dyn Platform, progress: &mut dyn FnMut(&str)) -> Resul
     let _lock = platform.lock()?;
     let steps = plan(&platform.query()?);
     let before = platform.measure().ok();
+    let unloads = steps.iter().any(|step| matches!(step, Step::UnloadModel { .. }));
+    let vram_before_mb = if unloads { gpu::used(platform) } else { None };
     let mut outcomes = vec![];
     for step in steps {
         progress(&step.to_string());
@@ -110,7 +117,8 @@ pub fn run(platform: &mut dyn Platform, progress: &mut dyn FnMut(&str)) -> Resul
     }
     progress("medindo o resultado");
     let after = platform.measure_after_reclaim().ok();
-    Ok(Reclaimed { steps: outcomes, before, after })
+    let vram_after_mb = vram_before_mb.and_then(|_| gpu::used(platform));
+    Ok(Reclaimed { steps: outcomes, before, after, vram_before_mb, vram_after_mb })
 }
 
 #[cfg(test)]

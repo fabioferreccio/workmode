@@ -1,7 +1,7 @@
 //! O ciclo de uma ação: consultar, planejar, confirmar, conferir de novo, executar e medir. A CLI e a bandeja só diferem em
 //! como perguntam e mostram; a ordem e as proteções estão aqui.
 
-use crate::{Action, Command, Plan, Platform, Profile, Snapshot, Usage, plan};
+use crate::{Action, Command, Plan, Platform, Profile, Snapshot, Usage, gpu, plan};
 use std::fmt;
 
 /// Uma ação pronta para ser mostrada e confirmada. Nada foi alterado ainda.
@@ -54,6 +54,8 @@ pub struct Memory {
     pub usage: Usage,
     /// Variação da memória disponível. Pode ser negativa.
     pub gained_mb: i64,
+    /// Memória de vídeo que voltou. Só quando havia modelo para descarregar e há placa NVIDIA.
+    pub vram_freed_mb: Option<u64>,
     /// O ambiente foi encerrado, mas a VM ainda ocupa memória.
     pub vm_still_on: bool,
 }
@@ -81,6 +83,8 @@ impl Prepared {
             return Ok(Finish::Changed);
         }
         let before = platform.measure().ok();
+        let unloads = self.plan.actions.iter().any(|action| matches!(action, Action::UnloadModel { .. }));
+        let video = if unloads { gpu::used(platform) } else { None };
         for (completed, action) in self.plan.actions.iter().enumerate() {
             progress(Step::Action(action));
             if let Err(reason) = platform.execute(action) {
@@ -98,9 +102,11 @@ impl Prepared {
         } else {
             platform.measure()
         };
+        let vram_freed_mb = video.and_then(|before| gpu::used(platform).map(|after| before.saturating_sub(after)));
         let memory = before.zip(after.ok()).map(|(before, usage)| Memory {
             usage,
             gained_mb: before.gained_mb(&usage),
+            vram_freed_mb,
             vm_still_on: terminated && usage.vm_resident_mb > 0,
         });
         Ok(Finish::Done { memory })

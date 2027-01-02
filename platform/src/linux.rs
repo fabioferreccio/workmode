@@ -6,7 +6,9 @@ use std::time::Duration;
 use workmode_core::inventory;
 use workmode_core::ranking::{self, Resident};
 use workmode_core::reclaim::{Answer, Step};
-use workmode_core::{Action, Container, Distro, Glance, Lock, Platform, Profile, Ranking, Snapshot, Usage};
+use workmode_core::{
+    Action, Container, Distro, Glance, Gpu, Loaded, Lock, Platform, Profile, Ranking, Snapshot, Usage,
+};
 
 /// O systemd dá 90 s, por padrão, para um serviço ligar ou parar.
 const SERVICE_LIMIT: Duration = Duration::from_secs(120);
@@ -193,8 +195,12 @@ impl<S: System> Platform for Linux<S> {
         })
     }
 
-    fn model_sizes(&self) -> Vec<(String, u64)> {
-        common::model_sizes(&self.system, self.profile.ollama.port)
+    fn loaded(&self) -> Vec<Loaded> {
+        common::loaded(&self.system, self.profile.ollama.port)
+    }
+
+    fn gpus(&self) -> Result<Vec<Gpu>, String> {
+        common::gpus(&self.system)
     }
 
     fn measure_after_off(&self) -> Result<Usage, String> {

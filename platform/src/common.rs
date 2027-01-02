@@ -1,9 +1,10 @@
 //! O que é igual em todo sistema: esperar, parar um contêiner sem matá-lo e falar com o Ollama.
 
-use crate::system::{Output, System};
+use crate::system::{CANNOT_OPEN, Output, System};
 use serde_json::Value;
 use std::time::Duration;
 use workmode_core::reclaim::Answer;
+use workmode_core::{Gpu, Loaded, gpu};
 
 /// Para consultas. Só passa disso o que travou.
 pub const QUERY_LIMIT: Duration = Duration::from_secs(30);
@@ -11,6 +12,7 @@ pub const QUERY_LIMIT: Duration = Duration::from_secs(30);
 /// Para o Docker e os serviços ficarem prontos. O primeiro `on` pode baixar imagens.
 pub const DOCKER_LIMIT: Duration = Duration::from_secs(120);
 pub const COMPOSE_LIMIT: Duration = Duration::from_secs(15 * 60);
+const GPU_LIMIT: Duration = Duration::from_secs(10);
 const UNLOAD_LIMIT: Duration = Duration::from_secs(30);
 const IDLE_LIMIT: Duration = Duration::from_secs(10);
 
@@ -72,11 +74,30 @@ pub fn models(system: &impl System, port: u16) -> Result<Vec<String>, String> {
 }
 
 /// Em MB. É só informação: qualquer falha vira lista vazia, e quem precisa da lista certa usa [`models`].
-pub fn model_sizes(system: &impl System, port: u16) -> Vec<(String, u64)> {
+pub fn loaded(system: &impl System, port: u16) -> Vec<Loaded> {
     let text = system.ollama(port, "GET", "/api/ps", "").ok().flatten().unwrap_or_default();
     let value: Value = serde_json::from_str(&text).unwrap_or_default();
     let list = value["models"].as_array().into_iter().flatten();
-    list.filter_map(|model| Some((model["name"].as_str()?.into(), model["size"].as_u64()? / 1024 / 1024))).collect()
+    let megabytes = |value: &Value| value.as_u64().map(|bytes| bytes / 1024 / 1024);
+    list.filter_map(|model| {
+        let vram_mb = megabytes(&model["size_vram"]).unwrap_or(0);
+        Some(Loaded { name: model["name"].as_str()?.into(), mb: megabytes(&model["size"])?, vram_mb })
+    })
+    .collect()
+}
+
+/// Sem o `nvidia-smi`, que vem com o driver, não há placa NVIDIA em uso.
+pub fn gpus(system: &impl System) -> Result<Vec<Gpu>, String> {
+    let output = match system.run("nvidia-smi", &gpu::ARGS, GPU_LIMIT) {
+        Err(error) if error.starts_with(CANNOT_OPEN) => return Ok(vec![]),
+        other => other?,
+    };
+    let text = String::from_utf8_lossy(&output.stdout);
+    if output.code == 0 || text.contains("No devices were found") {
+        Ok(gpu::parse(&text))
+    } else {
+        Err(reason(&output))
+    }
 }
 
 pub fn unload(system: &impl System, port: u16, name: &str) -> Result<(), String> {
