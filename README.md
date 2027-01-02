@@ -73,7 +73,7 @@ O `-DryRun` só mostra o que mudaria. Para aplicar, siga o [guia de instalação
 | Fazer as provas em VM (Fase 0) | [Guia da VM](docs/guias/fase-0-vm.md) |
 | Ligar e desligar o ambiente | [Usar a bandeja](docs/guias/usar-a-bandeja.md) ou [usar a CLI](docs/guias/usar-a-cli.md) |
 | Conhecer a CLI | [Referência da CLI](docs/referencia/cli.md) |
-| Entender o projeto | [Arquitetura](docs/arquitetura/visao-geral.md) e [arquitetura da bandeja](docs/arquitetura/bandeja.md) |
+| Entender o projeto | [Arquitetura](docs/arquitetura/visao-geral.md), [arquitetura da bandeja](docs/arquitetura/bandeja.md), [padrões](docs/arquitetura/padroes.md) e [glossário](docs/arquitetura/glossario.md) |
 | Saber por que é assim | [Decisões](docs/decisoes/README.md) e [estudo de viabilidade](docs/arquitetura/estudo-dem-006.md) |
 | Contribuir | [Guia de contribuição](CONTRIBUTING.md) e [versionamento](docs/guias/versionamento.md) |
 | Saber o que mudou | [CHANGELOG](CHANGELOG.md) |

@@ -5,7 +5,8 @@ Projeto **Workmode**: prepara e, a partir da Fase 2, liga e desliga um ambiente 
 ## Antes de mudar algo
 1. Leia a [arquitetura](docs/arquitetura/visao-geral.md) e a [decisão](docs/decisoes/README.md) ligada ao tema.
 2. Decisão aceita não se contraria em silêncio: proponha um novo registro.
-3. Convenções de código e de commit: [CONTRIBUTING.md](CONTRIBUTING.md).
+3. Padrões, com exemplos: [padrões de código](docs/arquitetura/padroes.md). Nomes: [glossário](docs/arquitetura/glossario.md).
+4. Convenções de commit e de componentes: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Mapa
 | Caminho | O que é |
