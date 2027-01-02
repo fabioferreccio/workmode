@@ -79,9 +79,9 @@ window.linha = () => {};               // Errado: global, e a outra janela pode 
 Card(Card.Header("Disco do WSL", Button({ onClick, small: true }, "Compactar")), List({}, ...items.map((item) => List.Item(item))))
 
 // Errado: o que é cada argumento?
-cartao("Disco do WSL", botao("Compactar", onClick, "pequeno"), ...linhas)
+card("Disco do WSL", button("Compactar", onClick, "small"), ...rows)
 ```
-As peças estão em `app/janela/componentes.js`. `antigas.js` mantém os nomes antigos só enquanto as janelas não passam todas para elas.
+As peças estão em `app/janela/componentes.js`. Faltou uma? Ela entra ali quando a segunda tela precisar.
 
 ### Texto do computador é texto
 ```js
