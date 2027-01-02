@@ -17,7 +17,7 @@ Projeto **Workmode**: prepara e, a partir da Fase 2, liga e desliga um ambiente 
 | `components/windows/lib/` | Funções comuns e laço `check → apply → check` |
 | `components/linux/setup.sh` | Entrada no Linux |
 | `components/linux/steps/` | Um arquivo por componente |
-| `core/` | Regras em Rust, uma pasta por contexto: `environment/` (estado, planos, ciclo de uma ação, sessões e servidor do Ollama), `memory/` (consumo, liberar e encerrar programas), `preparation/` (perfil novo e instalação), `automation/` e `maintenance/` (disco). `profile.rs` e `text.rs` servem a todos. Não toca no sistema |
+| `core/` | Regras em Rust, uma pasta por contexto: `environment/` (estado, planos, ciclo de uma ação, sessões e servidor do Ollama), `memory/` (consumo, liberar e encerrar programas), `preparation/` (perfil novo e instalação), `automation/`, `maintenance/` (disco) e `projects/` (pastas em `~/projetos`). `ports.rs` diz o que elas pedem ao sistema; `profile.rs` e `text.rs` servem a todos. Não toca no sistema |
 | `platform/` | Acesso ao sistema, usado pela CLI e pela bandeja. `windows.rs` e `linux.rs` trazem as regras de cada sistema; `common.rs`, o que é igual; `system.rs`, o contato direto; `apps.rs`, os aplicativos do Windows, e `disk.rs`, o disco virtual, são os únicos com `unsafe` (decisões 0020 a 0022) |
 | `cli/` | Comando `workmode`: argumentos, pergunta no terminal e JSON. `prepare.rs` traz o `init` e o `setup`; `amostras/`, as respostas que não podem mudar sem querer |
 | `app/` | Bandeja do Windows e do Linux. `desk.rs` decide o que mostrar e é testado sem o Tauri; `wizard.rs`, `details.rs` e `preferences.rs`, as telas de cada janela; `profiles.rs`, a lista de perfis; `operation.rs`, a ação pedida em qualquer um deles; `shell.rs` liga tudo ao Tauri; `janela/` são as páginas, que só desenham; `instalador/`, o que vai no instalador do Windows e o atalho do `.deb` |
@@ -95,7 +95,7 @@ Se quebra: `!` depois do tipo **e** rodapé `BREAKING CHANGE: o que quebra e com
 - Rodar `setup.ps1 -Apply` ou `setup.sh --apply` na máquina real para testar. Use os contêineres.
 - Rodar `wsl --shutdown`, `--terminate` ou `--unregister` sem pedido explícito: encerra terminais e agentes em uso,
   inclusive quem executou o comando.
-- Alterar o sistema fora de `Invoke-Change` (PowerShell), `change` (Bash) ou, em Rust, de `Platform::execute`, de `Platform::reclaim`, de `Platform::end`, de `Platform::compact` e de `Host` (preparação do computador).
+- Alterar o sistema fora de `Invoke-Change` (PowerShell), `change` (Bash) ou, em Rust, de `Environment::execute`, `MemoryReclaimer::reclaim`, `Programs::end`, `VirtualDisk::compact` e `Host` (preparação do computador).
 - Remover contêiner, volume ou imagem que o projeto não criou, ou usar `docker system prune`.
 - Gravar nome, e-mail, senha ou token em log, teste ou commit.
 - Renomear os identificadores `setup-dev-ia` (marcadores do `~/.bashrc`, pastas de log e backup): máquinas já

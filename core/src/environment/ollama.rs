@@ -1,7 +1,7 @@
 //! O servidor do Ollama: se está ligado, se inicia com o sistema e quem cuida dele. O Workmode só o liga e desliga junto com o ambiente,
 //! e só mexe no início automático, quando a pessoa escolhe (decisão 0024).
 
-use crate::{Action, Platform};
+use crate::{Action, Environment};
 use serde::Serialize;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -42,7 +42,7 @@ impl Server {
 }
 
 /// O servidor, se o Workmode consegue cuidar dele.
-pub fn ready(platform: &dyn Platform) -> Result<Server, String> {
+pub fn ready(platform: &dyn Environment) -> Result<Server, String> {
     let server = platform.server()?.ok_or(format!("{MISSING}. Nada foi alterado"))?;
     match server.refusal {
         Some(reason) => Err(format!("{reason}. Nada foi alterado")),
@@ -52,7 +52,7 @@ pub fn ready(platform: &dyn Platform) -> Result<Server, String> {
 
 /// Passa o cuidado para o Workmode, e ele deixa de iniciar com o sistema, ou o devolve ao sistema. Não liga nem para o servidor agora.
 /// Quem chama só grava a preferência se der certo.
-pub fn control(platform: &mut dyn Platform, managed: bool) -> Result<(), String> {
+pub fn control(platform: &mut dyn Environment, managed: bool) -> Result<(), String> {
     let _lock = platform.lock()?;
     let server = ready(platform)?;
     if server.at_login != managed {

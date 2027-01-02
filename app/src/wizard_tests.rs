@@ -11,6 +11,7 @@ use std::sync::mpsc::{Sender, channel};
 use workmode_core::memory::reclaim::{Answer, Step};
 use workmode_core::preparation::setup::{Elevated, Found, Item};
 use workmode_core::{Action, Distro, Glance, Lock, Snapshot, Usage};
+use workmode_core::{Activity, Environment, Launcher, MemoryProbe, MemoryReclaimer, Programs, VirtualDisk};
 
 /// O que aconteceu, na ordem, e o que ainda falta no computador.
 #[derive(Default)]
@@ -93,7 +94,7 @@ impl Host for Fake {
         Ok(())
     }
 }
-impl Platform for Fake {
+impl Environment for Fake {
     fn query(&self) -> Result<Snapshot, String> {
         Ok(Snapshot {
             distro: Distro::Stopped,
@@ -110,17 +111,8 @@ impl Platform for Fake {
     fn glance(&self) -> Result<Glance, String> {
         Err("não usado".into())
     }
-    fn measure(&self) -> Result<Usage, String> {
-        Ok(Usage::default())
-    }
-    fn measure_after_off(&self) -> Result<Usage, String> {
-        self.measure()
-    }
     fn lock(&self) -> Result<Lock, String> {
         Ok(Box::new(()))
-    }
-    fn reclaim(&mut self, _: &Step) -> Result<Answer, String> {
-        Err("não usado".into())
     }
     fn execute(&mut self, _: &Action) -> Result<(), String> {
         let mut world = self.0.borrow_mut();
@@ -131,6 +123,23 @@ impl Platform for Fake {
         Ok(())
     }
 }
+impl MemoryProbe for Fake {
+    fn measure(&self) -> Result<Usage, String> {
+        Ok(Usage::default())
+    }
+    fn measure_after_off(&self) -> Result<Usage, String> {
+        self.measure()
+    }
+}
+impl MemoryReclaimer for Fake {
+    fn reclaim(&mut self, _: &Step) -> Result<Answer, String> {
+        Err("não usado".into())
+    }
+}
+impl Programs for Fake {}
+impl Activity for Fake {}
+impl VirtualDisk for Fake {}
+impl Launcher for Fake {}
 struct FakeGround(Fake, PathBuf);
 impl Ground for FakeGround {
     fn computer(&self) -> Result<Computer, String> {

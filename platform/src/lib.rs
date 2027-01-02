@@ -28,6 +28,12 @@ pub fn load_profile(path: &Path) -> Result<Profile, String> {
     if cfg!(windows) { profile.require_wsl().map_err(|error| invalid(vec![error])) } else { Ok(profile) }
 }
 
+/// Os `.json` de uma pasta. Vazio se ela não existe.
+pub fn json_files(folder: &Path) -> Vec<PathBuf> {
+    let files = std::fs::read_dir(folder).into_iter().flatten().flatten();
+    files.map(|file| file.path()).filter(|path| path.extension().is_some_and(|name| name == "json")).collect()
+}
+
 /// Onde não há suporte recusa, em vez de fingir que fez.
 pub fn open(profile: &Profile) -> Result<Box<dyn Platform>, String> {
     supported()?;
@@ -143,7 +149,7 @@ pub fn light_taskbar() -> bool {
     cfg!(windows) && is_light(system::Real::new().run("reg.exe", &arguments, Duration::from_secs(5)))
 }
 
-fn is_light(answer: Result<system::Output, String>) -> bool {
+fn is_light<E>(answer: Result<system::Output, E>) -> bool {
     answer.is_ok_and(|output| output.code == 0 && String::from_utf8_lossy(&output.stdout).trim_end().ends_with("0x1"))
 }
 
@@ -223,10 +229,10 @@ mod tests {
     }
     #[test]
     fn so_a_resposta_clara_muda_o_icone() {
-        let answer = |code, text: &str| Ok(system::Output { code, stdout: text.into(), stderr: vec![] });
+        let answer = |code, text: &str| Ok::<_, String>(system::Output { code, stdout: text.into(), stderr: vec![] });
         assert!(is_light(answer(0, "\r\n    SystemUsesLightTheme    REG_DWORD    0x1\r\n\r\n")));
         assert!(!is_light(answer(0, "    SystemUsesLightTheme    REG_DWORD    0x0\r\n")));
-        assert!(!is_light(answer(1, "")) && !is_light(Err("sem resposta".into())));
+        assert!(!is_light(answer(1, "")) && !is_light(Err::<_, String>("sem resposta".into())));
     }
     #[test]
     fn perfil_novo_nao_troca_o_que_existe() {

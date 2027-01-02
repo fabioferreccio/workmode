@@ -1,6 +1,6 @@
 //! Memória de vídeo das placas NVIDIA. Consultar acorda a placa de um notebook: só quando a pessoa pede, nunca em laço.
 
-use crate::Platform;
+use crate::MemoryProbe;
 use serde::Serialize;
 
 /// Argumentos do `nvidia-smi`: uma linha por placa, em MB e sem unidade.
@@ -36,7 +36,7 @@ pub struct Vram {
 }
 
 impl Vram {
-    pub fn look(platform: &dyn Platform, loaded: &[Loaded]) -> Self {
+    pub fn look(platform: &dyn MemoryProbe, loaded: &[Loaded]) -> Self {
         let (gpus, problem) = match platform.gpus() {
             Ok(gpus) => (gpus, None),
             Err(error) => (vec![], Some(error)),
@@ -51,7 +51,7 @@ impl Vram {
 }
 
 /// A memória de vídeo em uso, em MB. `None` sem placa ou sem resposta: só informa.
-pub fn used(platform: &dyn Platform) -> Option<u64> {
+pub fn used(platform: &dyn MemoryProbe) -> Option<u64> {
     sum(&platform.gpus().ok()?).map(|(used, _)| used)
 }
 

@@ -10,7 +10,9 @@ use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 use workmode_core::memory::programs::{Ended, Program};
 use workmode_core::memory::reclaim::{Answer, Step};
-use workmode_core::{Action, Container, Glance, Gpu, Lock, Platform, Session};
+use workmode_core::{Action, Container, Glance, Gpu, Lock, Session};
+use workmode_core::{Activity, Environment, Launcher, MemoryProbe, MemoryReclaimer, Programs, VirtualDisk};
+use workmode_core::{Folder, Tool};
 
 const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../config/primary.example.json");
 
@@ -33,7 +35,7 @@ struct World {
 }
 #[derive(Clone)]
 struct Fake(Arc<Mutex<World>>);
-impl Platform for Fake {
+impl Environment for Fake {
     fn query(&self) -> Result<Snapshot, String> {
         let mut world = self.0.lock().unwrap();
         world.queries += 1;
@@ -43,74 +45,18 @@ impl Platform for Fake {
         let now = self.0.lock().unwrap().now.clone();
         Ok(Glance { distro: now.distro, other_distros: now.other_distros })
     }
-    fn measure(&self) -> Result<Usage, String> {
-        Ok(self.0.lock().unwrap().usage)
-    }
-    fn measure_after_off(&self) -> Result<Usage, String> {
-        self.measure()
-    }
-    fn loaded(&self) -> Vec<Loaded> {
-        vec![Loaded { name: "bge-m3".into(), mb: 1229, vram_mb: 1229 }]
-    }
-    fn gpus(&self) -> Result<Vec<Gpu>, String> {
-        Ok(vec![Gpu { name: "RTX".into(), used_mb: 5325, total_mb: 12288 }])
-    }
     fn about_containers(&self) -> Vec<(String, String)> {
         vec![("db".into(), "postgres:16 · há 2 h".into())]
-    }
-    fn disk(&self) -> Result<Option<Disk>, String> {
-        if self.0.lock().unwrap().now.distro == Distro::Native {
-            return Ok(None);
-        }
-        let mb = if self.0.lock().unwrap().small { 29798 } else { 43827 };
-        Ok(Some(Disk { path: "ext4.vhdx".into(), mb, drive: "C:".into(), free_mb: 51200, sparse: false }))
     }
     fn server(&self) -> Result<Option<Server>, String> {
         let running = !self.0.lock().unwrap().done.contains(&Action::StopServer);
         Ok(Some(Server { running, ..Server::default() }))
-    }
-    fn open_terminal(&self) -> Result<(), String> {
-        if self.0.lock().unwrap().left > 0 { Err("nenhum abriu".into()) } else { Ok(()) }
-    }
-    fn compact(&mut self) -> Result<(), String> {
-        self.0.lock().unwrap().small = true;
-        Ok(())
-    }
-    fn programs(&self) -> Result<Vec<Program>, String> {
-        Ok(vec![Program { place: Place::Computer, name: "msedge".into(), processes: 3, mb: 1229 }])
-    }
-    fn end(&mut self, place: Place, name: &str) -> Result<Ended, String> {
-        let mut world = self.0.lock().unwrap();
-        world.ended.push((place, name.into()));
-        Ok(Ended { asked: 3, left: world.left })
     }
     fn lock(&self) -> Result<Lock, String> {
         let mut world = self.0.lock().unwrap();
         world.locked |= world.locks_after == Some(0);
         world.locks_after = world.locks_after.map(|left| left.saturating_sub(1));
         if world.locked { Err("outra operação em andamento".into()) } else { Ok(Box::new(())) }
-    }
-    fn ranking(&self) -> Ranking {
-        self.0.lock().unwrap().rankings += 1;
-        let heavy = |name: &str, mb, way| Heavy { name: name.into(), mb, processes: 1, way };
-        Ranking {
-            environment: vec![heavy("db", 2048, Some(Way::Stop)), heavy("claude", 700, None)],
-            cache_mb: Some(1500),
-            computer: vec![heavy("msedge", 1229, Some(Way::End))],
-            problems: vec![],
-        }
-    }
-    fn reclaim(&mut self, step: &Step) -> Result<Answer, String> {
-        let mut world = self.0.lock().unwrap();
-        if world.skips {
-            return Ok(Answer::Skipped("sem permissão".into()));
-        }
-        if world.fails && *step == Step::DropCaches {
-            return Err("sem resposta".into());
-        }
-        world.usage.vm_resident_mb -= 1000;
-        world.usage.available_mb += 1500;
-        Ok(Answer::Done(14))
     }
     fn execute(&mut self, action: &Action) -> Result<(), String> {
         let mut world = self.0.lock().unwrap();
@@ -123,6 +69,74 @@ impl Platform for Fake {
             world.usage.vm_resident_mb = 0;
         }
         Ok(())
+    }
+}
+impl MemoryProbe for Fake {
+    fn measure(&self) -> Result<Usage, String> {
+        Ok(self.0.lock().unwrap().usage)
+    }
+    fn measure_after_off(&self) -> Result<Usage, String> {
+        self.measure()
+    }
+    fn loaded(&self) -> Vec<Loaded> {
+        vec![Loaded { name: "bge-m3".into(), mb: 1229, vram_mb: 1229 }]
+    }
+    fn gpus(&self) -> Result<Vec<Gpu>, String> {
+        Ok(vec![Gpu { name: "RTX".into(), used_mb: 5325, total_mb: 12288 }])
+    }
+    fn ranking(&self) -> Ranking {
+        self.0.lock().unwrap().rankings += 1;
+        let heavy = |name: &str, mb, way| Heavy { name: name.into(), mb, processes: 1, way };
+        Ranking {
+            environment: vec![heavy("db", 2048, Some(Way::Stop)), heavy("claude", 700, None)],
+            cache_mb: Some(1500),
+            computer: vec![heavy("msedge", 1229, Some(Way::End))],
+            problems: vec![],
+        }
+    }
+}
+impl MemoryReclaimer for Fake {
+    fn reclaim(&mut self, step: &Step) -> Result<Answer, String> {
+        let mut world = self.0.lock().unwrap();
+        if world.skips {
+            return Ok(Answer::Skipped("sem permissão".into()));
+        }
+        if world.fails && *step == Step::DropCaches {
+            return Err("sem resposta".into());
+        }
+        world.usage.vm_resident_mb -= 1000;
+        world.usage.available_mb += 1500;
+        Ok(Answer::Done(14))
+    }
+}
+impl Programs for Fake {
+    fn programs(&self) -> Result<Vec<Program>, String> {
+        Ok(vec![Program { place: Place::Computer, name: "msedge".into(), processes: 3, mb: 1229 }])
+    }
+    fn end(&mut self, place: Place, name: &str) -> Result<Ended, String> {
+        let mut world = self.0.lock().unwrap();
+        world.ended.push((place, name.into()));
+        Ok(Ended { asked: 3, left: world.left })
+    }
+}
+impl Activity for Fake {}
+impl VirtualDisk for Fake {
+    fn disk(&self) -> Result<Option<Disk>, String> {
+        if self.0.lock().unwrap().now.distro == Distro::Native {
+            return Ok(None);
+        }
+        let mb = if self.0.lock().unwrap().small { 29798 } else { 43827 };
+        Ok(Some(Disk { path: "ext4.vhdx".into(), mb, drive: "C:".into(), free_mb: 51200, sparse: false }))
+    }
+    fn compact(&mut self) -> Result<(), String> {
+        self.0.lock().unwrap().small = true;
+        Ok(())
+    }
+}
+impl Launcher for Fake {
+    fn open(&self, folder: &Folder, tool: Tool) -> Result<(), String> {
+        assert_eq!((folder.path(), tool), ("", Tool::Terminal));
+        if self.0.lock().unwrap().left > 0 { Err("nenhum abriu".into()) } else { Ok(()) }
     }
 }
 

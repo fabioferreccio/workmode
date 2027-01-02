@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::system::Output;
+use crate::system::Trouble;
 use std::cell::{Cell, RefCell};
 use std::fs;
 use std::rc::Rc;
@@ -27,10 +28,10 @@ fn out(code: i32, text: &str) -> Result<Output, String> {
     Ok(Output { code, stdout: text.into(), stderr: vec![] })
 }
 impl System for Fake {
-    fn run(&self, program: &str, args: &[&str], _: Duration) -> Result<Output, String> {
+    fn run(&self, program: &str, args: &[&str], _: Duration) -> Result<Output, Trouble> {
         let call = format!("{program} {}", args.join(" "));
         self.calls.borrow_mut().push(call.clone());
-        (self.reply)(&call)
+        (self.reply)(&call).map_err(Trouble::Other)
     }
     fn show(&self, program: &str, args: &[&str], own_window: bool) -> Result<i32, String> {
         let window = if own_window { "própria" } else { "atual" };

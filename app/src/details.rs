@@ -2,7 +2,7 @@
 //! aberta, a página pede uma consulta nova de tempos em tempos, e ela nunca segura uma distro que ia parar sozinha (decisão 0025). A página
 //! só desenha e pergunta; quem confere é o `core`.
 
-use crate::desk::{Open, gigabytes, read_profile};
+use crate::desk::{NoProfile, Open, gigabytes, read_profile};
 use crate::operation::{self, Asker};
 use crate::pane::{Closed, Page, Pane};
 use crate::preferences::{AUTOMATION, SETTINGS};
@@ -19,6 +19,7 @@ use workmode_core::{
     Command, Disk, Distro, Heavy, Loaded, Platform, Prepared, Profile, Ranking, Server, SessionKind, Snapshot, State,
     Usage, Vram, maintenance::disk,
 };
+use workmode_core::{Folder, Tool};
 
 /// Argumento que abre esta janela em vez da bandeja.
 pub const DETAILS: &str = "--detalhes";
@@ -63,7 +64,7 @@ impl<P: Page> Details<P> {
             self.progress("Consultando o ambiente");
             let (mut screen, mut seen) = match self.look() {
                 Ok((screen, seen)) => (screen, Some(seen)),
-                Err(error) => (problem(&error), None),
+                Err(error) => (problem(error), None),
             };
             let shown = result.take();
             screen["result"] = shown.clone();
@@ -107,7 +108,9 @@ impl<P: Page> Details<P> {
                     continue;
                 }
                 Some("terminal") => {
-                    let opened = self.profile().and_then(|(_, profile)| (self.open)(&profile)?.open_terminal());
+                    let opened = self
+                        .profile()
+                        .and_then(|(_, profile)| (self.open)(&profile)?.open(&Folder::root(), Tool::Terminal));
                     if let Err(error) = opened {
                         let text = format!("Não foi possível abrir o terminal: {error}.");
                         result = json!({ "tone": "error", "text": text });
@@ -133,7 +136,7 @@ impl<P: Page> Details<P> {
     }
 
     fn profile(&self) -> Result<(PathBuf, Profile), String> {
-        read_profile(&self.settings).map_err(|problem| problem.unwrap_or_else(|| NO_PROFILE.into()))
+        read_profile(&self.settings).map_err(|problem| problem.or(NO_PROFILE))
     }
 
     /// A consulta automática: sem aviso de andamento e, quase sempre, só com o que é rápido.
@@ -161,8 +164,8 @@ impl<P: Page> Details<P> {
         Ok(self.screen(&path, &profile, seen))
     }
 
-    fn look(&self) -> Result<(Value, Seen), String> {
-        let (path, profile) = self.profile()?;
+    fn look(&self) -> Result<(Value, Seen), Problem> {
+        let (path, profile) = read_profile(&self.settings)?;
         let platform = (self.open)(&profile)?;
         // Só confere e solta: entrar na distro enquanto outro programa a desliga poderia ligá-la de novo
         drop(platform.lock()?);
@@ -304,8 +307,33 @@ impl<P: Page> Asker for Person<'_, P> {
 
 const NO_PROFILE: &str = "Ainda não há um perfil escolhido. Prepare este computador para criar um, ou escolha um que já existe nas configurações.";
 
-fn problem(error: &str) -> Value {
-    json!({ "kind": "details", "state": "problem", "label": "Atenção", "error": error, "noProfile": error == NO_PROFILE })
+/// Por que não dá para mostrar o ambiente. Sem perfil, a tela oferece criar um.
+enum Problem {
+    NoProfile,
+    Other(String),
+}
+
+impl From<String> for Problem {
+    fn from(error: String) -> Self {
+        Self::Other(error)
+    }
+}
+
+impl From<NoProfile> for Problem {
+    fn from(problem: NoProfile) -> Self {
+        match problem {
+            NoProfile::NotChosen => Self::NoProfile,
+            NoProfile::Invalid(why) => Self::Other(why),
+        }
+    }
+}
+
+fn problem(problem: Problem) -> Value {
+    let (error, no_profile) = match problem {
+        Problem::NoProfile => (NO_PROFILE.into(), true),
+        Problem::Other(error) => (error, false),
+    };
+    json!({ "kind": "details", "state": "problem", "label": "Atenção", "error": error, "noProfile": no_profile })
 }
 
 /// Antes e depois, e o que foi feito em cada etapa.

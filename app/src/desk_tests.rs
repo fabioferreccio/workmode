@@ -9,6 +9,8 @@ use std::sync::{Arc, Mutex, mpsc};
 use workmode_core::automation::routine::{Automation, Daily, Idle};
 use workmode_core::memory::reclaim::{Answer, Step};
 use workmode_core::{Action, Container, Distro, Glance, Lock, Session, SessionKind, Snapshot};
+use workmode_core::{Activity, Environment, Launcher, MemoryProbe, MemoryReclaimer, Programs, VirtualDisk};
+use workmode_core::{Folder, Tool};
 
 const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../config/primary.example.json");
 
@@ -76,7 +78,7 @@ struct World {
 #[derive(Clone)]
 struct Fake(Arc<Mutex<World>>);
 
-impl Platform for Fake {
+impl Environment for Fake {
     fn query(&self) -> Result<Snapshot, String> {
         let mut world = self.0.lock().unwrap();
         world.entered += 1;
@@ -90,28 +92,8 @@ impl Platform for Fake {
         }
         Ok(Glance { distro: world.snapshot.distro, other_distros: world.snapshot.other_distros.clone() })
     }
-    fn measure(&self) -> Result<Usage, String> {
-        Ok(self.0.lock().unwrap().usage)
-    }
-    fn measure_after_off(&self) -> Result<Usage, String> {
-        self.measure()
-    }
-    fn keyboard_idle(&self) -> Result<Duration, String> {
-        Ok(self.0.lock().unwrap().keyboard)
-    }
-    fn processor_used(&self) -> Result<Duration, String> {
-        Ok(self.0.lock().unwrap().processor)
-    }
-    fn open_terminal(&self) -> Result<(), String> {
-        let mut world = self.0.lock().unwrap();
-        world.terminals += 1;
-        if world.terminals == 1 { Ok(()) } else { Err("nenhum abriu".into()) }
-    }
     fn lock(&self) -> Result<Lock, String> {
         if self.0.lock().unwrap().locked { Err("outra operação em andamento".into()) } else { Ok(Box::new(())) }
-    }
-    fn reclaim(&mut self, _: &Step) -> Result<Answer, String> {
-        Err("não usado".into())
     }
     fn execute(&mut self, action: &Action) -> Result<(), String> {
         let mut world = self.0.lock().unwrap();
@@ -135,6 +117,37 @@ impl Platform for Fake {
             _ => world.snapshot = Snapshot { distro: Distro::Running, held: true, ..world.snapshot.clone() },
         }
         Ok(())
+    }
+}
+impl MemoryProbe for Fake {
+    fn measure(&self) -> Result<Usage, String> {
+        Ok(self.0.lock().unwrap().usage)
+    }
+    fn measure_after_off(&self) -> Result<Usage, String> {
+        self.measure()
+    }
+}
+impl MemoryReclaimer for Fake {
+    fn reclaim(&mut self, _: &Step) -> Result<Answer, String> {
+        Err("não usado".into())
+    }
+}
+impl Programs for Fake {}
+impl Activity for Fake {
+    fn keyboard_idle(&self) -> Result<Duration, String> {
+        Ok(self.0.lock().unwrap().keyboard)
+    }
+    fn processor_used(&self) -> Result<Duration, String> {
+        Ok(self.0.lock().unwrap().processor)
+    }
+}
+impl VirtualDisk for Fake {}
+impl Launcher for Fake {
+    fn open(&self, folder: &Folder, tool: Tool) -> Result<(), String> {
+        assert_eq!((folder.path(), tool), ("", Tool::Terminal));
+        let mut world = self.0.lock().unwrap();
+        world.terminals += 1;
+        if world.terminals == 1 { Ok(()) } else { Err("nenhum abriu".into()) }
     }
 }
 

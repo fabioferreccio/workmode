@@ -2,7 +2,6 @@
 
 use crate::settings;
 use serde_json::{Value, json};
-use std::fs;
 use std::path::{Path, PathBuf};
 use workmode_core::Profile;
 
@@ -26,8 +25,7 @@ pub fn name(path: &Path) -> String {
 /// O atual, os usados antes e os da pasta em que o assistente grava. Entre os que têm problema, só o atual aparece.
 pub fn known(settings: &Path, folder: Option<&Path>) -> Vec<Known> {
     let saved = settings::read(settings);
-    let files = folder.and_then(|folder| fs::read_dir(folder).ok()).into_iter().flatten().flatten();
-    let created = files.map(|file| file.path()).filter(|path| path.extension().is_some_and(|name| name == "json"));
+    let created = folder.map(workmode_platform::json_files).unwrap_or_default();
     let mut all: Vec<Known> = vec![];
     for path in saved.profile.iter().chain(&saved.recent).cloned().chain(created) {
         let current = saved.profile.as_ref() == Some(&path);

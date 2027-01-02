@@ -7,9 +7,11 @@ use workmode_core::environment::inventory::{self, Processes};
 use workmode_core::memory::ranking::{self, Item, Resident};
 use workmode_core::memory::reclaim::{Answer, Step};
 use workmode_core::{
-    Action, Container, Disk, Distro, Ended, Glance, Gpu, Loaded, Lock, Place, Platform, Profile, Program, Ranking,
-    Server, Snapshot, Usage, Way,
+    Action, Container, Disk, Distro, Ended, Glance, Gpu, Loaded, Lock, Place, Profile, Program, Ranking, Server,
+    Snapshot, Usage, Way,
 };
+use workmode_core::{Activity, Environment, Launcher, MemoryProbe, MemoryReclaimer, Programs, VirtualDisk};
+use workmode_core::{Folder, Tool};
 
 /// Para a distro ficar pronta.
 const BOOT_LIMIT: Duration = Duration::from_secs(60);
@@ -144,7 +146,7 @@ impl<S: System> Windows<S> {
     }
 
     fn wsl(&self, args: &[&str]) -> Result<Output, String> {
-        self.system.run("wsl.exe", args, QUERY_LIMIT)
+        Ok(self.system.run("wsl.exe", args, QUERY_LIMIT)?)
     }
 
     /// Roda na distro. **Liga a distro se ela estiver parada**: nas consultas, confira antes com [`Self::running`].
@@ -165,7 +167,7 @@ impl<S: System> Windows<S> {
         let mut all = vec!["-d", &self.distro];
         all.extend(options);
         all.extend(args);
-        self.system.run("wsl.exe", &all, limit)
+        Ok(self.system.run("wsl.exe", &all, limit)?)
     }
 
     /// Distros ligadas. Pergunta ao serviço do WSL, sem ligar a VM.
@@ -304,11 +306,12 @@ impl<S: System> Windows<S> {
     }
 
     fn powershell(&self, command: &str) -> Result<Output, String> {
-        self.system.run("powershell.exe", &["-NoProfile", "-NonInteractive", "-Command", command], QUERY_LIMIT)
+        let options = ["-NoProfile", "-NonInteractive", "-Command", command];
+        Ok(self.system.run("powershell.exe", &options, QUERY_LIMIT)?)
     }
 }
 
-impl<S: System> Platform for Windows<S> {
+impl<S: System> Environment for Windows<S> {
     fn glance(&self) -> Result<Glance, String> {
         let installed = self.wsl(&["--list", "--quiet"])?;
         if installed.code != 0 {
@@ -342,6 +345,64 @@ impl<S: System> Platform for Windows<S> {
         })
     }
 
+    fn server(&self) -> Result<Option<Server>, String> {
+        let running = common::answers(&self.system, self.ollama_port)?;
+        let text = self.ollama(OLLAMA_LOOK)?;
+        let words: Vec<_> = text.split_whitespace().collect();
+        let [installed, at_login] = words[..] else { return Err("resposta inesperada sobre o Ollama".into()) };
+        let at_login = at_login == "True";
+        match (installed == "True", running) {
+            (true, _) => Ok(Some(Server { running, at_login, managed: self.managed, ..Server::default() })),
+            (false, true) => Ok(Some(Server {
+                running,
+                refusal: Some(
+                    "o Ollama que responde não foi instalado nesta conta, e o Workmode não cuida dele".into(),
+                ),
+                ..Server::default()
+            })),
+            (false, false) => Ok(None),
+        }
+    }
+
+    fn about_containers(&self) -> Vec<(String, String)> {
+        // Entrar na distro parada a ligaria, e chamar o Docker parado também
+        if !self.is_running().unwrap_or(false) || !self.processes().is_ok_and(|all| all.docker) {
+            return vec![];
+        }
+        self.in_distro(&inventory::DOCKER_ABOUT_ARGS, QUERY_LIMIT).map_or(vec![], |text| inventory::parse_about(&text))
+    }
+
+    fn lock(&self) -> Result<Lock, String> {
+        self.system.lock()
+    }
+
+    fn execute(&mut self, action: &Action) -> Result<(), String> {
+        match action {
+            Action::HoldDistro { .. } => self.hold(),
+            Action::WaitDocker => self.wait("o Docker não ficou pronto", DOCKER_LIMIT, || {
+                self.in_distro(&DOCKER_VERSION, QUERY_LIMIT).map(|_| true)
+            }),
+            Action::ComposeUp { file } => {
+                self.in_distro(&["docker", "compose", "-f", file, "up", "-d"], COMPOSE_LIMIT).map(|_| ())
+            }
+            Action::StopContainer { name, timeout_seconds } => {
+                common::stop(name, *timeout_seconds, |args, limit| self.exec(args, limit))
+            }
+            Action::UnloadModel { name } => common::unload(&self.system, self.ollama_port, name),
+            Action::StartService { .. } | Action::StopService { .. } => {
+                Err("os serviços da conta só existem no Linux nativo".into())
+            }
+            Action::StartServer => self.start_server(),
+            Action::StopServer => {
+                self.ollama(OLLAMA_STOP)?;
+                common::wait_server(&self.system, self.ollama_port, false)
+            }
+            Action::ServerAtLogin { on } => self.ollama(if *on { OLLAMA_AT_LOGIN } else { OLLAMA_BY_HAND }).map(|_| ()),
+            Action::TerminateDistro { .. } => self.terminate(),
+        }
+    }
+}
+impl<S: System> MemoryProbe for Windows<S> {
     fn measure(&self) -> Result<Usage, String> {
         let output = self.powershell(MEASURE)?;
         let text = String::from_utf8_lossy(&output.stdout);
@@ -371,6 +432,50 @@ impl<S: System> Platform for Windows<S> {
         all
     }
 
+    fn loaded(&self) -> Vec<Loaded> {
+        common::loaded(&self.system, self.ollama_port)
+    }
+
+    fn gpus(&self) -> Result<Vec<Gpu>, String> {
+        common::gpus(&self.system)
+    }
+
+    fn measure_after_off(&self) -> Result<Usage, String> {
+        // Com outra distro ligada, a VM não vai parar: esperar seria à toa
+        if self.running()?.is_empty() {
+            // Se não parar no prazo, a medida mostra a VM ainda ocupando memória
+            self.wait("a VM continua ligada", VM_STOP_LIMIT, || Ok(self.measure()?.vm_resident_mb == 0)).ok();
+        }
+        self.measure()
+    }
+
+    /// Espera a memória da VM parar de cair. Ela demora alguns segundos para começar: antes disso, a espera é maior.
+    fn measure_after_reclaim(&self) -> Result<Usage, String> {
+        let (start, mut last) = (self.system.now(), self.measure()?);
+        let (mut quiet, mut enough) = (0, 4);
+        while last.vm_resident_mb > 0 && quiet < enough && self.system.now().saturating_sub(start) < SETTLE_LIMIT {
+            self.system.sleep(SETTLE_STEP);
+            let now = self.measure()?;
+            if now.vm_resident_mb + SETTLED_MB < last.vm_resident_mb {
+                (quiet, enough) = (0, 2);
+            } else {
+                quiet += 1;
+            }
+            last = now;
+        }
+        Ok(last)
+    }
+}
+impl<S: System> MemoryReclaimer for Windows<S> {
+    fn reclaim(&mut self, step: &Step) -> Result<Answer, String> {
+        match step {
+            Step::UnloadModel { name } => common::unload_idle(&self.system, self.ollama_port, name),
+            Step::DropCaches => self.drop_caches(),
+            Step::TrimApps => self.system.trim_apps().map(Answer::Done),
+        }
+    }
+}
+impl<S: System> Programs for Windows<S> {
     fn programs(&self) -> Result<Vec<Program>, String> {
         let inside = if self.is_running()? { self.residents()? } else { vec![] };
         let mut all = ranking::programs(inside.into_iter().map(Item::from), Place::Environment);
@@ -389,7 +494,8 @@ impl<S: System> Platform for Windows<S> {
         };
         common::end(&self.system, find, |args, limit| self.exec(args, limit))
     }
-
+}
+impl<S: System> Activity for Windows<S> {
     fn keyboard_idle(&self) -> Result<Duration, String> {
         self.system.keyboard_idle()
     }
@@ -399,42 +505,8 @@ impl<S: System> Platform for Windows<S> {
         let units = String::from_utf8_lossy(&output.stdout).trim().parse::<u64>().ok().filter(|_| output.code == 0);
         units.map(|units| Duration::from_micros(units / 10)).ok_or_else(|| reason(&output))
     }
-
-    fn server(&self) -> Result<Option<Server>, String> {
-        let running = common::answers(&self.system, self.ollama_port)?;
-        let text = self.ollama(OLLAMA_LOOK)?;
-        let words: Vec<_> = text.split_whitespace().collect();
-        let [installed, at_login] = words[..] else { return Err("resposta inesperada sobre o Ollama".into()) };
-        let at_login = at_login == "True";
-        match (installed == "True", running) {
-            (true, _) => Ok(Some(Server { running, at_login, managed: self.managed, ..Server::default() })),
-            (false, true) => Ok(Some(Server {
-                running,
-                refusal: Some(
-                    "o Ollama que responde não foi instalado nesta conta, e o Workmode não cuida dele".into(),
-                ),
-                ..Server::default()
-            })),
-            (false, false) => Ok(None),
-        }
-    }
-
-    /// No Terminal do Windows ou, sem ele, em uma janela do próprio WSL.
-    fn open_terminal(&self) -> Result<(), String> {
-        let _lock = self.lock()?;
-        if !self.running()?.contains(&self.distro) {
-            return Err(format!("a distro {} está desligada. Ligue o ambiente antes", self.distro));
-        }
-        let folder = self.in_distro(&["sh", "-c", common::PROJECTS], QUERY_LIMIT)?;
-        let args = ["wsl.exe", "-d", &self.distro, "--cd", folder.trim()];
-        // Para o Terminal, o ";" começa outro comando
-        let escaped = args.map(|arg| arg.replace(';', "\\;"));
-        let in_tab = [&["new-tab"][..], &escaped.each_ref().map(String::as_str)].concat();
-        self.system
-            .launch("wt.exe", &in_tab, None, false)
-            .or_else(|_| self.system.launch(args[0], &args[1..], None, true))
-    }
-
+}
+impl<S: System> VirtualDisk for Windows<S> {
     fn disk(&self) -> Result<Option<Disk>, String> {
         self.find_disk().map(|(disk, _)| Some(disk))
     }
@@ -458,84 +530,31 @@ impl<S: System> Platform for Windows<S> {
             self.system.sleep(Duration::from_secs(2));
         }
     }
-
-    fn loaded(&self) -> Vec<Loaded> {
-        common::loaded(&self.system, self.ollama_port)
-    }
-
-    fn about_containers(&self) -> Vec<(String, String)> {
-        // Entrar na distro parada a ligaria, e chamar o Docker parado também
-        if !self.is_running().unwrap_or(false) || !self.processes().is_ok_and(|all| all.docker) {
-            return vec![];
+}
+impl<S: System> Launcher for Windows<S> {
+    /// No Terminal do Windows ou, sem ele, em uma janela do próprio WSL.
+    fn open(&self, folder: &Folder, tool: Tool) -> Result<(), String> {
+        let _lock = self.lock()?;
+        if !self.running()?.contains(&self.distro) {
+            return Err(format!("a distro {} está desligada. Ligue o ambiente antes", self.distro));
         }
-        self.in_distro(&inventory::DOCKER_ABOUT_ARGS, QUERY_LIMIT).map_or(vec![], |text| inventory::parse_about(&text))
-    }
-
-    fn gpus(&self) -> Result<Vec<Gpu>, String> {
-        common::gpus(&self.system)
-    }
-
-    fn measure_after_off(&self) -> Result<Usage, String> {
-        // Com outra distro ligada, a VM não vai parar: esperar seria à toa
-        if self.running()?.is_empty() {
-            // Se não parar no prazo, a medida mostra a VM ainda ocupando memória
-            self.wait("a VM continua ligada", VM_STOP_LIMIT, || Ok(self.measure()?.vm_resident_mb == 0)).ok();
+        let answer = self.exec(&["sh", "-c", common::LOCATE, "sh", &tool.to_string(), folder.path()], QUERY_LIMIT)?;
+        let folder = common::located(&answer, tool)?;
+        let mut args = vec!["wsl.exe", "-d", &self.distro, "--cd", &folder];
+        let command = common::command(tool);
+        if !command.is_empty() {
+            args.push("--exec");
+            args.extend(command);
         }
-        self.measure()
-    }
-
-    fn lock(&self) -> Result<Lock, String> {
-        self.system.lock()
-    }
-
-    fn reclaim(&mut self, step: &Step) -> Result<Answer, String> {
-        match step {
-            Step::UnloadModel { name } => common::unload_idle(&self.system, self.ollama_port, name),
-            Step::DropCaches => self.drop_caches(),
-            Step::TrimApps => self.system.trim_apps().map(Answer::Done),
-        }
-    }
-
-    /// Espera a memória da VM parar de cair. Ela demora alguns segundos para começar: antes disso, a espera é maior.
-    fn measure_after_reclaim(&self) -> Result<Usage, String> {
-        let (start, mut last) = (self.system.now(), self.measure()?);
-        let (mut quiet, mut enough) = (0, 4);
-        while last.vm_resident_mb > 0 && quiet < enough && self.system.now().saturating_sub(start) < SETTLE_LIMIT {
-            self.system.sleep(SETTLE_STEP);
-            let now = self.measure()?;
-            if now.vm_resident_mb + SETTLED_MB < last.vm_resident_mb {
-                (quiet, enough) = (0, 2);
-            } else {
-                quiet += 1;
-            }
-            last = now;
-        }
-        Ok(last)
-    }
-
-    fn execute(&mut self, action: &Action) -> Result<(), String> {
-        match action {
-            Action::HoldDistro { .. } => self.hold(),
-            Action::WaitDocker => self.wait("o Docker não ficou pronto", DOCKER_LIMIT, || {
-                self.in_distro(&DOCKER_VERSION, QUERY_LIMIT).map(|_| true)
-            }),
-            Action::ComposeUp { file } => {
-                self.in_distro(&["docker", "compose", "-f", file, "up", "-d"], COMPOSE_LIMIT).map(|_| ())
-            }
-            Action::StopContainer { name, timeout_seconds } => {
-                common::stop(name, *timeout_seconds, |args, limit| self.exec(args, limit))
-            }
-            Action::UnloadModel { name } => common::unload(&self.system, self.ollama_port, name),
-            Action::StartService { .. } | Action::StopService { .. } => {
-                Err("os serviços da conta só existem no Linux nativo".into())
-            }
-            Action::StartServer => self.start_server(),
-            Action::StopServer => {
-                self.ollama(OLLAMA_STOP)?;
-                common::wait_server(&self.system, self.ollama_port, false)
-            }
-            Action::ServerAtLogin { on } => self.ollama(if *on { OLLAMA_AT_LOGIN } else { OLLAMA_BY_HAND }).map(|_| ()),
-            Action::TerminateDistro { .. } => self.terminate(),
+        // Para o Terminal, o ";" começa outro comando
+        let escaped: Vec<_> = args.iter().map(|arg| arg.replace(';', "\\;")).collect();
+        let in_tab: Vec<_> = ["new-tab"].into_iter().chain(escaped.iter().map(String::as_str)).collect();
+        let own_window = || self.system.launch(args[0], &args[1..], None, true);
+        // Ele monta a linha de comando de novo, e não há garantia de que mantenha as aspas de um nome
+        if folder.contains('"') {
+            own_window()
+        } else {
+            self.system.launch("wt.exe", &in_tab, None, false).or_else(|_| own_window())
         }
     }
 }

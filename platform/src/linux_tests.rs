@@ -1,8 +1,10 @@
 //! A plataforma do Linux contra um Docker e um Ollama falsos e, no fim, contra um Docker de verdade.
 
 use super::*;
+use crate::system::Trouble;
 use std::cell::RefCell;
 use std::rc::Rc;
+use workmode_core::Platform;
 use workmode_core::memory::reclaim::{self, Status};
 use workmode_core::{Command, Consent, Finish, Prepared, State, Vram, Watch, environment::ollama, text};
 
@@ -84,11 +86,11 @@ fn residents() -> String {
 }
 
 impl System for Fake {
-    fn run(&self, program: &str, args: &[&str], _: Duration) -> Result<Output, String> {
+    fn run(&self, program: &str, args: &[&str], _: Duration) -> Result<Output, Trouble> {
         let mut machine = self.0.borrow_mut();
         machine.calls.push(format!("{program} {}", args.join(" ")));
         if machine.calls.len() > machine.dies_at {
-            return Err("queda forcada".into());
+            return Err(Trouble::Other("queda forcada".into()));
         }
         let ok = |text: &str| Ok(Output { stdout: text.into(), ..Output::default() });
         let command = [&[program], args].concat();
@@ -106,7 +108,7 @@ impl System for Fake {
             ["kill", "-TERM", "--", ..] => ok(""), // este não atende ao pedido
             ["gdbus", ..] => ok("(uint64 61500,)\n"),
             ["cat", "/proc/stat"] => ok("cpu  100 20 30 99999 5 1 2 3 0 0\ncpu0 1 1 1 1 1 1 1 1 0 0\n"),
-            ["nvidia-smi", ..] => Err(format!("{} o nvidia-smi: não existe", crate::system::CANNOT_OPEN)),
+            ["nvidia-smi", ..] => Err(Trouble::NotOpened("não existe".into())),
             ["cat", "/proc/meminfo"] => ok(
                 "MemTotal:  16000000 kB\nMemAvailable:  9216000 kB\nBuffers: 0 kB\nCached: 2048000 kB\nSReclaimable: 0 kB\nShmem: 1024000 kB\n",
             ),
@@ -134,7 +136,9 @@ impl System for Fake {
                 }
                 ok("")
             }
-            ["sh", "-c", common::PROJECTS] => ok("/casa/projetos\n"),
+            ["sh", "-c", common::LOCATE, "sh", "lazygit", "sem/lazygit"] => Ok(Output { code: 4, ..Output::default() }),
+            ["sh", "-c", common::LOCATE, "sh", _, ""] => ok("/casa/projetos\n"),
+            ["sh", "-c", common::LOCATE, "sh", _, folder] => ok(&format!("/casa/{folder}\n")),
             ["readlink", ..] => ok(machine.default_terminal),
             ["systemctl", "--user", "show", OLLAMA, _] => ok(machine.unit(true)),
             ["systemctl", "show", OLLAMA, _] => ok(machine.unit(false)),
@@ -678,7 +682,7 @@ fn ollama_sem_servico_so_e_mostrado() {
 fn terminal_padrao_abre_na_pasta_dos_projetos() {
     let opened = |default_terminal, terminals: &[&'static str]| {
         let (linux, shared) = start(Machine { default_terminal, terminals: terminals.to_vec(), ..machine() });
-        let result = linux.open_terminal();
+        let result = linux.open(&Folder::root(), Tool::Terminal);
         let last = shared.borrow().calls.last().unwrap().clone();
         (result, last)
     };
@@ -690,4 +694,59 @@ fn terminal_padrao_abre_na_pasta_dos_projetos() {
     assert_eq!(opened("", &all).1, format!("abrir ptyxis --new-window|{folder}"));
     assert_eq!(opened("/usr/bin/sumiu\n", &["xterm"]).1, "abrir xterm  /casa/projetos");
     assert!(opened("", &[]).0.unwrap_err().contains("Instale um"));
+}
+#[test]
+fn lazygit_abre_em_cada_terminal_do_jeito_dele() {
+    let opened = |default_terminal, terminal| {
+        let (linux, shared) = start(Machine { default_terminal, terminals: vec![terminal], ..machine() });
+        linux.open(&Folder::parse("loja").unwrap(), Tool::Lazygit).unwrap();
+        shared.borrow().calls.last().unwrap().clone()
+    };
+    let run = "bash|-lic|export PATH=$PATH:$HOME/.local/bin && exec lazygit /casa/loja";
+    let folder = "--working-directory=/casa/loja";
+    assert_eq!(opened("", "ptyxis"), format!("abrir ptyxis --new-window|{folder}|--|{run}"));
+    assert_eq!(opened("", "gnome-terminal"), format!("abrir gnome-terminal {folder}|--|{run}"));
+    assert_eq!(opened("", "konsole"), format!("abrir konsole --workdir|/casa/loja|-e|{run}"));
+    assert_eq!(opened("", "xfce4-terminal"), format!("abrir xfce4-terminal {folder}|-x|{run}"));
+    assert_eq!(opened("/usr/bin/foot\n", "/usr/bin/foot"), format!("abrir /usr/bin/foot -e|{run}"));
+
+    let (linux, shared) = start(Machine { terminals: vec!["xterm"], ..machine() });
+    let error = linux.open(&Folder::parse("sem/lazygit").unwrap(), Tool::Lazygit).unwrap_err();
+    assert!(
+        error.contains("não está instalado") && !shared.borrow().calls.iter().any(|call| call.starts_with("abrir"))
+    );
+}
+/// O texto que roda no shell, com um de verdade.
+#[cfg(unix)]
+#[test]
+fn a_pasta_e_achada_de_verdade_e_nunca_fora_dos_projetos() {
+    let home = std::env::temp_dir().join(format!("workmode-pastas-{}", std::process::id()));
+    std::fs::remove_dir_all(&home).ok();
+    let odd = "pessoal/Loja da \"Ana\"; $(touch x) 'ç' ";
+    std::fs::create_dir_all(home.join("projetos").join(odd)).unwrap();
+    std::fs::create_dir_all(home.join(".local/bin")).unwrap();
+    std::os::unix::fs::symlink("/usr", home.join("projetos/fora")).unwrap();
+    let locate = |tool: Tool, folder: &str| {
+        let args = ["-c", common::LOCATE, "sh", &tool.to_string(), folder];
+        let output = std::process::Command::new("sh").args(args).env("HOME", &home).output().unwrap();
+        let output = Output { code: output.status.code().unwrap(), stdout: output.stdout, stderr: output.stderr };
+        common::located(&output, tool)
+    };
+    let inside = |folder: &str| Ok(home.join("projetos").join(folder).display().to_string());
+    assert_eq!(locate(Tool::Terminal, odd), inside(odd));
+    assert_eq!(
+        locate(Tool::Terminal, "").map(|path| path.trim_end_matches('/').to_string()),
+        inside("").map(|path| path.trim_end_matches('/').to_string())
+    );
+    for folder in ["fora", "fora/bin", "sumiu"] {
+        assert!(locate(Tool::Terminal, folder).unwrap_err().contains("fora dela"), "{folder}");
+    }
+    assert!(locate(Tool::Lazygit, odd).unwrap_err().contains("não está instalado"));
+    let tool = home.join(".local/bin/lazygit");
+    std::fs::write(&tool, "#!/bin/sh\n").unwrap();
+    std::fs::set_permissions(&tool, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    assert_eq!(locate(Tool::Lazygit, odd), inside(odd));
+    std::fs::remove_dir_all(home.join("projetos")).unwrap();
+    assert_eq!(locate(Tool::Terminal, ""), Ok(home.display().to_string()), "sem a pasta dos projetos, a pessoal");
+    std::fs::remove_dir_all(home).unwrap();
 }
