@@ -1,6 +1,6 @@
 # Padrões de código
 
-Como as decisões [0026](../decisoes/0026-contextos-e-portas-no-nucleo.md), [0027](../decisoes/0027-janelas-em-modulos-e-componentes.md) e
+Por onde começar uma mudança: [receitas](receitas.md). Como as decisões [0026](../decisoes/0026-contextos-e-portas-no-nucleo.md), [0027](../decisoes/0027-janelas-em-modulos-e-componentes.md) e
 [0028](../decisoes/0028-padroes-dos-scripts.md) aparecem no dia a dia. Valem para código novo. O que já existe é levado a eles aos poucos, e um
 trecho antigo fora do padrão não é exemplo. Os nomes vêm do [glossário](glossario.md).
 
