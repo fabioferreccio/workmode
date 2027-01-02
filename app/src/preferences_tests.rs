@@ -21,6 +21,7 @@ struct World {
     at_login: Cell<bool>,
     entries: Cell<usize>,
     fails: Cell<bool>,
+    server: RefCell<Option<Server>>,
 }
 struct FakePage(Rc<World>, Sender<Value>);
 impl FakePage {
@@ -59,6 +60,17 @@ impl System for FakeSystem {
     }
     fn profiles(&self) -> Option<PathBuf> {
         Some(self.1.clone())
+    }
+    fn ollama(&self) -> Result<Option<Server>, String> {
+        let managed = settings::read(&self.1.with_file_name("bandeja.json")).ollama;
+        Ok(self.0.server.borrow().clone().map(|server| Server { managed, ..server }))
+    }
+    fn control_ollama(&self, managed: bool) -> Result<(), String> {
+        if self.0.fails.get() {
+            return Err("exige a senha de administrador".into());
+        }
+        self.0.server.borrow_mut().as_mut().unwrap().at_login = !managed;
+        Ok(())
     }
     fn start(&self, argument: &str) {
         self.0.started.borrow_mut().push(argument.into());
@@ -216,4 +228,27 @@ fn criar_abre_o_assistente_e_voltar_a_janela_so_redesenha_com_novidade() {
     let screens = scene.run(&[json!({ "kind": "new", "draft": {} }), focus(), focus()]);
     assert_eq!(screens.len(), 1);
     assert_eq!(*scene.0.started.borrow(), [CREATE]);
+}
+#[test]
+fn o_ollama_so_muda_de_dono_quando_a_pessoa_salva_e_o_sistema_aceita() {
+    let scene = Scene::new("ollama");
+    assert!(scene.run(&[]).remove(0)["ollama"].is_null(), "sem Ollama, sem cartão");
+    *scene.0.server.borrow_mut() = Some(Server { at_login: true, ..Server::default() });
+    let screens = scene.run(&[save(json!({ "turnOn": true }))]);
+    assert_eq!((&screens[1]["ollama"]["choice"], scene.saved().ollama), (&json!("system"), false), "nada muda sozinho");
+
+    scene.0.fails.set(true);
+    let screens = scene.run(&[save(json!({ "ollama": "workmode" }))]);
+    assert!(screens[1]["result"]["text"].as_str().unwrap().contains("senha") && !scene.saved().ollama);
+    scene.0.fails.set(false);
+    let screens = scene.run(&[save(json!({ "ollama": "workmode" }))]);
+    assert_eq!((&screens[1]["ollama"]["choice"], scene.saved().ollama), (&json!("workmode"), true));
+    assert_eq!(screens[1]["ollama"]["cameBack"], false);
+
+    // Uma atualização do Ollama recriou o atalho
+    scene.0.server.borrow_mut().as_mut().unwrap().at_login = true;
+    let screens = scene.run(&[json!({ "kind": "ollama", "draft": {} })]);
+    assert_eq!((&screens[0]["ollama"]["cameBack"], &screens[1]["ollama"]["cameBack"]), (&json!(true), &json!(false)));
+    scene.run(&[save(json!({ "ollama": "system" }))]);
+    assert!(!scene.saved().ollama && scene.0.server.borrow().as_ref().unwrap().at_login);
 }

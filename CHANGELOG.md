@@ -12,6 +12,7 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 - **Agir sozinho:** a bandeja pode pausar o ambiente depois de um tempo sem uso ou em um horário. Vem desligado e, por padrão, só pausa. Desligar sozinho só acontece sem sessões abertas, a menos que você permita. Na CLI, `workmode automation` ([referência](docs/referencia/cli.md#agir-sozinho)).
 - **Janela "Detalhes":** dá para parar um contêiner, descarregar um modelo, encerrar um programa da sua conta e compactar o disco do WSL por ela. Parar e encerrar perguntam na própria linha ([usar a bandeja](docs/guias/usar-a-bandeja.md#a-janela-de-detalhes)).
 - **Troca rápida de perfil:** no topo de Detalhes ou em **Configurações → Perfis**, com um clique. Trocar não liga nem desliga nada, e a janela diz o que muda ([usar a bandeja](docs/guias/usar-a-bandeja.md#as-configurações)).
+- **Servidor do Ollama:** dá para ligar e parar em Detalhes ou com `workmode ollama start` e `stop`, sem mexer no resto. Em **Configurações → Geral**, você escolhe se ele inicia com o sistema, como hoje, ou se o Workmode o liga e desliga com o ambiente. Nada muda sem você escolher ([referência](docs/referencia/cli.md#o-servidor-do-ollama)).
 
 ### Alterado
 - **Janela "Detalhes":** maior e em quatro abas, com três medidores sempre à vista: memória da VM, memória livre e memória de vídeo. Maximizada, o conteúdo fica no centro.

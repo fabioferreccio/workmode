@@ -8,7 +8,7 @@ use workmode_core::ranking::{self, Item, Resident};
 use workmode_core::reclaim::{Answer, Step};
 use workmode_core::{
     Action, Container, Disk, Distro, Ended, Glance, Gpu, Loaded, Lock, Place, Platform, Profile, Program, Ranking,
-    Snapshot, Usage, Way,
+    Server, Snapshot, Usage, Way,
 };
 
 /// Para a distro ficar pronta.
@@ -55,15 +55,92 @@ const DISK: &str = "$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding =
     $file.FullName; $file.Length; [IO.DriveInfo]::new($file.FullName.Substring(0, 1)).AvailableFreeSpace; \
     [bool]($file.Attributes -band [IO.FileAttributes]::SparseFile); $env:USERPROFILE";
 
+/// Onde o Ollama fica nesta conta e como ele inicia sozinho: pelo atalho que o instalador dele cria ou pelo registro. O que o Gerenciador
+/// de Tarefas desativou também conta como desativado. Ao tirar do início, o atalho é guardado, e não apagado.
+const OLLAMA: &str = r"$ErrorActionPreference = 'Stop'
+$folder = Join-Path $env:LOCALAPPDATA 'Programs\Ollama'
+$program = Join-Path $folder 'ollama app.exe'
+$link = Join-Path ([Environment]::GetFolderPath('Startup')) 'Ollama.lnk'
+$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$off = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved'
+$keep = Join-Path $env:LOCALAPPDATA 'workmode\ollama'
+$saved = Join-Path $keep 'Ollama.lnk'
+$values = Join-Path $keep 'run.json'
+function Get-Allowed($Key, $Name) {
+    $value = (Get-ItemProperty (Join-Path $off $Key) -ErrorAction SilentlyContinue).$Name
+    -not ($value -and ($value[0] -band 1))
+}
+$names = @()
+if (Test-Path $run) {
+    $names = @((Get-Item $run).Property | Where-Object { (Get-ItemPropertyValue $run $_) -like '*\Ollama\ollama*' })
+}
+";
+const OLLAMA_LOOK: &str = r"$login = (Test-Path $link) -and (Get-Allowed 'StartupFolder' 'Ollama.lnk')
+foreach ($name in $names) { $login = $login -or (Get-Allowed 'Run' $name) }
+'{0} {1}' -f (Test-Path $program), $login";
+/// O mesmo atalho que abriria ao entrar na conta, com as opções dele.
+const OLLAMA_OPENS: &str = r"$link, $saved, $program | Where-Object { Test-Path $_ } | Select-Object -First 1";
+/// Tudo o que roda da pasta dele, só nesta sessão. O "ollama app" vem antes: ele religaria o servidor.
+const OLLAMA_STOP: &str = r"$session = (Get-Process -Id $PID).SessionId
+Get-Process | Where-Object { $_.SessionId -eq $session -and $_.Path -like (Join-Path $folder '*') } |
+    Sort-Object { $_.Name -ne 'ollama app' } | Stop-Process -Force -ErrorAction SilentlyContinue";
+const OLLAMA_BY_HAND: &str = r"$null = New-Item -ItemType Directory -Force $keep
+if (Test-Path $link) { Move-Item -LiteralPath $link $saved -Force }
+if ($names) {
+    $old = @{}
+    foreach ($name in $names) { $old[$name] = Get-ItemPropertyValue $run $name }
+    ConvertTo-Json $old | Set-Content -LiteralPath $values -Encoding UTF8
+    foreach ($name in $names) { Remove-ItemProperty $run $name }
+}";
+const OLLAMA_AT_LOGIN: &str = r"if (Test-Path $values) {
+    foreach ($item in (Get-Content -LiteralPath $values -Raw -Encoding UTF8 | ConvertFrom-Json).PSObject.Properties) {
+        Set-ItemProperty $run $item.Name $item.Value
+        $names += $item.Name
+    }
+    Remove-Item -LiteralPath $values
+}
+if (Test-Path $saved) { Move-Item -LiteralPath $saved $link -Force }
+if (-not (Test-Path $link) -and -not $names) {
+    $new = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+    $new.TargetPath = $program
+    $new.WorkingDirectory = $folder
+    $new.Save()
+}
+Remove-ItemProperty (Join-Path $off 'StartupFolder') 'Ollama.lnk' -ErrorAction SilentlyContinue
+foreach ($name in $names) { Remove-ItemProperty (Join-Path $off 'Run') $name -ErrorAction SilentlyContinue }";
+
 pub struct Windows<S> {
     system: S,
     distro: String,
     ollama_port: u16,
+    /// A pessoa escolheu que o Workmode cuida do servidor do Ollama.
+    managed: bool,
 }
 
 impl<S: System> Windows<S> {
     pub fn new(system: S, profile: &Profile) -> Self {
-        Self { system, distro: profile.distro().to_string(), ollama_port: profile.ollama.port }
+        Self { system, distro: profile.distro().to_string(), ollama_port: profile.ollama.port, managed: false }
+    }
+
+    pub fn managing(self, managed: bool) -> Self {
+        Self { managed, ..self }
+    }
+
+    fn ollama(&self, script: &str) -> Result<String, String> {
+        // Sem o "exit", um último comando que não achou o que apagar sairia com 1. Erro de verdade para antes dele
+        let output = self.powershell(&format!("{OLLAMA}{script}\nexit 0"))?;
+        if output.code == 0 { Ok(String::from_utf8_lossy(&output.stdout).into_owned()) } else { Err(reason(&output)) }
+    }
+
+    /// Pelo Explorador, ele nasce com as variáveis da conta de agora, e não com as de quando o Workmode abriu.
+    fn start_server(&self) -> Result<(), String> {
+        let path = self.ollama(OLLAMA_OPENS)?;
+        let path = path.trim();
+        if path.is_empty() {
+            return Err(workmode_core::ollama::MISSING.into());
+        }
+        self.system.run("explorer.exe", &[path], QUERY_LIMIT)?;
+        common::wait_server(&self.system, self.ollama_port, true)
     }
 
     fn wsl(&self, args: &[&str]) -> Result<Output, String> {
@@ -261,6 +338,7 @@ impl<S: System> Platform for Windows<S> {
             sessions: processes.sessions,
             services: vec![],
             models: common::models(&self.system, self.ollama_port)?,
+            server: if self.managed { Some(common::answers(&self.system, self.ollama_port)?) } else { None },
         })
     }
 
@@ -320,6 +398,25 @@ impl<S: System> Platform for Windows<S> {
         let output = self.powershell(PROCESSOR)?;
         let units = String::from_utf8_lossy(&output.stdout).trim().parse::<u64>().ok().filter(|_| output.code == 0);
         units.map(|units| Duration::from_micros(units / 10)).ok_or_else(|| reason(&output))
+    }
+
+    fn server(&self) -> Result<Option<Server>, String> {
+        let running = common::answers(&self.system, self.ollama_port)?;
+        let text = self.ollama(OLLAMA_LOOK)?;
+        let words: Vec<_> = text.split_whitespace().collect();
+        let [installed, at_login] = words[..] else { return Err("resposta inesperada sobre o Ollama".into()) };
+        let at_login = at_login == "True";
+        match (installed == "True", running) {
+            (true, _) => Ok(Some(Server { running, at_login, managed: self.managed, ..Server::default() })),
+            (false, true) => Ok(Some(Server {
+                running,
+                refusal: Some(
+                    "o Ollama que responde não foi instalado nesta conta, e o Workmode não cuida dele".into(),
+                ),
+                ..Server::default()
+            })),
+            (false, false) => Ok(None),
+        }
     }
 
     fn disk(&self) -> Result<Option<Disk>, String> {
@@ -416,6 +513,12 @@ impl<S: System> Platform for Windows<S> {
             Action::StartService { .. } | Action::StopService { .. } => {
                 Err("os serviços da conta só existem no Linux nativo".into())
             }
+            Action::StartServer => self.start_server(),
+            Action::StopServer => {
+                self.ollama(OLLAMA_STOP)?;
+                common::wait_server(&self.system, self.ollama_port, false)
+            }
+            Action::ServerAtLogin { on } => self.ollama(if *on { OLLAMA_AT_LOGIN } else { OLLAMA_BY_HAND }).map(|_| ()),
             Action::TerminateDistro { .. } => self.terminate(),
         }
     }

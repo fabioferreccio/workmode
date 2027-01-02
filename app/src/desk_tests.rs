@@ -176,6 +176,7 @@ fn setup(distro: Distro) -> Setup {
         sessions: vec![Session { kind: SessionKind::Editor, name: "nvim".into() }],
         services: vec![],
         models: vec![],
+        server: None,
     };
     let usage = Usage { available_mb: 10035, vm_resident_mb: 2253, vm_private_mb: 3000, ..Usage::default() };
     let world = Arc::new(Mutex::new(World {

@@ -88,6 +88,7 @@ impl Watch {
             sessions: vec![],
             services: vec![],
             models: vec![],
+            server: None,
         };
         Ok(View { state: State::Off, usage, notes: stopped.notes(profile, &usage), snapshot: None })
     }

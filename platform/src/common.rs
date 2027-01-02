@@ -66,6 +66,19 @@ pub fn stop(
     }
 }
 
+/// Ligar pode demorar na primeira vez depois de instalar.
+const SERVER_LIMIT: Duration = Duration::from_secs(60);
+
+pub fn answers(system: &impl System, port: u16) -> Result<bool, String> {
+    Ok(system.ollama(port, "GET", "/api/version", "")?.is_some())
+}
+
+/// Espera o servidor do Ollama responder ou deixar de responder.
+pub fn wait_server(system: &impl System, port: u16, on: bool) -> Result<(), String> {
+    let failure = if on { "ele não respondeu" } else { "ele continua respondendo" };
+    wait(system, &format!("{failure} na porta {port}"), SERVER_LIMIT, || Ok(answers(system, port)? == on))
+}
+
 pub fn models(system: &impl System, port: u16) -> Result<Vec<String>, String> {
     let Some(text) = system.ollama(port, "GET", "/api/ps", "")? else {
         return Ok(vec![]);

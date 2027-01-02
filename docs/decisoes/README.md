@@ -25,6 +25,10 @@ situação da antiga.
 | [0018](0018-janela-so-para-preparar.md) | Janela sob demanda, só para preparar o computador | Aceita; janelas de detalhes e configurações definidas pela 0019 |
 | [0019](0019-janelas-de-detalhes-e-configuracoes.md) | Janelas sob demanda para detalhes e configurações | Aceita |
 | [0020](0020-liberar-memoria-sem-fechar-nada.md) | Liberar memória sem fechar nada, e ranking de consumo | Aceita |
+| [0021](0021-agir-em-uma-coisa-so.md) | Parar, descarregar ou encerrar uma coisa só | Aceita |
+| [0022](0022-compactar-o-disco-do-wsl.md) | Compactar o disco virtual do WSL | Aceita |
+| [0023](0023-pausar-sozinho.md) | Pausar sozinho, por falta de uso ou horário | Aceita |
+| [0024](0024-servidor-do-ollama.md) | O servidor do Ollama acompanha o ambiente, se a pessoa quiser | Aceita |
 
 ## Modelo
 

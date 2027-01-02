@@ -14,7 +14,8 @@ use workmode_core::reclaim::{self, Reclaimed};
 use workmode_core::single::{self, Place, Target, Way};
 use workmode_core::text::{self, Limit, size};
 use workmode_core::{
-    Command, Disk, Distro, Heavy, Loaded, Prepared, Profile, Ranking, SessionKind, Snapshot, State, Usage, Vram, disk,
+    Command, Disk, Distro, Heavy, Loaded, Prepared, Profile, Ranking, Server, SessionKind, Snapshot, State, Usage,
+    Vram, disk,
 };
 
 /// Argumento que abre esta janela em vez da bandeja.
@@ -72,6 +73,7 @@ impl<P: Page> Details<P> {
                     let place = if answer["place"] == "environment" { Place::Environment } else { Place::Computer };
                     self.one(&Target::Program { place, name: text("name") })
                 }
+                Some("server") => self.one(&Target::Server { on: answer["on"] == true }),
                 Some("profile") => profiles::choose(&self.settings, Path::new(&text("path"))),
                 Some("prepare") => {
                     (self.start)(PREPARE);
@@ -117,6 +119,7 @@ impl<P: Page> Details<P> {
             loaded,
             ranking: platform.ranking(),
             about: platform.about_containers(),
+            server: platform.server(),
             disk: platform.disk(),
             now,
             usage,
@@ -187,7 +190,8 @@ impl<P: Page> Details<P> {
     }
 }
 
-const ANSWERS: [&str; 13] = [
+const ANSWERS: [&str; 14] = [
+    "server",
     "refresh",
     "prepare",
     "settings",
@@ -211,6 +215,7 @@ struct Seen {
     vram: Vram,
     ranking: Ranking,
     about: Vec<(String, String)>,
+    server: Result<Option<Server>, String>,
     disk: Result<Option<Disk>, String>,
 }
 
@@ -329,6 +334,7 @@ fn view(profile: &Profile, seen: &Seen) -> Value {
         "sessions": (!native).then(|| sessions.collect::<Vec<_>>()),
         "containers": containers.collect::<Vec<_>>(),
         "models": models.collect::<Vec<_>>(),
+        "ollama": ollama(&seen.server),
         "services": now.services,
         "otherDistros": now.other_distros,
         "disk": virtual_disk(now.distro, &seen.disk),
@@ -336,10 +342,27 @@ fn view(profile: &Profile, seen: &Seen) -> Value {
     })
 }
 
+/// O servidor do Ollama. Vazio se ele não existe neste computador.
+fn ollama(server: &Result<Option<Server>, String>) -> Value {
+    match server {
+        Ok(Some(server)) => json!({
+            "running": server.running,
+            "refusal": server.refusal.as_ref().map(|text| sentence(text)),
+            "stopNote": single::STOP_NOTE,
+        }),
+        Ok(None) => Value::Null,
+        Err(error) => json!({ "running": false, "unknown": true, "refusal": error }),
+    }
+}
+
+fn sentence(text: &str) -> String {
+    format!("{}{}.", text[..1].to_uppercase(), &text[1..])
+}
+
 /// A aba do disco. `refusal` é o motivo de não compactar agora; `mustBeOff`, quando desligar resolve.
 fn virtual_disk(distro: Distro, disk: &Result<Option<Disk>, String>) -> Value {
     match disk {
-        Ok(None) => json!({ "refusal": format!("{}{}.", disk::NATIVE[..1].to_uppercase(), &disk::NATIVE[1..]) }),
+        Ok(None) => json!({ "refusal": sentence(disk::NATIVE) }),
         Err(error) => json!({ "refusal": error }),
         Ok(Some(disk)) => json!({
             "path": disk.path,
@@ -347,7 +370,7 @@ fn virtual_disk(distro: Distro, disk: &Result<Option<Disk>, String>) -> Value {
             "drive": disk.drive,
             "free": size(disk.free_mb),
             "mustBeOff": distro == Distro::Running,
-            "refusal": disk::refusal(distro, disk).map(|text| format!("{}{}.", text[..1].to_uppercase(), &text[1..])),
+            "refusal": disk::refusal(distro, disk).map(sentence),
         }),
     }
 }

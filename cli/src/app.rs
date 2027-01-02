@@ -1,18 +1,19 @@
-use crate::args::{self, Kind, Options, Request, Task};
+use crate::args::{self, Kind, Options, Request, Server as Verb, Task};
 use crate::automation;
 use crate::prepare::{self, Desk};
 use serde::Serialize;
 use std::io::Write;
 use std::path::Path;
 use workmode_core::disk::{self, Compacted, Disk};
+use workmode_core::ollama;
 use workmode_core::reclaim;
 use workmode_core::routine::Automation;
 use workmode_core::setup::Item;
 use workmode_core::single::{self, Target};
 use workmode_core::text::{self, Limit};
 use workmode_core::{
-    Command, Consent, Distro, Finish, Place, Plan, Platform, Prepared, Profile, Ranking, Reclaimed, Snapshot, State,
-    Step, Usage, Vram,
+    Command, Consent, Distro, Finish, Place, Plan, Platform, Prepared, Profile, Ranking, Reclaimed, Server, Snapshot,
+    State, Step, Usage, Vram,
 };
 
 const VERSION: &str = include_str!("../../VERSION");
@@ -79,6 +80,9 @@ pub(crate) struct Report {
     /// O disco virtual do WSL, no `status` e no `compact --dry-run`.
     #[serde(skip_serializing_if = "Option::is_none")]
     disk: Option<Disk>,
+    /// O servidor do Ollama, no `status` e no `ollama`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ollama: Option<Server>,
     /// O que o `compact` fez.
     #[serde(skip_serializing_if = "Option::is_none")]
     compact: Option<Compacted>,
@@ -129,6 +133,7 @@ impl Report {
             vram_freed_mb: None,
             automation: None,
             disk: None,
+            ollama: None,
             compact: None,
             target: None,
             processes_left: None,
@@ -181,6 +186,10 @@ pub fn run(
     let result = match &request {
         Request::Prepare(options) => prepare::run(options, desk, open, text),
         Request::Automation(options) => automation::run(options, desk, text),
+        Request::Run(Options { task: Task::Ollama(Some(Verb::Manage | Verb::System)), .. }) => {
+            let Request::Run(options) = &request else { unreachable!("acabou de conferir") };
+            desk.settings().and_then(|file| care(options, &file, open, text))
+        }
         Request::Run(options) => execute(options, open, confirm, text),
         Request::Help | Request::Version => return 0,
     };
@@ -218,6 +227,15 @@ fn execute(options: &Options, open: Open, confirm: Confirm, out: &mut dyn Write)
             let target = find(platform.as_ref(), *kind, name, *place)?;
             return one(options, platform.as_mut(), &profile, target, confirm, out);
         }
+        Task::Ollama(Some(verb)) => {
+            let target = Target::Server { on: *verb == Verb::Start };
+            return one(options, platform.as_mut(), &profile, target, confirm, out);
+        }
+        Task::Ollama(None) => {
+            let server = platform.server()?;
+            say(server.as_ref().map_or(vec![format!("Nada a mostrar: {}.", ollama::MISSING)], Server::lines));
+            return Ok(Report { ollama: server, ..Report::new(Outcome::Done) });
+        }
         Task::Compact => return compact(options, platform.as_mut(), out),
         Task::Run(command) => Some(*command),
         Task::Reclaim => return reclaim(options, platform.as_mut(), out),
@@ -230,9 +248,11 @@ fn execute(options: &Options, open: Open, confirm: Confirm, out: &mut dyn Write)
         let vram = Vram::look(platform.as_ref(), &platform.loaded());
         // Só informa: sem ele, o resto do status continua valendo
         let disk = platform.disk().ok().flatten();
+        let server = platform.server().ok().flatten();
         say(text::status(&now, &profile, &usage, Limit::NONE));
         say(text::vram(&vram));
         say(disk.iter().map(text::disk).collect());
+        say(server.as_ref().map_or(vec![], Server::lines));
         say(text::ranking(&ranking, now.distro == Distro::Native));
         let mut report = Report::new(Outcome::Done);
         report.state = Some(now.state(&profile));
@@ -242,6 +262,7 @@ fn execute(options: &Options, open: Open, confirm: Confirm, out: &mut dyn Write)
         report.ranking = Some(ranking);
         report.vram = Some(vram);
         report.disk = disk;
+        report.ollama = server;
         return Ok(report);
     };
 
@@ -325,6 +346,29 @@ fn compact(options: &Options, platform: &mut dyn Platform, out: &mut dyn Write) 
     Ok(Report { compact: Some(result), ..Report::new(Outcome::Done) })
 }
 
+/// Muda quem cuida do servidor do Ollama. Não pergunta: o próprio comando é a escolha, e dá para voltar atrás.
+fn care(options: &Options, settings: &Path, open: Open, out: &mut dyn Write) -> Result<Report, String> {
+    let profile = workmode_platform::load_profile(options.profile.as_ref())?;
+    let mut platform = open(&profile)?;
+    let managed = options.task == Task::Ollama(Some(Verb::Manage));
+    let server = ollama::ready(platform.as_ref())?;
+    let mut say = |line: &str| _ = writeln!(out, "{line}");
+    say(if managed {
+        "Será feito: o Ollama deixa de iniciar com o sistema, e o Workmode o liga e o desliga com o ambiente."
+    } else {
+        "Será feito: o Ollama volta a iniciar com o sistema, e o Workmode não o liga nem desliga mais."
+    });
+    if options.dry_run {
+        say("Simulação: nada foi alterado.");
+        return Ok(Report { ollama: Some(server), ..Report::new(Outcome::Planned) });
+    }
+    ollama::control(platform.as_mut(), managed)?;
+    workmode_platform::settings::save_ollama(settings, managed)?;
+    say("Feito. O servidor continua como está agora.");
+    let server = platform.server()?.map(|server| Server { managed, ..server });
+    Ok(Report { ollama: server, ..Report::new(Outcome::Done) })
+}
+
 fn find(platform: &dyn Platform, kind: Kind, name: &str, place: Option<Place>) -> Result<Target, String> {
     let name = name.to_string();
     Ok(match kind {
@@ -356,12 +400,20 @@ fn one(
 ) -> Result<Report, String> {
     let mut say = |line: &str| _ = writeln!(out, "{line}");
     let finish = |result| Report { target: Some(target.clone()), ..Report::new(result) };
-    single::describe(platform, profile, &target)?.iter().for_each(|line| say(line));
+    let lines = single::describe(platform, profile, &target)?;
+    let warned = lines.len() > 1;
+    lines.iter().for_each(|line| say(line));
     if options.dry_run {
         say("Simulação: nada foi alterado.");
         return Ok(finish(Outcome::Planned));
     }
-    if !options.yes && !matches!(target, Target::Model { .. }) {
+    // Parar o servidor sem nenhum modelo carregado não interrompe nada
+    let asks = match target {
+        Target::Model { .. } | Target::Server { on: true } => false,
+        Target::Server { on: false } => warned,
+        _ => true,
+    };
+    if !options.yes && asks {
         match if options.json { None } else { confirm("Continuar?") } {
             Some(true) => {}
             Some(false) => {

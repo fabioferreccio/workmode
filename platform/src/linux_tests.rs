@@ -4,7 +4,7 @@ use super::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 use workmode_core::reclaim::{self, Status};
-use workmode_core::{Command, Consent, Finish, Prepared, State, Vram, Watch, text};
+use workmode_core::{Command, Consent, Finish, Prepared, State, Vram, Watch, ollama, text};
 
 const FILE: &str = "/srv/compose.yaml";
 const MODEL: &str = r#"{"models":[{"name":"bge-m3:latest","size":1}]}"#;
@@ -33,8 +33,34 @@ struct Machine {
     sudo: bool,
     /// Modelo que está no meio de uma resposta.
     answering: bool,
+    /// O Ollama como serviço: da conta (`true`) ou do sistema, e se inicia sozinho.
+    unit: Option<(bool, bool)>,
     calls: Vec<String>,
     clock: Duration,
+}
+
+impl Machine {
+    fn unit(&self, user: bool) -> &'static str {
+        match (self.unit, self.ollama.is_some()) {
+            (Some((at, true)), true) if at == user => "LoadState=loaded\nActiveState=active\nUnitFileState=enabled\n",
+            (Some((at, true)), false) if at == user => {
+                "LoadState=loaded\nActiveState=inactive\nUnitFileState=enabled\n"
+            }
+            (Some((at, false)), true) if at == user => "LoadState=loaded\nActiveState=active\nUnitFileState=disabled\n",
+            (Some((at, false)), false) if at == user => {
+                "LoadState=loaded\nActiveState=inactive\nUnitFileState=disabled\n"
+            }
+            _ => "LoadState=not-found\nActiveState=inactive\nUnitFileState=\n",
+        }
+    }
+    fn change(&mut self, verb: &str) {
+        let unit = self.unit.as_mut().unwrap();
+        match verb {
+            "start" => self.ollama = Some(r#"{"models":[]}"#.into()),
+            "stop" => self.ollama = None,
+            _ => unit.1 = verb == "enable",
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -104,6 +130,16 @@ impl System for Fake {
                 if !machine.containers.contains(&line) {
                     machine.containers.push_str(&line);
                 }
+                ok("")
+            }
+            ["systemctl", "--user", "show", OLLAMA, _] => ok(machine.unit(true)),
+            ["systemctl", "show", OLLAMA, _] => ok(machine.unit(false)),
+            ["sudo", "-n", "systemctl", verb, OLLAMA] if machine.sudo => {
+                machine.change(verb);
+                ok("")
+            }
+            ["systemctl", "--user", verb @ ("start" | "stop" | "enable" | "disable"), OLLAMA] => {
+                machine.change(verb);
                 ok("")
             }
             ["systemctl", "--user", ..] if machine.no_manager => {
@@ -197,6 +233,7 @@ fn machine() -> Machine {
         dies_at: usize::MAX,
         sudo: false,
         answering: false,
+        unit: None,
         calls: vec![],
         clock: Duration::ZERO,
     }
@@ -589,4 +626,40 @@ fn servicos_com_systemd_real() {
         std::fs::remove_file(folder.join(format!("{id}-{kind}.service"))).unwrap();
     }
     systemctl(&["daemon-reload"]);
+}
+#[test]
+fn ollama_da_conta_e_controlado_sem_sudo() {
+    let (linux, shared) = start(Machine { unit: Some((true, true)), ..machine() });
+    let mut linux = linux.managing(true);
+    let server = linux.server().unwrap().unwrap();
+    assert!(server.came_back() && !server.running && !server.system_wide, "{server:?}");
+    ollama::control(&mut linux, true).unwrap();
+    assert_eq!(linux.query().unwrap().server, Some(false));
+    linux.execute(&Action::StartServer).unwrap();
+    assert_eq!(linux.query().unwrap().server, Some(true));
+    linux.execute(&Action::StopServer).unwrap();
+    let server = linux.server().unwrap().unwrap();
+    assert!(!server.running && !server.at_login);
+    assert!(!shared.borrow().calls.iter().any(|call| call.contains("sudo")));
+}
+#[test]
+fn ollama_do_sistema_so_muda_com_sudo_sem_senha_e_explica_quando_nao_da() {
+    let (mut linux, shared) = start(Machine { unit: Some((false, true)), ..machine() });
+    assert!(linux.server().unwrap().unwrap().system_wide);
+    let error = ollama::control(&mut linux, true).unwrap_err();
+    assert!(error.contains("senha de administrador") && error.contains("sudo systemctl disable ollama"), "{error}");
+    assert!(linux.execute(&Action::StartServer).unwrap_err().contains("sudo systemctl start ollama"));
+    shared.borrow_mut().sudo = true;
+    ollama::control(&mut linux, true).unwrap();
+    linux.execute(&Action::StartServer).unwrap();
+    let server = linux.server().unwrap().unwrap();
+    assert!(server.running && !server.at_login);
+}
+#[test]
+fn ollama_sem_servico_so_e_mostrado() {
+    let (mut linux, shared) = start(machine());
+    assert_eq!(linux.server(), Ok(None));
+    shared.borrow_mut().ollama = Some(MODEL.into());
+    assert!(linux.server().unwrap().unwrap().running);
+    assert!(ollama::control(&mut linux, true).unwrap_err().contains("aberto à mão"));
 }

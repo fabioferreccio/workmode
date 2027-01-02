@@ -86,7 +86,7 @@ livre no computador e a memória de vídeo da placa NVIDIA. Sem essa placa, o te
 |---|---|
 | Visão geral | Sessões abertas, resumo dos contêineres e modelos, os 3 maiores consumos e o tamanho do disco do WSL |
 | Memória & Processos | Os 5 que mais ocupam no ambiente e os 5 do resto do computador, só com o nome, e **Liberar memória** |
-| Contêineres & Modelos | **Parar** um contêiner ou **Descarregar** um modelo, sem mexer no resto |
+| Contêineres & Modelos | **Parar** um contêiner, **Descarregar** um modelo ou ligar e parar o servidor do Ollama, sem mexer no resto |
 | Disco & Manutenção | Diminuir o disco virtual do WSL |
 
 - **Liberar memória** não fecha nada e, por isso, não pergunta. Descarrega os modelos do Ollama, libera o cache do Linux e enxuga os
@@ -112,6 +112,7 @@ livre no computador e a memória de vídeo da placa NVIDIA. Sem essa placa, o te
 |---|---|---|
 | Geral | Abrir com o Windows | Abre a bandeja quando você entra na conta. Vem desativado e vale só para a sua conta |
 | Geral | Ao iniciar o computador | **Começar desligado**, o padrão, ou **Ligar sozinho**: liga o ambiente logo ao entrar, sem perguntar. Só vale com a opção acima ativada |
+| Geral | Ollama | **Iniciar com o Windows**, como o Ollama vem, ou **Controlado pelo Workmode**: liga e desliga com o ambiente e não inicia mais com o sistema |
 | Automação | Por falta de uso | Depois de 15, 30, 60 ou 120 minutos sem ninguém no teclado e com o ambiente parado |
 | Automação | Em um horário | De segunda a sexta ou todos os dias |
 | Automação | Permitir desligar mesmo com sessões abertas | Aparece quando você escolhe desligar. Fecha terminais, editores e agentes, e o que não foi salvo se perde |
@@ -122,6 +123,9 @@ livre no computador e a memória de vídeo da placa NVIDIA. Sem essa placa, o te
 **A automação vem desligada.** Ao ativar, ela só pausa: para os contêineres e descarrega os modelos, sem fechar nada. Mesmo que você escolha
 desligar, com sessão aberta ela só pausa, a menos que você permita. Só funciona com a bandeja aberta
 ([como ela decide](../referencia/cli.md#agir-sozinho)).
+
+**O Ollama fica como está** até você escolher. Se uma atualização dele recriar o início automático, esta janela avisa e oferece
+desativar de novo ([detalhes, inclusive no Linux](../referencia/cli.md#o-servidor-do-ollama)).
 
 Em **Geral** e **Automação**, nada muda até **Salvar alterações**. Abrir a bandeja à mão, pelo Menu Iniciar ou pelo menu de aplicativos, nunca liga o ambiente sozinho.
 Se o ambiente não conseguir ligar ao entrar na conta, um aviso mostra o motivo, uma vez.

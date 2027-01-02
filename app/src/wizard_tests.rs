@@ -104,6 +104,7 @@ impl Platform for Fake {
             sessions: vec![],
             services: vec![],
             models: vec![],
+            server: None,
         })
     }
     fn glance(&self) -> Result<Glance, String> {

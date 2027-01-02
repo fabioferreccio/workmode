@@ -104,11 +104,32 @@ function memoriaEProcessos({ heavy }) {
 
 function conteineresEModelos(dados) {
   const conteineres = dados.containers.map((item) => linhaComAcao(item, (celula) => pararContainer(item, celula)));
-  const modelos = dados.models.map((item) => itemDaLista(item, botao("Descarregar", () => enviar("unload", { name: item.name }), "pequeno")));
   return [criar("div", { className: "lado" },
     cartao("Contêineres Docker", selo(String(conteineres.length)), conteineres.length ? criar("ul", { className: "altas" }, ...conteineres) : vazio("Nenhum contêiner em execução")),
-    cartao("Modelos do Ollama", selo(String(modelos.length)), modelos.length ? criar("ul", { className: "altas" }, ...modelos) : vazio("Nenhum modelo carregado"),
-      criar("small", { className: "dica" }, "Descarregar devolve a memória na hora, sem mexer no resto. O modelo volta no próximo uso.")))];
+    ollama(dados))];
+}
+
+// O servidor e os modelos carregados nele
+function ollama(dados) {
+  const modelos = dados.models.map((item) => itemDaLista(item, botao("Descarregar", () => enviar("unload", { name: item.name }), "pequeno")));
+  const lista = criar("ul", { className: "altas" }, ...modelos);
+  const servidor = dados.ollama;
+  if (!servidor) return cartao("Ollama", null, vazio("O Ollama não está instalado neste computador."));
+  const estado = servidor.unknown ? selo("Não respondeu", "warning") : servidor.running ? selo("Ligado", "ok ponto") : selo("Desligado", "ponto");
+  const linhaDoServidor = criar("div", { className: "pontas" }, estado);
+  if (!servidor.refusal) {
+    const parar = () => {
+      if (!dados.models.length) return enviar("server", { on: false });
+      const nomes = dados.models.map((item) => item.name).join(", ");
+      perguntar(linhaDoServidor, `Parar o servidor? ${nomes} ${servidor.stopNote}.`, "Parar servidor", () => enviar("server", { on: false }));
+    };
+    linhaDoServidor.append(servidor.running ? botao("Parar servidor", parar, "pequeno") : botao("Ligar servidor", () => enviar("server", { on: true }), "pequeno"));
+  }
+  const frase = servidor.running ? "Servidor pronto, sem nenhum modelo carregado." : "Servidor desligado: a memória e a memória de vídeo dele estão livres.";
+  return cartao("Ollama", modelos.length ? selo(String(modelos.length)) : null, linhaDoServidor,
+    ...(servidor.refusal ? [criar("small", { className: "dica" }, servidor.refusal)] : []),
+    ...(modelos.length ? [lista, criar("small", { className: "dica" }, "Descarregar devolve a memória na hora e deixa o servidor pronto. O modelo volta no próximo uso.")]
+      : servidor.unknown ? [] : [vazio(frase)]));
 }
 
 function disco({ disk }, compactado) {

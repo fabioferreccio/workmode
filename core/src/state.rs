@@ -72,6 +72,9 @@ pub struct Snapshot {
     pub services: Vec<String>,
     /// Modelos do Ollama carregados na memória.
     pub models: Vec<String>,
+    /// O servidor do Ollama está ligado. Só quando o Workmode cuida dele: sem isso, o ligar e o desligar não mexem nele.
+    #[serde(rename = "ollamaServer", skip_serializing_if = "Option::is_none")]
+    pub server: Option<bool>,
 }
 
 impl Snapshot {
@@ -187,6 +190,7 @@ mod tests {
             sessions: vec![],
             services: vec![],
             models: vec![],
+            server: None,
         };
         change(&mut now);
         now.notes(&profile, &Usage { available_mb: 8000, vm_resident_mb, ..Usage::default() }).join("\n")
@@ -244,6 +248,7 @@ mod tests {
             sessions: vec![],
             services: services.iter().map(|name| name.to_string()).collect(),
             models: vec![],
+            server: None,
         };
         let both = ["x.service", "y.service"];
         let look = |now: Snapshot, profile: &Profile| (now.state(profile), now.notes(profile, &Usage::default()).len());
