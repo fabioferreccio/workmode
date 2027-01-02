@@ -5,8 +5,8 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-const PRIMARY: &str = include_str!("../../config/primary.example.json");
-const SECONDARY: &str = include_str!("../../config/secondary.example.json");
+const PRIMARY: &str = include_str!("../../../config/primary.example.json");
+const SECONDARY: &str = include_str!("../../../config/secondary.example.json");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum System {

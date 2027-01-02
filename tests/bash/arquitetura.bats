@@ -13,18 +13,22 @@ depende() { sed -i "s|^\[dependencies\]|&\n$2|" "$R/$1/Cargo.toml"; }
 
 @test "arquitetura: o código atual é aceito" { confere; echo "$output"; [ "$status" -eq 0 ]; }
 @test "arquitetura: o núcleo não toca no sistema" {
-  cp "$R/core/src/plan.rs" "$R/ok"
+  cp "$R/core/src/environment/plan.rs" "$R/ok"
   for line in 'use std::fs;' 'use std::{fmt, process::Command};' 'fn x() { std::env::var("X"); }' 'use std::net::TcpStream;' 'fn x() { println!(""); }' 'use std::time::Instant;'; do
-    cp "$R/ok" "$R/core/src/plan.rs"; no_codigo core/src/plan.rs "$line"; recusa "core/src/plan.rs: o núcleo não toca no sistema"
+    cp "$R/ok" "$R/core/src/environment/plan.rs"; no_codigo core/src/environment/plan.rs "$line"; recusa "core/src/environment/plan.rs: o núcleo não toca no sistema"
   done
 }
 @test "arquitetura: módulo em subpasta também é conferido" {
-  mkdir "$R/core/src/novo"; echo 'use std::fs;' > "$R/core/src/novo/mod.rs"; recusa "core/src/novo/mod.rs"
+  echo 'use std::fs;' > "$R/core/src/memory/novo.rs"; recusa "core/src/memory/novo.rs: o núcleo não toca"
+}
+@test "arquitetura: arquivo solto ou pasta que não é um contexto são recusados" {
+  touch "$R/core/src/util.rs"; mkdir "$R/core/src/helpers"
+  recusa "core/src/util.rs: no núcleo"; recusa "core/src/helpers: no núcleo"
 }
 @test "arquitetura: comentário, texto e teste não contam" {
-  no_codigo core/src/plan.rs '// std::fs e unsafe'
-  no_codigo core/src/plan.rs 'const X: &str = "std::fs e unsafe";'
-  printf '#[cfg(test)]\nmod tests {\n    use std::fs;\n}\n' > "$R/core/src/outro.rs"
+  no_codigo core/src/environment/plan.rs '// std::fs e unsafe'
+  no_codigo core/src/environment/plan.rs 'const X: &str = "std::fs e unsafe";'
+  printf '#[cfg(test)]\nmod tests {\n    use std::fs;\n}\n' > "$R/core/src/memory/outro.rs"
   confere; echo "$output"; [ "$status" -eq 0 ]
 }
 @test "arquitetura: dependência para cima é recusada" {

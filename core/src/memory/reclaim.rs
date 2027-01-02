@@ -1,6 +1,6 @@
 //! "Liberar memória": devolve o que dá sem fechar nada. Terminais, editores, agentes e contêineres continuam como estão.
 
-use crate::{Distro, Platform, Snapshot, Usage, gpu};
+use crate::{Distro, Platform, Snapshot, Usage, memory::gpu};
 use serde::Serialize;
 use std::fmt;
 

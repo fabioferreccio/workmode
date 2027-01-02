@@ -1,6 +1,6 @@
 //! Uma ação pedida pela pessoa, igual no menu e na janela de detalhes. As proteções são do ciclo do `core`.
 
-use workmode_core::routine::Act;
+use workmode_core::automation::routine::Act;
 use workmode_core::text::{self, Limit};
 use workmode_core::{Command, Consent, Finish, Platform, Prepared, Profile};
 

@@ -5,8 +5,8 @@ use crate::pane::{Closed, Page, Pane};
 use crate::settings;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
-use workmode_core::draft::{self, Answers, Computer, System};
-use workmode_core::setup::{self, End, Host, Report, Talk};
+use workmode_core::preparation::draft::{self, Answers, Computer, System};
+use workmode_core::preparation::setup::{self, End, Host, Report, Talk};
 use workmode_core::{Command, Consent, Finish, Mode, Platform, Prepared, Profile, text};
 
 /// Argumento que abre esta janela em vez da bandeja.

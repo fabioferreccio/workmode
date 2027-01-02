@@ -8,8 +8,8 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
-use workmode_core::reclaim::{Answer, Step};
-use workmode_core::single::{Ended, Program};
+use workmode_core::memory::programs::{Ended, Program};
+use workmode_core::memory::reclaim::{Answer, Step};
 use workmode_core::{Action, Container, Glance, Gpu, Lock, Platform, Session};
 
 const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../config/primary.example.json");

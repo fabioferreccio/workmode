@@ -21,6 +21,19 @@ Cada componente passa pelo mesmo laço: **conferir → aplicar → conferir de n
 | `ausente` | Falta instalar ou configurar |
 | `divergente` | Existe, mas diferente do perfil; só muda com autorização e backup |
 
+### Contextos do núcleo
+O `core/` tem uma pasta por assunto, com os mesmos nomes do [glossário](glossario.md).
+
+| Contexto | Responde por |
+|---|---|
+| `environment` | Ler o estado, planejar e executar ligar, pausar e desligar; contêiner, modelo ou servidor, um de cada vez |
+| `memory` | Medir, mostrar quem ocupa mais, liberar e encerrar um programa |
+| `preparation` | Criar o perfil e instalar o que falta |
+| `automation` | Pausar ou desligar sozinho |
+| `maintenance` | Compactar o disco virtual |
+
+`profile` e `text` servem a todos. O porquê e as portas: [decisão 0026](../decisoes/0026-contextos-e-portas-no-nucleo.md) e [padrões](padroes.md).
+
 ### Garantias que os testes cobram
 - Conferir e simular não alteram nenhum arquivo.
 - A segunda execução não muda nada.

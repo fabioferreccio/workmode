@@ -1,7 +1,7 @@
 //! Quem mais ocupa memória, no ambiente e no computador. Sai só o nome do programa ou do contêiner: argumento, pasta, usuário e
 //! título de janela não passam adiante.
 
-use crate::inventory::{self, HOLD_ARGS, Process};
+use crate::environment::inventory::{self, HOLD_ARGS, Process};
 use crate::{Place, Program, Way};
 use serde::Serialize;
 use std::collections::BTreeMap;

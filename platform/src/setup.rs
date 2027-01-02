@@ -6,8 +6,8 @@ use crate::system::System;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-use workmode_core::setup::{Elevated, Found, Host, Item, Report};
-use workmode_core::{Lock, Profile, inventory};
+use workmode_core::preparation::setup::{Elevated, Found, Host, Item, Report};
+use workmode_core::{Lock, Profile, environment::inventory};
 
 /// A simulação entra no Ubuntu e pergunta a versão de cada programa.
 const SIMULATE_LIMIT: Duration = Duration::from_secs(15 * 60);

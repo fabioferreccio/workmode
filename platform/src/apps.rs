@@ -86,7 +86,7 @@ mod real {
         EnumWindows, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, WM_CLOSE,
     };
     use workmode_core::Ended;
-    use workmode_core::routine::Clock;
+    use workmode_core::automation::routine::Clock;
 
     /// Para o programa fechar sozinho. Se ele estiver perguntando algo à pessoa, o resultado diz que continua aberto.
     const CLOSE_LIMIT: Duration = Duration::from_secs(10);

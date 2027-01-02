@@ -143,8 +143,8 @@ configurações, sair, abrir pela entrada automática gravada e encontrar o ambi
 [Decisão 0018](../decisoes/0018-janela-so-para-preparar.md). O fluxo é do `core/`, e a CLI usa o mesmo em `workmode init` e `workmode setup`:
 
 ```
- core/draft.rs    perguntas, padrões e perfil conferido
- core/setup.rs    lê a simulação, decide a próxima etapa e quando parar   ◄── Talk: mostrar e perguntar
+ core/preparation/draft.rs    perguntas, padrões e perfil conferido
+ core/preparation/setup.rs    lê a simulação, decide a próxima etapa e quando parar   ◄── Talk: mostrar e perguntar
        │ Host
  platform/setup.rs   setup.ps1, permissão de administrador, RunOnce; no Linux, só consultas
 ```

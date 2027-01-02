@@ -4,8 +4,8 @@ use crate::app::{Open, Outcome, Report, on};
 use crate::args::Prepare;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use workmode_core::draft::{self, Answers, Computer, Kind, Question, System};
-use workmode_core::setup::{self, ELEVATED, End, Found, Host, Talk};
+use workmode_core::preparation::draft::{self, Answers, Computer, Kind, Question, System};
+use workmode_core::preparation::setup::{self, ELEVATED, End, Found, Host, Talk};
 use workmode_core::{Mode, Profile, text};
 
 /// O computador e a pessoa na frente dele.

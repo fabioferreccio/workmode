@@ -1,34 +1,31 @@
 //! Regras do Workmode. Nada aqui toca no sistema: quem consulta e altera é uma [`Platform`].
+//!
+//! Uma pasta por contexto (decisão 0026). `profile` e `text` servem a todos.
 
-pub mod cycle;
-pub mod disk;
-pub mod draft;
-pub mod gpu;
-pub mod inventory;
-pub mod ollama;
-pub mod plan;
+pub mod automation;
+pub mod environment;
+pub mod maintenance;
+pub mod memory;
+pub mod preparation;
 pub mod profile;
-pub mod ranking;
-pub mod reclaim;
-pub mod routine;
-pub mod setup;
-pub mod single;
-pub mod state;
 pub mod text;
-pub mod watch;
 
-pub use cycle::{Consent, Finish, Memory, Prepared, Step};
-pub use disk::{Compacted, Disk};
-pub use gpu::{Gpu, Loaded, Vram};
-pub use ollama::Server;
-pub use plan::{Action, Command, Plan, Refusal, plan};
+pub use environment::cycle::{Consent, Finish, Memory, Prepared, Step};
+pub use environment::ollama::Server;
+pub use environment::plan::{Action, Command, Plan, Refusal, plan};
+pub use environment::single::Target;
+pub use environment::state::{Container, Distro, Session, SessionKind, Snapshot, State, Usage};
+pub use environment::watch::{Glance, Look, View, Watch};
+pub use maintenance::disk::{Compacted, Disk};
+pub use memory::gpu::{Gpu, Loaded, Vram};
+pub use memory::programs::{Ended, Place, Program, Way};
+pub use memory::ranking::{Heavy, Ranking};
+pub use memory::reclaim::Reclaimed;
 pub use profile::{Mode, Profile};
-pub use ranking::{Heavy, Ranking};
-pub use reclaim::Reclaimed;
-pub use single::{Ended, Place, Program, Target, Way};
-pub use state::{Container, Distro, Session, SessionKind, Snapshot, State, Usage};
+
+use maintenance::disk;
+use memory::reclaim;
 use std::time::Duration;
-pub use watch::{Glance, Look, View, Watch};
 
 /// Vale enquanto existir. O sistema a solta mesmo se o programa cair.
 pub type Lock = Box<dyn std::any::Any>;

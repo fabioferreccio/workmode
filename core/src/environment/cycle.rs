@@ -1,7 +1,7 @@
 //! O ciclo de uma ação: consultar, planejar, confirmar, conferir de novo, executar e medir. A CLI e a bandeja só diferem em
 //! como perguntam e mostram; a ordem e as proteções estão aqui.
 
-use crate::{Action, Command, Plan, Platform, Profile, Snapshot, Usage, gpu, plan};
+use crate::{Action, Command, Plan, Platform, Profile, Snapshot, Usage, memory::gpu, plan};
 use std::fmt;
 
 /// Uma ação pronta para ser mostrada e confirmada. Nada foi alterado ainda.

@@ -3,8 +3,8 @@
 use super::*;
 use std::cell::RefCell;
 use std::rc::Rc;
-use workmode_core::reclaim::{self, Status};
-use workmode_core::{Command, Look, State, Vram, Watch, disk, ollama, plan, text};
+use workmode_core::memory::reclaim::{self, Status};
+use workmode_core::{Command, Look, State, Vram, Watch, environment::ollama, maintenance::disk, plan, text};
 
 const IDLE: &str = "1 0 ? /sbin/init\n";
 const BUSY: &str = "1 0 ? /sbin/init\n5 1 ? /usr/bin/dockerd\n8 7 pts/0 -bash\n9 8 pts/0 claude\n";

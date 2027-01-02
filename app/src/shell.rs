@@ -18,7 +18,7 @@ use workmode_bandeja::pane::{Page, Pane};
 use workmode_bandeja::preferences::{AUTOMATION, Preferences, SETTINGS, System};
 use workmode_bandeja::settings;
 use workmode_bandeja::wizard::{self, CREATE, PREPARE, RESUME, Start, Wizard};
-use workmode_core::{Command, Platform, Server, ollama};
+use workmode_core::{Command, Platform, Server, environment::ollama};
 
 const TITLE: &str = "Workmode";
 const ASK_OFF: &str = "Desligar o ambiente?";

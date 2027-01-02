@@ -3,8 +3,8 @@
 use super::*;
 use std::cell::RefCell;
 use std::rc::Rc;
-use workmode_core::reclaim::{self, Status};
-use workmode_core::{Command, Consent, Finish, Prepared, State, Vram, Watch, ollama, text};
+use workmode_core::memory::reclaim::{self, Status};
+use workmode_core::{Command, Consent, Finish, Prepared, State, Vram, Watch, environment::ollama, text};
 
 const FILE: &str = "/srv/compose.yaml";
 const MODEL: &str = r#"{"models":[{"name":"bge-m3:latest","size":1}]}"#;

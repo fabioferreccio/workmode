@@ -9,7 +9,7 @@ use crate::wizard::CREATE;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use workmode_core::Server;
-use workmode_core::routine::Automation;
+use workmode_core::automation::routine::Automation;
 
 /// Argumento que abre esta janela em vez da bandeja.
 pub const SETTINGS: &str = "--configuracoes";

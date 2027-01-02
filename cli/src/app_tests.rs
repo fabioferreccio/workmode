@@ -4,7 +4,7 @@ use super::*;
 use serde_json::Value;
 use std::cell::RefCell;
 use std::rc::Rc;
-use workmode_core::reclaim::Answer;
+use workmode_core::memory::reclaim::Answer;
 use workmode_core::{Action, Container, Ended, Glance, Gpu, Heavy, Loaded, Lock, Program, Session, SessionKind, Way};
 
 const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../config/primary.example.json");

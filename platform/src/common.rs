@@ -3,9 +3,9 @@
 use crate::system::{CANNOT_OPEN, Output, System};
 use serde_json::Value;
 use std::time::Duration;
-use workmode_core::ranking::Resident;
-use workmode_core::reclaim::Answer;
-use workmode_core::{Ended, Gpu, Loaded, gpu};
+use workmode_core::memory::ranking::Resident;
+use workmode_core::memory::reclaim::Answer;
+use workmode_core::{Ended, Gpu, Loaded, memory::gpu};
 
 /// Para consultas. Só passa disso o que travou.
 /// A pasta que o setup cria ou, sem ela, a pasta pessoal.

@@ -1,5 +1,5 @@
 use crate::automation;
-use workmode_core::draft::{self, Answers};
+use workmode_core::preparation::draft::{self, Answers};
 use workmode_core::{Command, Mode, Place};
 
 pub const USAGE: &str = "\

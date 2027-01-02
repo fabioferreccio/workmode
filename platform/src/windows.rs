@@ -3,9 +3,9 @@
 use crate::common::{self, COMPOSE_LIMIT, DOCKER_LIMIT, DOCKER_VERSION, DROP_CACHES, QUERY_LIMIT, SYNC_LIMIT, reason};
 use crate::system::{Output, System};
 use std::time::Duration;
-use workmode_core::inventory::{self, Processes};
-use workmode_core::ranking::{self, Item, Resident};
-use workmode_core::reclaim::{Answer, Step};
+use workmode_core::environment::inventory::{self, Processes};
+use workmode_core::memory::ranking::{self, Item, Resident};
+use workmode_core::memory::reclaim::{Answer, Step};
 use workmode_core::{
     Action, Container, Disk, Distro, Ended, Glance, Gpu, Loaded, Lock, Place, Platform, Profile, Program, Ranking,
     Server, Snapshot, Usage, Way,
@@ -137,7 +137,7 @@ impl<S: System> Windows<S> {
         let path = self.ollama(OLLAMA_OPENS)?;
         let path = path.trim();
         if path.is_empty() {
-            return Err(workmode_core::ollama::MISSING.into());
+            return Err(workmode_core::environment::ollama::MISSING.into());
         }
         self.system.run("explorer.exe", &[path], QUERY_LIMIT)?;
         common::wait_server(&self.system, self.ollama_port, true)
