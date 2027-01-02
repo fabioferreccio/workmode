@@ -2,7 +2,7 @@
 //! mão, se o alvo ainda existe e ainda pode ser encerrado (decisão 0021).
 
 use crate::plan::count;
-use crate::{Action, Platform, Profile, gpu};
+use crate::{Action, Platform, Profile, gpu, ollama};
 use serde::Serialize;
 use std::fmt;
 
@@ -38,9 +38,20 @@ pub struct Program {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Target {
-    Container { name: String },
-    Model { name: String },
-    Program { place: Place, name: String },
+    Container {
+        name: String,
+    },
+    Model {
+        name: String,
+    },
+    Program {
+        place: Place,
+        name: String,
+    },
+    /// O servidor do Ollama inteiro.
+    Server {
+        on: bool,
+    },
 }
 
 impl fmt::Display for Target {
@@ -49,6 +60,8 @@ impl fmt::Display for Target {
             Self::Container { name } => write!(f, "parar o contêiner {name}"),
             Self::Model { name } => write!(f, "descarregar o modelo {name} do Ollama"),
             Self::Program { name, .. } => write!(f, "encerrar {name}"),
+            Self::Server { on: true } => Action::StartServer.fmt(f),
+            Self::Server { on: false } => Action::StopServer.fmt(f),
         }
     }
 }
@@ -99,6 +112,19 @@ pub fn describe(platform: &dyn Platform, profile: &Profile, target: &Target) -> 
             }
             Ok(vec![format!("Será feito: {target}.")])
         }
+        Target::Server { on } => {
+            let server = ollama::ready(platform)?;
+            if server.running == *on {
+                let state = if *on { "ligado" } else { "desligado" };
+                return Err(format!("o servidor do Ollama já está {state}. Nada foi alterado"));
+            }
+            let mut lines = vec![format!("Será feito: {target}.")];
+            let models = if *on { vec![] } else { platform.query()?.models };
+            if !models.is_empty() {
+                lines.push(format!("Atenção: {} {}.", models.join(", "), STOP_NOTE));
+            }
+            Ok(lines)
+        }
         Target::Program { place, name } => {
             let program = programs(platform, name)?.into_iter().find(|program| program.place == *place);
             let program = program.ok_or(format!("{name} não está mais aberto ali. Nada foi alterado"))?;
@@ -110,6 +136,9 @@ pub fn describe(platform: &dyn Platform, profile: &Profile, target: &Target) -> 
         }
     }
 }
+
+/// Vem depois do nome dos modelos.
+pub const STOP_NOTE: &str = "sai da memória, e uma resposta em andamento é interrompida";
 
 pub const END_NOTE: &str = "o que não foi salvo nele pode se perder. No Windows, programa com janela aberta recebe o pedido de fechar e pode \
     perguntar se você quer salvar";
@@ -131,6 +160,12 @@ pub fn run(platform: &mut dyn Platform, profile: &Profile, target: &Target) -> R
             let vram_freed_mb = before.zip(gpu::used(platform)).map(|(before, after)| before.saturating_sub(after));
             Ok(Done { left: 0, vram_freed_mb })
         }
+        Target::Server { on } => {
+            let before = if *on { None } else { gpu::used(platform) };
+            platform.execute(if *on { &Action::StartServer } else { &Action::StopServer }).map_err(failed)?;
+            let vram_freed_mb = before.zip(gpu::used(platform)).map(|(before, after)| before.saturating_sub(after));
+            Ok(Done { left: 0, vram_freed_mb })
+        }
         Target::Program { place, name } => {
             let ended = platform.end(*place, name).map_err(failed)?;
             Ok(Done { left: ended.left, vram_freed_mb: None })
@@ -142,6 +177,8 @@ pub fn done(target: &Target, done: &Done) -> String {
     let text = match target {
         Target::Container { name } => format!("Contêiner parado: {name}."),
         Target::Model { name } => format!("Modelo descarregado: {name}."),
+        Target::Server { on: true } => "Servidor do Ollama ligado.".into(),
+        Target::Server { on: false } => "Servidor do Ollama parado.".into(),
         Target::Program { name, .. } if done.left == 0 => format!("{name} foi encerrado."),
         Target::Program { name, .. } => format!(
             "{name} recebeu o pedido, mas {} ainda. Veja se ele está perguntando se é para salvar. Nada foi forçado.",

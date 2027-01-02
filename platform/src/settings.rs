@@ -15,6 +15,8 @@ pub struct Settings {
     pub recent: Vec<PathBuf>,
     /// Liga o ambiente quando o Workmode é aberto pelo sistema, ao entrar na conta.
     pub turn_on: bool,
+    /// O Workmode liga e desliga o servidor do Ollama com o ambiente.
+    pub ollama: bool,
     /// Pausar ou desligar sozinho.
     pub automation: Automation,
 }
@@ -26,6 +28,7 @@ pub fn read(file: &Path) -> Settings {
         profile: value["profile"].as_str().map(PathBuf::from),
         recent: value["recent"].as_array().into_iter().flatten().filter_map(Value::as_str).map(PathBuf::from).collect(),
         turn_on: value["turnOnAtStartup"] == true,
+        ollama: value["ollamaManaged"] == true,
         // Um valor que não dá para usar desliga tudo: nada age sozinho por engano
         automation: serde_json::from_value::<Automation>(value["automation"].clone())
             .ok()
@@ -57,6 +60,10 @@ pub fn save(file: &Path, profile: &Path) -> Result<(), String> {
 
 pub fn save_turn_on(file: &Path, on: bool) -> Result<(), String> {
     change(file, &[("turnOnAtStartup", json!(on))])
+}
+
+pub fn save_ollama(file: &Path, managed: bool) -> Result<(), String> {
+    change(file, &[("ollamaManaged", json!(managed))])
 }
 
 pub fn save_automation(file: &Path, automation: &Automation) -> Result<(), String> {

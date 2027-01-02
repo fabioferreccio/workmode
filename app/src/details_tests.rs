@@ -62,6 +62,10 @@ impl Platform for Fake {
         let mb = if self.0.lock().unwrap().small { 29798 } else { 43827 };
         Ok(Some(Disk { path: "ext4.vhdx".into(), mb, drive: "C:".into(), free_mb: 51200, sparse: false }))
     }
+    fn server(&self) -> Result<Option<Server>, String> {
+        let running = !self.0.lock().unwrap().done.contains(&Action::StopServer);
+        Ok(Some(Server { running, ..Server::default() }))
+    }
     fn compact(&mut self) -> Result<(), String> {
         self.0.lock().unwrap().small = true;
         Ok(())
@@ -122,6 +126,7 @@ fn empty() -> Snapshot {
         sessions: vec![],
         services: vec![],
         models: vec![],
+        server: None,
     }
 }
 fn busy() -> Snapshot {
@@ -380,15 +385,20 @@ fn age_em_uma_coisa_so_e_mostra_o_resultado() {
         r#"{"kind":"end","place":"computer","name":"msedge"}"#,
         r#"{"kind":"end","place":"environment","name":"msedge"}"#,
         r#"{"kind":"stop","name":"sumiu"}"#,
+        r#"{"kind":"server","on":false}"#,
     ];
     let seen = play(world(busy()), Some(PROFILE), &answers);
     let world = seen.world.lock().unwrap();
     assert!(
-        matches!(&world.done[..], [Action::StopContainer { name, .. }, Action::UnloadModel { .. }] if name == "db")
+        matches!(&world.done[..], [Action::StopContainer { name, .. }, Action::UnloadModel { .. }, Action::StopServer] if name == "db")
     );
     assert_eq!(world.ended, [(Place::Computer, "msedge".to_string())], "no outro lado, não há o que encerrar");
-    let tones: Vec<_> = seen.screens[1..6].iter().map(|screen| screen["result"]["tone"].as_str().unwrap()).collect();
-    assert_eq!(tones, ["ok", "ok", "ok", "error", "error"]);
+    let tones: Vec<_> = seen.screens[1..7].iter().map(|screen| screen["result"]["tone"].as_str().unwrap()).collect();
+    assert_eq!(tones, ["ok", "ok", "ok", "error", "error", "ok"]);
+    assert_eq!(
+        (&seen.screens[0]["ollama"]["running"], &seen.screens[6]["ollama"]["running"]),
+        (&json!(true), &json!(false))
+    );
 
     let seen = play(World { left: 1, ..self::world(busy()) }, Some(PROFILE), &answers[2..3]);
     assert_eq!(seen.screens[1]["result"]["tone"], "warning", "continua aberto");

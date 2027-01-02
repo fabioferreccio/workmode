@@ -24,6 +24,7 @@ struct World {
     /// Processos que não atendem ao pedido de fechar.
     stubborn: usize,
     compacted: bool,
+    server: Option<Server>,
     /// Memória que a VM ainda ocupa depois do `off`.
     vm_left_mb: u64,
 }
@@ -76,6 +77,9 @@ impl Platform for Fake {
         let disk = Disk { path: "ext4.vhdx".into(), mb, drive: "C:".into(), free_mb: 102_400, sparse: false };
         Ok((world.snapshot.distro != Distro::Native).then_some(disk))
     }
+    fn server(&self) -> Result<Option<Server>, String> {
+        Ok(self.0.borrow().server.clone())
+    }
     fn compact(&mut self) -> Result<(), String> {
         self.0.borrow_mut().compacted = true;
         Ok(())
@@ -120,6 +124,10 @@ impl Platform for Fake {
             Action::StopService { name } => world.snapshot.services.retain(|s| s != name),
             Action::StartService { name } => world.snapshot.services.push(name.clone()),
             Action::WaitDocker | Action::ComposeUp { .. } => {}
+            Action::StartServer | Action::StopServer => {
+                world.server.as_mut().unwrap().running = *action == Action::StartServer;
+            }
+            Action::ServerAtLogin { on } => world.server.as_mut().unwrap().at_login = *on,
         }
         Ok(())
     }
@@ -135,12 +143,14 @@ fn world(distro: Distro) -> Rc<RefCell<World>> {
         sessions: vec![],
         services: vec![],
         models: vec![],
+        server: None,
     };
     Rc::new(RefCell::new(World {
         snapshot,
         programs: vec![],
         stubborn: 0,
         compacted: false,
+        server: None,
         available_mb: 8000,
         done: vec![],
         reclaimed: 0,
@@ -494,4 +504,55 @@ fn no_linux_off_diz_o_que_parou_e_o_que_continua() {
     }
     let left: Vec<_> = world.borrow().snapshot.containers.iter().map(|c| c.name.clone()).collect();
     assert_eq!(left, ["db"]);
+}
+#[test]
+fn ollama_mostra_liga_para_e_so_pergunta_se_houver_modelo() {
+    let world = busy();
+    let (code, out, _) = cli(&world, "ollama", &mut no_terminal);
+    assert!(code == 0 && out.contains("não está instalado"), "{out}");
+    let (code, _, err) = cli(&world, "ollama start", &mut no_terminal);
+    assert!(code == 1 && err.contains("não está instalado"), "{err}");
+
+    world.borrow_mut().server = Some(Server { running: true, at_login: true, ..Server::default() });
+    let (_, report) = json(&world, "ollama");
+    assert_eq!((&report["ollama"]["running"], &report["ollama"]["managed"]), (&true.into(), &false.into()));
+    let (code, out, _) = cli(&world, "ollama stop", &mut no_terminal);
+    assert!(code == 2 && out.contains("bge-m3:latest sai da memória") && world.borrow().done.is_empty(), "{out}");
+    assert_eq!(cli(&world, "ollama stop --yes", &mut no_terminal).0, 0);
+    assert!(!world.borrow().server.as_ref().unwrap().running);
+    let (code, _, err) = cli(&world, "ollama stop", &mut no_terminal);
+    assert!(code == 1 && err.contains("já está desligado"), "{err}");
+    // Sem modelo, parar não interrompe nada
+    assert_eq!(cli(&world, "ollama start", &mut no_terminal).0, 0);
+    world.borrow_mut().snapshot.models.clear();
+    assert_eq!(cli(&world, "ollama stop", &mut no_terminal).0, 0);
+
+    for args in ["ollama ligar", "ollama --yes", "ollama start stop"] {
+        assert_eq!(cli(&world, args, &mut no_terminal).0, 1, "{args}");
+    }
+    world.borrow_mut().server.as_mut().unwrap().refusal = Some("aberto à mão".into());
+    let (code, _, err) = cli(&world, "ollama start", &mut no_terminal);
+    assert!(code == 1 && err.contains("aberto à mão. Nada foi alterado"), "{err}");
+}
+#[test]
+fn mudar_quem_cuida_do_ollama_so_grava_se_o_sistema_aceitar() {
+    let world = busy();
+    world.borrow_mut().server = Some(Server { running: true, at_login: true, ..Server::default() });
+    let folder = std::env::temp_dir().join(format!("workmode-ollama-{}", std::process::id()));
+    let file = folder.join("bandeja.json");
+    let change = |verb, dry_run| {
+        let task = Task::Ollama(Some(verb));
+        let options = Options { task, profile: PROFILE.into(), json: false, dry_run, yes: false };
+        let mut open = |_: &Profile| Ok(Box::new(Fake(world.clone())) as Box<dyn Platform>);
+        let result = care(&options, &file, &mut open, &mut std::io::sink()).map(|report| report.result);
+        (result, workmode_platform::settings::read(&file).ollama, world.borrow().server.clone().unwrap().at_login)
+    };
+    assert_eq!(change(Verb::Manage, true), (Ok(Outcome::Planned), false, true));
+    world.borrow_mut().fails_on = "início automático";
+    let (result, managed, at_login) = change(Verb::Manage, false);
+    assert!(result.unwrap_err().contains("tempo esgotado") && !managed && at_login);
+    world.borrow_mut().fails_on = "";
+    assert_eq!(change(Verb::Manage, false), (Ok(Outcome::Done), true, false));
+    assert_eq!(change(Verb::System, false), (Ok(Outcome::Done), false, true));
+    std::fs::remove_dir_all(folder).unwrap();
 }

@@ -136,6 +136,7 @@ mod tests {
             sessions: vec![],
             services: vec![],
             models: models.iter().map(|name| name.to_string()).collect(),
+            server: None,
         };
         let model = Step::UnloadModel { name: "m".into() };
         assert_eq!(plan(&now(Distro::Running, &["m"])), [model.clone(), Step::DropCaches, Step::TrimApps]);

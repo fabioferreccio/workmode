@@ -7,8 +7,8 @@ use workmode_core::inventory;
 use workmode_core::ranking::{self, Item, Resident};
 use workmode_core::reclaim::{Answer, Step};
 use workmode_core::{
-    Action, Container, Distro, Ended, Glance, Gpu, Loaded, Lock, Place, Platform, Profile, Program, Ranking, Snapshot,
-    Usage,
+    Action, Container, Distro, Ended, Glance, Gpu, Loaded, Lock, Place, Platform, Profile, Program, Ranking, Server,
+    Snapshot, Usage,
 };
 
 /// O systemd dá 90 s, por padrão, para um serviço ligar ou parar.
@@ -26,9 +26,21 @@ const KEYBOARD: [&str; 9] = [
     "org.gnome.Mutter.IdleMonitor.GetIdletime",
 ];
 
+const OLLAMA: &str = "ollama.service";
+const NO_SERVICE: &str = "o Ollama foi aberto à mão, sem um serviço do systemd, e o Workmode não cuida dele";
+
+struct Service {
+    /// Da conta, com "--user". Os outros são do sistema.
+    user: bool,
+    active: bool,
+    enabled: bool,
+}
+
 pub struct Linux<S> {
     system: S,
     profile: Profile,
+    /// A pessoa escolheu que o Workmode cuida do servidor do Ollama.
+    managed: bool,
 }
 
 /// O kernel do WSL traz "microsoft" no nome. Lá, quem liga e desliga é o Workmode do Windows.
@@ -38,7 +50,45 @@ pub fn is_wsl(kernel: &str) -> bool {
 
 impl<S: System> Linux<S> {
     pub fn new(system: S, profile: &Profile) -> Self {
-        Self { system, profile: profile.clone() }
+        Self { system, profile: profile.clone(), managed: false }
+    }
+
+    pub fn managing(self, managed: bool) -> Self {
+        Self { managed, ..self }
+    }
+
+    /// O serviço da conta vem antes do serviço do sistema.
+    fn ollama_service(&self) -> Result<Option<Service>, String> {
+        for user in [true, false] {
+            let scope: &[&str] = if user { &["systemctl", "--user"] } else { &["systemctl"] };
+            let args = [scope, &["show", OLLAMA, "--property=LoadState,ActiveState,UnitFileState"]].concat();
+            let output = self.exec(&args, QUERY_LIMIT)?;
+            let text = String::from_utf8_lossy(&output.stdout);
+            let is = |line: &str| text.lines().any(|other| other.trim() == line);
+            if is("LoadState=loaded") {
+                let active = is("ActiveState=active") || is("ActiveState=activating") || is("ActiveState=reloading");
+                return Ok(Some(Service { user, active, enabled: is("UnitFileState=enabled") }));
+            }
+        }
+        Ok(None)
+    }
+
+    /// O "-n" nunca pergunta a senha: sem a permissão já dada, desiste na hora e diz o que fazer.
+    fn change_server(&self, verb: &str) -> Result<(), String> {
+        let service = self.ollama_service()?.ok_or(NO_SERVICE)?;
+        let scope: &[&str] = if service.user { &["systemctl", "--user"] } else { &["sudo", "-n", "systemctl"] };
+        let output = self.exec(&[scope, &[verb, OLLAMA]].concat(), SERVICE_LIMIT)?;
+        if output.code == 0 {
+            return Ok(());
+        }
+        let why = reason(&output);
+        if service.user || !(why.contains("password") || why.contains("senha")) {
+            return Err(why);
+        }
+        Err(format!(
+            "ele é um serviço do sistema, e isso exige a senha de administrador, que o Workmode não pede. Em um terminal: \
+             sudo systemctl {verb} ollama"
+        ))
     }
 
     fn exec(&self, args: &[&str], limit: Duration) -> Result<Output, String> {
@@ -199,6 +249,7 @@ impl<S: System> Platform for Linux<S> {
             sessions: vec![],
             services: self.active_services()?,
             models: common::models(&self.system, self.profile.ollama.port)?,
+            server: if self.managed { Some(common::answers(&self.system, self.profile.ollama.port)?) } else { None },
         })
     }
 
@@ -260,6 +311,21 @@ impl<S: System> Platform for Linux<S> {
         common::loaded(&self.system, self.profile.ollama.port)
     }
 
+    fn server(&self) -> Result<Option<Server>, String> {
+        let answers = common::answers(&self.system, self.profile.ollama.port)?;
+        Ok(match (self.ollama_service()?, answers) {
+            (Some(service), _) => Some(Server {
+                running: service.active || answers,
+                at_login: service.enabled,
+                managed: self.managed,
+                system_wide: !service.user,
+                refusal: None,
+            }),
+            (None, true) => Some(Server { running: true, refusal: Some(NO_SERVICE.into()), ..Server::default() }),
+            (None, false) => None,
+        })
+    }
+
     fn about_containers(&self) -> Vec<(String, String)> {
         if !self.docker_is_up().unwrap_or(false) {
             return vec![];
@@ -297,6 +363,15 @@ impl<S: System> Platform for Linux<S> {
                 common::stop(name, *timeout_seconds, |args, limit| self.exec(args, limit))
             }
             Action::UnloadModel { name } => common::unload(&self.system, self.profile.ollama.port, name),
+            Action::StartServer => {
+                self.change_server("start")?;
+                common::wait_server(&self.system, self.profile.ollama.port, true)
+            }
+            Action::StopServer => {
+                self.change_server("stop")?;
+                common::wait_server(&self.system, self.profile.ollama.port, false)
+            }
+            Action::ServerAtLogin { on } => self.change_server(if *on { "enable" } else { "disable" }),
             Action::StartService { name } => self.service("start", name),
             Action::StopService { name } => self.service("stop", name),
             Action::HoldDistro { .. } | Action::TerminateDistro { .. } => {

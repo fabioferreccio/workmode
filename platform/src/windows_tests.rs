@@ -4,7 +4,7 @@ use super::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 use workmode_core::reclaim::{self, Status};
-use workmode_core::{Command, Look, State, Vram, Watch, disk, plan, text};
+use workmode_core::{Command, Look, State, Vram, Watch, disk, ollama, plan, text};
 
 const IDLE: &str = "1 0 ? /sbin/init\n";
 const BUSY: &str = "1 0 ? /sbin/init\n5 1 ? /usr/bin/dockerd\n8 7 pts/0 -bash\n9 8 pts/0 claude\n";
@@ -34,6 +34,8 @@ struct Machine {
     killed: bool,
     /// Quantas tentativas ainda encontram o disco em uso, mais a que dá certo. Zero é já compactado.
     disk_busy: usize,
+    has_ollama: bool,
+    at_login: bool,
     calls: Vec<String>,
     clock: Duration,
     /// Quando a sessão que mantém ligada e o Docker passam a responder.
@@ -137,6 +139,29 @@ impl System for Fake {
                 machine.vm_stops_at = machine.clock + machine.vm_idle;
                 ok("")
             }
+            ("powershell.exe", [.., command]) if command.contains("ollama app.exe") => match command
+                .strip_suffix("\nexit 0")
+                .unwrap()
+            {
+                command if command.ends_with(OLLAMA_LOOK) => {
+                    ok(format!("{} {}\r\n", machine.has_ollama, machine.at_login).replace('t', "T").replace('f', "F"))
+                }
+                command if command.ends_with(OLLAMA_OPENS) => ok("C:\\Ollama.lnk\r\n"),
+                command if command.ends_with(OLLAMA_STOP) => {
+                    machine.ollama = None;
+                    ok("")
+                }
+                command => {
+                    machine.at_login = command.ends_with(OLLAMA_AT_LOGIN);
+                    ok("")
+                }
+            },
+            ("explorer.exe", [path]) => {
+                assert_eq!(*path, "C:\\Ollama.lnk");
+                machine.ollama = Some(r#"{"models":[]}"#.into());
+                // O Explorador responde 1 mesmo quando dá certo
+                Ok(Output { code: 1, ..Output::default() })
+            }
             ("powershell.exe", [.., command]) if command.contains("Start-Process") => {
                 machine.running.push("Ubuntu");
                 let hold = format!("20 19 ? {}\n5 1 ? /usr/bin/dockerd\n", inventory::HOLD_ARGS.join(" "));
@@ -230,6 +255,8 @@ fn machine() -> Machine {
         dies_at: usize::MAX,
         killed: false,
         disk_busy: 3,
+        has_ollama: true,
+        at_login: true,
         calls: vec![],
         clock: Duration::ZERO,
         held_at: Duration::ZERO,
@@ -702,4 +729,83 @@ fn consulta_leve_explica_a_distro_parada() {
     let (windows, _) = start(Machine { running: vec!["Debian"], memory: "9000 1800 2000 32000", ..machine() });
     let view = Watch::default().look(Look::Light, &windows, &profile()).unwrap();
     assert!(view.state == State::Off && view.notes.join(" ").contains("outra distro (Debian)"));
+}
+#[test]
+fn servidor_do_ollama_acompanha_o_ambiente_so_quando_o_workmode_cuida_dele() {
+    let (mut windows, shared) = start(machine());
+    assert_eq!(windows.server(), Ok(Some(Server { at_login: true, ..Server::default() })));
+    assert_eq!(windows.query().unwrap().server, None);
+    ollama::control(&mut windows, true).unwrap();
+    assert!(!shared.borrow().at_login && shared.borrow().ollama.is_none(), "mudar quem cuida não liga nada");
+    ollama::control(&mut windows, false).unwrap();
+    assert!(shared.borrow().at_login);
+
+    let mut windows = windows.managing(true);
+    for (command, last, on) in [(Command::On, Action::StartServer, true), (Command::Off, Action::StopServer, false)] {
+        let now = windows.query().unwrap();
+        let plan = plan(command, &now, &profile()).unwrap();
+        assert!(plan.actions.contains(&last), "{command:?}: {:?}", plan.actions);
+        windows.execute(&last).unwrap();
+        assert_eq!(windows.query().unwrap().server, Some(on));
+    }
+}
+#[test]
+fn ollama_que_nao_e_desta_conta_nao_e_controlado() {
+    let (windows, shared) = start(Machine { has_ollama: false, ..machine() });
+    assert_eq!(windows.server(), Ok(None));
+    shared.borrow_mut().ollama = Some(MODEL.into());
+    assert!(ollama::ready(&windows).unwrap_err().contains("não foi instalado nesta conta"));
+}
+
+/// No Windows descartável do GitHub, com o atalho, o registro e programas de verdade. Fora dele, mexeria no Ollama de quem roda os testes.
+#[cfg(windows)]
+#[test]
+fn inicio_automatico_e_processos_de_verdade() {
+    if std::env::var_os("GITHUB_ACTIONS").is_none() {
+        return;
+    }
+    let profile = profile();
+    let windows = Windows::new(crate::system::Real::new(), &profile);
+    let run = |script: &str| {
+        let text = windows.ollama(script).unwrap_or_else(|error| panic!("{error}: {script}"));
+        text.trim().to_string()
+    };
+    assert_eq!(run(OLLAMA_LOOK), "False False", "este computador não pode ter o Ollama");
+    run(r"$null = New-Item -ItemType Directory -Force $folder
+        if (-not (Test-Path $run)) { $null = New-Item $run }
+        Copy-Item (Join-Path $env:SystemRoot 'System32\ping.exe') $program
+        Copy-Item $program (Join-Path $folder 'ollama.exe')
+        $new = (New-Object -ComObject WScript.Shell).CreateShortcut($link); $new.TargetPath = $program; $new.Arguments = '-t 127.0.0.1'
+        $new.Save()
+        Set-ItemProperty $run 'Ollama' ('{0}{1}{0} --x' -f [char]34, $program)
+        Set-ItemProperty $run 'Outro' 'C:\outro.exe'");
+    assert_eq!(run(OLLAMA_LOOK), "True True");
+    run(OLLAMA_BY_HAND);
+    assert_eq!(run(OLLAMA_LOOK), "True False");
+    run(OLLAMA_BY_HAND);
+    // Desligado, ele abre pelo atalho guardado, com as opções dele
+    assert!(run(OLLAMA_OPENS).ends_with(r"workmode\ollama\Ollama.lnk"));
+    run(OLLAMA_AT_LOGIN);
+    let back = run(r"$old = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+        '{0}|{1}|{2}' -f $old.Arguments, (Get-ItemPropertyValue $run 'Ollama'), (Get-ItemPropertyValue $run 'Outro')");
+    assert!(back.starts_with("-t 127.0.0.1|\"") && back.ends_with("ollama app.exe\" --x|C:\\outro.exe"), "{back}");
+    assert_eq!(run(OLLAMA_LOOK), "True True");
+    // Desativado no Gerenciador de Tarefas conta como desativado, e ligar de novo desfaz isso
+    run(r"Remove-ItemProperty $run 'Ollama'
+        $null = New-Item -Force (Join-Path $off 'StartupFolder')
+        Set-ItemProperty (Join-Path $off 'StartupFolder') 'Ollama.lnk' ([byte[]](3,0,0,0,0,0,0,0,0,0,0,0)) -Type Binary");
+    assert_eq!(run(OLLAMA_LOOK), "True False");
+    run(OLLAMA_AT_LOGIN);
+    assert_eq!(run(OLLAMA_LOOK), "True True");
+
+    let count = r"'{0} {1}' -f @(Get-Process 'ollama app', 'ollama' -ErrorAction SilentlyContinue).Count, @(Get-Process ping -ErrorAction SilentlyContinue).Count";
+    let open = format!(
+        "foreach ($name in $program, (Join-Path $folder 'ollama.exe'), 'ping.exe') {{ Start-Process $name '-n 300 127.0.0.1' }}; Start-Sleep 2; {count}"
+    );
+    assert_eq!(run(&open), "2 1");
+    run(OLLAMA_STOP);
+    assert_eq!(run(&format!("Start-Sleep 1; {count}")), "0 1", "só o que está na pasta dele");
+    run(
+        r"Get-Process ping | Stop-Process; Remove-Item -Recurse $folder; Remove-Item $link; Remove-ItemProperty $run 'Outro'",
+    );
 }

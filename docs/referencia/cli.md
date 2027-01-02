@@ -11,6 +11,7 @@ As seções abaixo descrevem o Windows. O que muda está em [No Linux nativo](#n
 ```
 workmode <status|on|pause|off|reclaim|compact> --profile <arquivo.json> [--dry-run] [--yes] [--json]
 workmode <stop|unload|end> <nome> --profile <arquivo.json> [--in <environment|computer>] [--dry-run] [--yes] [--json]
+workmode ollama [start|stop|manage|system] --profile <arquivo.json> [--dry-run] [--yes] [--json]
 ```
 
 | Comando | O que faz | Pede confirmação |
@@ -24,6 +25,7 @@ workmode <stop|unload|end> <nome> --profile <arquivo.json> [--in <environment|co
 | `stop <contêiner>` | Para um contêiner | **Sim** |
 | `unload <modelo>` | Descarrega um modelo do Ollama e devolve a memória de vídeo | Não |
 | `end <programa>` | Encerra um programa da sua conta. [Detalhes](#o-que-o-end-pode-encerrar) | **Sim** |
+| `ollama` | Mostra, liga ou para o servidor do Ollama, ou muda quem cuida dele. [Detalhes](#o-servidor-do-ollama) | Só ao parar com modelo carregado |
 
 | Opção | Efeito |
 |---|---|
@@ -151,6 +153,25 @@ Windows ([decisão 0022](../decisoes/0022-compactar-o-disco-do-wsl.md)):
 - Mede antes e depois e mostra quanto voltou. Pode levar minutos. Não abra o Ubuntu nem desligue o computador até terminar.
 - Com `--dry-run`, mostra o tamanho atual e se dá para compactar. Quanto volta só se sabe compactando.
 - No Linux nativo não há `.vhdx`: diz isso e sai com `0`.
+
+## O servidor do Ollama
+
+| Comando | O que faz |
+|---|---|
+| `ollama` | Mostra se ele está ligado, se inicia com o sistema e quem cuida dele |
+| `ollama start`, `ollama stop` | Liga ou para na hora, sem mexer no resto do ambiente |
+| `ollama manage` | O Workmode passa a cuidar dele: o `on` o liga, o `off` o para, e ele deixa de iniciar com o sistema |
+| `ollama system` | Volta a iniciar com o sistema, e o `on` e o `off` não mexem nele |
+
+- **O padrão é não mexer.** Sem o `manage`, ou a mesma escolha em **Configurações → Geral**, o Workmode só lê o estado.
+- O `manage` e o `system` não ligam nem param o servidor agora. O `pause` nunca o para: só descarrega os modelos.
+- **No Windows,** o atalho de inicialização do Ollama é guardado em `%LOCALAPPDATA%\workmode\ollama` e volta com o `system`. Antes de remover o
+  Workmode, rode `ollama system` se quiser o início automático de volta.
+- **No Linux,** com o Ollama como serviço da sua conta (`systemctl --user`), nada pede senha. Se ele for um serviço do sistema, o que o
+  instalador oficial cria, só funciona se a sua conta puder usar o `sudo` sem senha; se não puder, o comando explica e mostra o que rodar.
+- Aberto à mão, ou por outra conta, ele só é mostrado.
+
+Motivos: [decisão 0024](../decisoes/0024-servidor-do-ollama.md).
 
 ## Agir sozinho
 ```

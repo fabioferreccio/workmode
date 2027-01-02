@@ -5,6 +5,7 @@ pub mod disk;
 pub mod draft;
 pub mod gpu;
 pub mod inventory;
+pub mod ollama;
 pub mod plan;
 pub mod profile;
 pub mod ranking;
@@ -19,6 +20,7 @@ pub mod watch;
 pub use cycle::{Consent, Finish, Memory, Prepared, Step};
 pub use disk::{Compacted, Disk};
 pub use gpu::{Gpu, Loaded, Vram};
+pub use ollama::Server;
 pub use plan::{Action, Command, Plan, Refusal, plan};
 pub use profile::{Mode, Profile};
 pub use ranking::{Heavy, Ranking};
@@ -79,6 +81,10 @@ pub trait Platform {
     /// Tempo de processador que o ambiente já usou, somando os núcleos. Não entra na distro.
     fn processor_used(&self) -> Result<Duration, String> {
         Err("não dá para saber se o ambiente está trabalhando".into())
+    }
+    /// O servidor do Ollama, sem ligá-lo. `None` se ele não existe neste computador.
+    fn server(&self) -> Result<Option<Server>, String> {
+        Ok(None)
     }
     /// O disco virtual da distro, sem ligá-la. `None` no Linux nativo.
     fn disk(&self) -> Result<Option<Disk>, String> {

@@ -23,6 +23,13 @@ Uma coisa só:
   unload <modelo>     descarrega o modelo do Ollama e devolve a memória de vídeo
   end <programa>      encerra um programa da sua conta; nunca uma parte do sistema
 
+Servidor do Ollama:
+  ollama              mostra se ele está ligado e quem cuida dele
+  ollama start|stop   liga ou para o servidor, sem mexer no resto do ambiente
+  ollama manage       o Workmode o liga e o desliga com o ambiente, e ele deixa de
+                      iniciar com o sistema
+  ollama system       volta a iniciar com o sistema, e o Workmode não mexe nele
+
 Manutenção, com o ambiente desligado:
   compact     devolve ao Windows o espaço livre do disco virtual do WSL (.vhdx)
 
@@ -87,6 +94,8 @@ enum Name {
     Run(Task),
     /// Falta o nome do alvo, que vem depois.
     One(Kind),
+    /// A palavra que vem depois é opcional.
+    Ollama,
 }
 
 /// O que o comando com alvo alcança.
@@ -97,6 +106,15 @@ pub enum Kind {
     Program,
 }
 
+/// O que fazer com o servidor do Ollama.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Server {
+    Start,
+    Stop,
+    Manage,
+    System,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Task {
     Status,
@@ -105,6 +123,8 @@ pub enum Task {
     Reclaim,
     /// Compactar o disco virtual.
     Compact,
+    /// O servidor do Ollama. Sem nada, só mostra.
+    Ollama(Option<Server>),
     /// Parar, descarregar ou encerrar uma coisa só.
     One {
         kind: Kind,
@@ -164,7 +184,9 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
                 let key = key.ok_or_else(|| format!("opção desconhecida: {option}"))?;
                 prepare.answers.insert(key.into(), value()?);
             }
-            name if matches!(command, Some(Name::One(_))) && target.is_none() => target = Some(name.to_string()),
+            name if matches!(command, Some(Name::One(_) | Name::Ollama)) && target.is_none() => {
+                target = Some(name.to_string())
+            }
             name => {
                 let parsed = match name {
                     "init" => Name::Init,
@@ -175,6 +197,7 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
                     "pause" => Name::Run(Task::Run(Command::Pause)),
                     "off" => Name::Run(Task::Run(Command::Off)),
                     "compact" => Name::Run(Task::Compact),
+                    "ollama" => Name::Ollama,
                     "stop" => Name::One(Kind::Container),
                     "unload" => Name::One(Kind::Model),
                     "end" => Name::One(Kind::Program),
@@ -209,14 +232,22 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
         Name::Init => return Ok(Request::Prepare(Prepare { init: true, ..prepare })),
         Name::Setup => return Ok(Request::Prepare(prepare)),
         Name::Run(task) => task,
+        Name::Ollama => Task::Ollama(match target.as_deref() {
+            None => None,
+            Some("start") => Some(Server::Start),
+            Some("stop") => Some(Server::Stop),
+            Some("manage") => Some(Server::Manage),
+            Some("system") => Some(Server::System),
+            Some(other) => return Err(format!("ollama aceita start, stop, manage ou system, não {other}")),
+        }),
         Name::One(kind) => {
             let name = target.ok_or("falta dizer qual: o nome aparece no status")?;
             Task::One { kind, name, place }
         }
     };
     let Prepare { profile, json, dry_run, yes, .. } = prepare;
-    if task == Task::Status && (dry_run || yes) {
-        return Err("--dry-run e --yes não valem para o status".into());
+    if matches!(task, Task::Status | Task::Ollama(None)) && (dry_run || yes) {
+        return Err("--dry-run e --yes não valem para o status nem para o ollama sozinho".into());
     }
     let profile = profile.ok_or("falta --profile <arquivo.json>")?;
     Ok(Request::Run(Options { task, profile, json, dry_run, yes }))

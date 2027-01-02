@@ -332,6 +332,7 @@ mod tests {
             sessions: vec![],
             services: vec![],
             models: vec![],
+            server: None,
         };
         let plan = make_plan(Command::Off, &now, &Profile::example()).unwrap();
         Prepared { command: Command::Off, now, plan }

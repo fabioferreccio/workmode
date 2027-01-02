@@ -35,6 +35,12 @@ pub enum Action {
     StopService {
         name: String,
     },
+    /// O servidor do Ollama, que fica fora da distro.
+    StartServer,
+    StopServer,
+    ServerAtLogin {
+        on: bool,
+    },
     /// Encerra só esta distro. Não existe ação para encerrar o WSL inteiro.
     TerminateDistro {
         distro: String,
@@ -53,6 +59,10 @@ impl fmt::Display for Action {
             Self::UnloadModel { name } => write!(f, "descarregar o modelo {name} do Ollama"),
             Self::StartService { name } => write!(f, "ligar o serviço {name} da sua conta"),
             Self::StopService { name } => write!(f, "parar o serviço {name} da sua conta"),
+            Self::StartServer => write!(f, "ligar o servidor do Ollama"),
+            Self::StopServer => write!(f, "parar o servidor do Ollama"),
+            Self::ServerAtLogin { on: true } => write!(f, "fazer o Ollama iniciar com o sistema"),
+            Self::ServerAtLogin { on: false } => write!(f, "desativar o início automático do Ollama"),
             Self::TerminateDistro { distro } => write!(f, "encerrar a distro {distro}"),
         }
     }
@@ -111,6 +121,10 @@ pub fn plan(command: Command, now: &Snapshot, profile: &Profile) -> Result<Plan,
             let stopped = profile.lifecycle.user_services.iter().filter(|name| !now.services.contains(name));
             actions.extend(stopped.map(|name| Action::StartService { name: name.clone() }));
         }
+        // Por último: se ele falhar, o resto do ambiente já está de pé
+        if now.server == Some(false) {
+            actions.push(Action::StartServer);
+        }
         return Ok(Plan { actions, warnings, needs_confirmation: false });
     }
 
@@ -144,6 +158,10 @@ pub fn plan(command: Command, now: &Snapshot, profile: &Profile) -> Result<Plan,
     }
     for name in &now.models {
         actions.push(Action::UnloadModel { name: name.clone() });
+    }
+    // O "pause" o deixa ligado: sem modelo carregado, ele quase não ocupa memória
+    if command == Command::Off && now.server == Some(true) {
+        actions.push(Action::StopServer);
     }
     if command == Command::Off && now.distro == Distro::Running {
         actions.push(Action::TerminateDistro { distro: distro.clone() });
@@ -185,6 +203,7 @@ mod tests {
             sessions: vec![],
             services: vec![],
             models: vec![],
+            server: None,
         }
     }
     fn busy() -> Snapshot {
@@ -225,6 +244,23 @@ mod tests {
         assert_eq!(plan(Command::On, &now, &profile(&[])).unwrap().actions.len(), 1);
         now.held = true;
         assert!(plan(Command::On, &now, &profile(&[])).unwrap().actions.is_empty());
+    }
+    #[test]
+    fn servidor_do_ollama_so_acompanha_o_ambiente_quando_o_workmode_cuida_dele() {
+        let servers = |command, server| {
+            let plan = plan(command, &Snapshot { server, ..busy() }, &profile(&["/a.yaml"])).unwrap();
+            plan.actions
+                .into_iter()
+                .filter(|a| matches!(a, Action::StartServer | Action::StopServer))
+                .collect::<Vec<_>>()
+        };
+        for command in [Command::On, Command::Pause, Command::Off] {
+            assert!(servers(command, None).is_empty(), "sem a escolha da pessoa, nada muda");
+        }
+        assert_eq!(servers(Command::On, Some(false)), [Action::StartServer]);
+        assert!(servers(Command::On, Some(true)).is_empty() && servers(Command::Pause, Some(true)).is_empty());
+        assert_eq!(servers(Command::Off, Some(true)), [Action::StopServer]);
+        assert!(servers(Command::Off, Some(false)).is_empty());
     }
     #[test]
     fn on_sem_distro_e_recusado() {

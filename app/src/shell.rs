@@ -12,13 +12,13 @@ use tauri::menu::{IsMenuItem, Menu as TrayMenu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
-use workmode_bandeja::desk::{Click, Desk, Face, Menu, Screen};
+use workmode_bandeja::desk::{Click, Desk, Face, Menu, Screen, read_profile};
 use workmode_bandeja::details::{CHANGED, DETAILS, Details};
 use workmode_bandeja::pane::{Page, Pane};
 use workmode_bandeja::preferences::{AUTOMATION, Preferences, SETTINGS, System};
 use workmode_bandeja::settings;
 use workmode_bandeja::wizard::{self, CREATE, PREPARE, RESUME, Start, Wizard};
-use workmode_core::Command;
+use workmode_core::{Command, Platform, Server, ollama};
 
 const TITLE: &str = "Workmode";
 const ASK_OFF: &str = "Desligar o ambiente?";
@@ -62,7 +62,7 @@ const DETAILS_WINDOW: Kind = Kind {
 const SETTINGS_WINDOW: Kind = Kind {
     title: "Workmode — Configurações",
     identifier: "dev.workmode.configuracoes",
-    size: (640.0, 590.0),
+    size: (640.0, 640.0),
     smallest: (540.0, 460.0),
     instead: "workmode --help",
 };
@@ -320,8 +320,26 @@ impl System for Account {
         profiles()
     }
 
+    fn ollama(&self) -> Result<Option<Server>, String> {
+        let Ok(platform) = self.platform() else { return Ok(None) };
+        platform.server()
+    }
+
+    fn control_ollama(&self, managed: bool) -> Result<(), String> {
+        ollama::control(self.platform()?.as_mut(), managed)
+    }
+
     fn start(&self, argument: &str) {
         start(&self.0, argument);
+    }
+}
+
+impl Account {
+    fn platform(&self) -> Result<Box<dyn Platform>, String> {
+        let file = workmode_platform::settings::file()?;
+        let (_, profile) =
+            read_profile(&file).map_err(|problem| problem.unwrap_or_else(|| "Escolha um perfil.".into()))?;
+        workmode_platform::open(&profile)
     }
 }
 

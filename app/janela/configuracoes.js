@@ -6,7 +6,7 @@ let abaDasConfiguracoes = null;
 const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 telas.settings = (dados) => {
-  const { saved } = dados;
+  const saved = { ...dados.saved, ollama: dados.ollama?.choice };
   abaDasConfiguracoes ??= dados.tab;
   // Só o que difere do que está valendo: voltar ao valor original desfaz a mudança
   const mudou = Object.fromEntries(Object.entries(dados.draft).filter(([chave, valor]) => !igual(valor, saved[chave])));
@@ -50,6 +50,22 @@ telas.settings = (dados) => {
   const geral = [cartao("Inicialização", null, criar("div", {},
     chave(abrir, "Mostra o ícone ao entrar na conta. Vale só para a sua.", agora("startup"), (valor) => mudar("startup", valor)),
     criar("div", { className: "linha" }, criar("strong", {}, "Ao iniciar o computador"), depende, inicio)))];
+
+  if (dados.ollama) {
+    const sistema = dados.windows ? "Iniciar com o Windows" : "Iniciar com o sistema";
+    const quemCuida = escolhas("ollama", agora("ollama"), [
+      ["workmode", "Controlado pelo Workmode", "Recomendado. Liga e desliga junto com o ambiente, e não inicia mais com o sistema."],
+      ["system", sistema, "O padrão do Ollama. O Workmode não o liga nem o desliga."],
+    ], (valor) => mudar("ollama", valor));
+    quemCuida.disabled = Boolean(dados.ollama.refusal);
+    const avisos = [];
+    if (dados.ollama.refusal) avisos.push(criar("p", { className: "dica" }, dados.ollama.refusal));
+    else if (!agora("ollama")) avisos.push(criar("p", { className: "dica" }, "Hoje ele não inicia sozinho, e o Workmode não mexe nele."));
+    if (dados.ollama.systemWide) avisos.push(criar("p", { className: "dica" }, "Aqui ele é um serviço do sistema: só muda se a sua conta puder usar o sudo sem senha."));
+    if (dados.ollama.cameBack) avisos.push(faixa("warning", criar("p", {}, "O Ollama voltou a iniciar com o sistema, talvez por uma atualização."),
+      botao("Desativar novamente", () => enviar("ollama", { draft: mudou }), "pequeno")));
+    geral.push(cartao("Ollama", null, criar("div", {}, ...avisos, quemCuida)));
+  }
 
   // Automação: cada mudança parte do que está na tela
   const regras = () => agora("automation");
