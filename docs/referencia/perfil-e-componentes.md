@@ -3,7 +3,7 @@
 ## Perfil
 
 O formato está em [`schema/profile.schema.json`](../../schema/profile.schema.json), e campos desconhecidos são
-recusados. Os perfis reais ficam fora do Git.
+recusados. Maiúsculas contam: o setup do Windows aceita `Email` no lugar de `email` e avisa; o do Linux e o Workmode recusam. Os perfis reais ficam fora do Git.
 **Nunca ponha senha ou token no perfil.**
 
 - `versions`: `tested` é a versão instalada quando falta; abaixo de `min` é `divergente`. Uma versão mais nova é
