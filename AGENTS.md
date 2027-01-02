@@ -24,6 +24,7 @@ Projeto **Workmode**: prepara e, a partir da Fase 2, liga e desliga um ambiente 
 | `schema/profile.schema.json` | Formato do perfil, lido por Bash, PowerShell e Rust |
 | `config/*.example.json` | Perfis de exemplo; os reais ficam fora do Git |
 | `tests/` | Testes rápidos e E2E |
+| `tests/tela/` | As páginas das janelas em um WebKit de verdade: `roteiro.js` é o que a pessoa faz, e `cenas.json`, o que cada tela recebe |
 | `tests/fase-0/` | VM temporária e provas da Fase 0. Só o usuário executa; os testes rápidos simulam |
 | `docs/design/` | Identidade visual aprovada: cores, componentes, ícones e as três janelas |
 | `packaging/` | Etapas do lançamento que rodam fora do GitHub: notas, licenças, zip, instalador, `.deb`, somas e rascunho |

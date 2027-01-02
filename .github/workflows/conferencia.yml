@@ -35,6 +35,13 @@ jobs:
           cargo build --locked -p workmode
           [ "$(target/debug/workmode.exe --version)" = "workmode $(tr -d '\r' < VERSION)" ]
           target/debug/workmode.exe --help
+      # Antes de a simulação criar um perfil
+      - name: Abrir as janelas
+        shell: pwsh
+        run: |
+          cargo build --locked -p workmode-bandeja
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          tests/janelas-no-windows.ps1 target\debug\workmode-bandeja.exe
       # O PowerShell 5.1 e o setup.ps1 de verdade, sem aplicar nada
       - name: Simular a preparação
         shell: pwsh

@@ -143,6 +143,7 @@ foreach ($item in $windows) {
     for ($i = 0; $i -lt 40 -and @($page | Where-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }); $i++) { Start-Sleep -Milliseconds 500 }
     Assert (-not @($page | Where-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue })) "${name}: nenhum processo da página fica"
 }
+./tests/janelas-no-windows.ps1 "$folder\workmode-bandeja.exe"
 Assert (-not (Get-Process workmode-bandeja -ErrorAction SilentlyContinue)) 'sem perfil, não sobra bandeja aberta'
 Set-Content $settings '{"profile":"C:\\perfil.json"}'
 ./tests/preparacao-no-windows.ps1 "$folder\workmode.exe"
