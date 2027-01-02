@@ -68,6 +68,7 @@ normal para um arquivo local. Depois, abra o **Workmode** no menu de aplicativos
 [usar a bandeja](usar-a-bandeja.md#no-linux-nativo), inclusive se o ícone não aparecer, ou [usar a CLI](usar-a-cli.md).
 
 O pacote não instala o Docker nem o Ollama e não dá à sua conta acesso ao Docker. Se faltar algo, o `workmode` diz o quê.
+O `apt` instala junto o `curl`, usado só para [verificar atualizações](../referencia/cli.md#verificar-atualizações); sem ele, o resto funciona igual.
 
 ## Atualizar e remover no Ubuntu
 - **Atualizar:** saia da bandeja, instale o `.deb` novo do mesmo jeito e abra de novo. O que está ligado continua ligado. Não há

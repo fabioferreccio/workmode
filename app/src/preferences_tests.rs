@@ -9,6 +9,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::{Sender, channel};
+use workmode_core::updates::{Failure, Reply, Version};
 
 const EXAMPLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../config/primary.example.json");
 
@@ -22,13 +23,29 @@ struct World {
     entries: Cell<usize>,
     fails: Cell<bool>,
     server: RefCell<Option<Server>>,
+    /// Como o GitHub responde. Vazio, não há internet.
+    feed: RefCell<Option<Value>>,
+    asked: Cell<usize>,
+    pages: RefCell<Vec<String>>,
+}
+struct FakeReleases(Rc<World>);
+impl Releases for FakeReleases {
+    fn releases(&self) -> Result<Reply, Failure> {
+        self.0.asked.set(self.0.asked.get() + 1);
+        let body = self.0.feed.borrow().as_ref().map(Value::to_string);
+        body.map(|body| Reply { status: 200, body }).ok_or(Failure::Offline)
+    }
+    fn open_page(&self, version: Version) -> Result<(), String> {
+        self.0.pages.borrow_mut().push(version.page());
+        if self.0.fails.get() { Err("sem navegador".into()) } else { Ok(()) }
+    }
 }
 struct FakePage(Rc<World>, Sender<Value>);
 impl FakePage {
     fn answer(&self) {
         let answer = self.0.answers.borrow_mut().pop_front().unwrap_or_else(|| json!({ "kind": "close" }));
         // Voltar para a janela pode não redesenhar nada: a resposta seguinte já vai junto
-        let quiet = ["focus", "new"].contains(&answer["kind"].as_str().unwrap());
+        let quiet = ["focus", "new", "openRelease"].contains(&answer["kind"].as_str().unwrap());
         self.1.send(answer).unwrap();
         if quiet {
             self.answer();
@@ -37,6 +54,10 @@ impl FakePage {
 }
 impl Page for FakePage {
     fn show(&self, screen: &Value) {
+        // Uma etapa em andamento não espera resposta
+        if screen["kind"] == "progress" {
+            return;
+        }
         self.0.screens.borrow_mut().push(screen.clone());
         self.answer();
     }
@@ -71,6 +92,9 @@ impl System for FakeSystem {
         }
         self.0.server.borrow_mut().as_mut().unwrap().at_login = !managed;
         Ok(())
+    }
+    fn releases(&self) -> Box<dyn Releases> {
+        Box::new(FakeReleases(self.0.clone()))
     }
     fn start(&self, argument: &str) {
         self.0.started.borrow_mut().push(argument.into());
@@ -251,4 +275,47 @@ fn o_ollama_so_muda_de_dono_quando_a_pessoa_salva_e_o_sistema_aceita() {
     assert_eq!((&screens[0]["ollama"]["cameBack"], &screens[1]["ollama"]["cameBack"]), (&json!(true), &json!(false)));
     scene.run(&[save(json!({ "ollama": "system" }))]);
     assert!(!scene.saved().ollama && scene.0.server.borrow().as_ref().unwrap().at_login);
+}
+#[test]
+fn so_consulta_as_versoes_quando_a_pessoa_pede_e_com_o_que_esta_marcado_na_tela() {
+    let scene = Scene::new("versoes");
+    *scene.0.feed.borrow_mut() = Some(json!([
+        { "tag_name": "v999.0.0", "prerelease": true, "body": "### Adicionado\n- **Nova:** janela", "html_url": "https://exemplo.invalid" },
+        { "tag_name": "v0.1.0", "prerelease": false },
+    ]));
+    let quiet = [
+        json!({ "kind": "focus", "draft": {} }),
+        json!({ "kind": "openRelease", "draft": {} }),
+        save(json!({ "turnOn": true })),
+    ];
+    let screens = scene.run(&quiet);
+    assert_eq!((scene.0.asked.get(), scene.0.pages.borrow().len()), (0, 0), "abrir, voltar e salvar não consultam");
+    assert!(screens.iter().all(|screen| screen["update"].is_null() && screen["checked"] == false));
+    assert!(!screens[0]["installed"]["notes"]["groups"].as_array().unwrap().is_empty(), "sem internet");
+
+    let check = |draft: Value| json!({ "kind": "checkUpdate", "draft": draft });
+    let screens =
+        scene.run(&[check(json!({})), check(json!({ "prereleases": true })), json!({ "kind": "openRelease" })]);
+    assert_eq!((&screens[1]["checked"], &screens[1]["update"]["notes"]), (&json!(true), &Value::Null));
+    assert!(screens[1]["update"]["text"].as_str().unwrap().contains("Há um pré-lançamento mais novo: 999.0.0"));
+    assert_eq!(screens[2]["update"]["notes"]["groups"][0]["items"], json!(["Nova: janela"]));
+    assert_eq!((&screens[2]["draft"], scene.saved().prereleases), (&json!({ "prereleases": true }), false));
+    assert_eq!(*scene.0.pages.borrow(), ["https://github.com/fabioferreccio/workmode/releases/tag/v999.0.0"]);
+    assert_eq!(scene.0.asked.get(), 2);
+
+    scene.run(&[save(json!({ "prereleases": true }))]);
+    assert!(scene.saved().prereleases);
+    assert!(scene.run(&[check(json!({}))])[1]["update"]["notes"].is_object(), "vale a opção salva");
+}
+#[test]
+fn sem_internet_ou_sem_navegador_a_janela_explica() {
+    let scene = Scene::new("sem-rede");
+    let screens = scene.run(&[json!({ "kind": "checkUpdate", "draft": { "turnOn": true } })]);
+    assert_eq!((&screens[1]["update"]["tone"], &screens[1]["draft"]["turnOn"]), (&json!("error"), &json!(true)));
+    assert!(screens[1]["update"]["text"].as_str().unwrap().contains("Confira a internet"));
+    *scene.0.feed.borrow_mut() = Some(json!([{ "tag_name": "v999.0.0", "prerelease": false }]));
+    scene.0.fails.set(true);
+    let check = json!({ "kind": "checkUpdate", "draft": {} });
+    let screens = scene.run(&[check, json!({ "kind": "openRelease" }), json!({ "kind": "close" })]);
+    assert!(screens[2]["result"]["text"].as_str().unwrap().contains("sem navegador") && screens[2]["checked"] == false);
 }

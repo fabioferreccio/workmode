@@ -11,7 +11,7 @@ ALLOWED = {"core": set(), "platform": {"core"}, "cli": {"core", "platform"}, "ap
 # O nome do pacote não é sempre o da pasta
 PACKAGES = {"workmode-core": "core", "workmode-platform": "platform", "workmode": "cli", "workmode-bandeja": "app"}
 CORE_LIBRARIES = {"regex", "serde", "serde_json"}
-CONTEXTS = {"environment", "memory", "preparation", "automation", "maintenance", "projects"}
+CONTEXTS = {"environment", "memory", "preparation", "automation", "maintenance", "projects", "updates"}
 SHARED = {"lib.rs", "ports.rs", "profile.rs", "text.rs"}
 SYSTEM = r"(?:fs|process|net|env|os)"
 TOUCHES = re.compile(rf"\bstd\s*::\s*(?:{SYSTEM}\b|\{{[^;]*?\b{SYSTEM}\b)|\bprintln!|\beprintln!|\bSystemTime\b|\bInstant\b")

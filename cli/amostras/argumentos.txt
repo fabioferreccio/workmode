@@ -39,6 +39,10 @@ Manutenção, com o ambiente desligado:
 Agir sozinho (vale com a bandeja aberta; não usa --profile):
   automation  mostra as regras ou, com as opções abaixo, muda
 
+Atualizações (não usa --profile):
+  check-update   mostra a versão instalada, o que mudou nela e se há uma mais nova. Consulta
+                 o GitHub só nessa hora, e não baixa nem instala nada
+
 Opções:
   --profile <arquivo>  perfil usado no setup
   --dry-run            só mostra o que seria feito (menos no status)
@@ -58,6 +62,10 @@ Opções do automation:
   --days <weekdays|all>       de segunda a sexta ou todos os dias
   --idle-action --daily-action <pause|off>   off só desliga sem sessões abertas
   --off-with-sessions <yes|no>   permite desligar mesmo com sessões abertas
+
+Opções do check-update:
+  --include-prereleases   conta também as versões de teste, mesmo que a opção esteja desligada
+                          nas configurações
 
 Opções do setup:
   --overwrite <a,b>    troca também estes componentes, que já existem diferentes do perfil
@@ -109,6 +117,10 @@ Manutenção, com o ambiente desligado:
 Agir sozinho (vale com a bandeja aberta; não usa --profile):
   automation  mostra as regras ou, com as opções abaixo, muda
 
+Atualizações (não usa --profile):
+  check-update   mostra a versão instalada, o que mudou nela e se há uma mais nova. Consulta
+                 o GitHub só nessa hora, e não baixa nem instala nada
+
 Opções:
   --profile <arquivo>  perfil usado no setup
   --dry-run            só mostra o que seria feito (menos no status)
@@ -128,6 +140,10 @@ Opções do automation:
   --days <weekdays|all>       de segunda a sexta ou todos os dias
   --idle-action --daily-action <pause|off>   off só desliga sem sessões abertas
   --off-with-sessions <yes|no>   permite desligar mesmo com sessões abertas
+
+Opções do check-update:
+  --include-prereleases   conta também as versões de teste, mesmo que a opção esteja desligada
+                          nas configurações
 
 Opções do setup:
   --overwrite <a,b>    troca também estes componentes, que já existem diferentes do perfil
@@ -180,6 +196,10 @@ Manutenção, com o ambiente desligado:
 Agir sozinho (vale com a bandeja aberta; não usa --profile):
   automation  mostra as regras ou, com as opções abaixo, muda
 
+Atualizações (não usa --profile):
+  check-update   mostra a versão instalada, o que mudou nela e se há uma mais nova. Consulta
+                 o GitHub só nessa hora, e não baixa nem instala nada
+
 Opções:
   --profile <arquivo>  perfil usado no setup
   --dry-run            só mostra o que seria feito (menos no status)
@@ -199,6 +219,10 @@ Opções do automation:
   --days <weekdays|all>       de segunda a sexta ou todos os dias
   --idle-action --daily-action <pause|off>   off só desliga sem sessões abertas
   --off-with-sessions <yes|no>   permite desligar mesmo com sessões abertas
+
+Opções do check-update:
+  --include-prereleases   conta também as versões de teste, mesmo que a opção esteja desligada
+                          nas configurações
 
 Opções do setup:
   --overwrite <a,b>    troca também estes componentes, que já existem diferentes do perfil
@@ -251,6 +275,10 @@ Manutenção, com o ambiente desligado:
 Agir sozinho (vale com a bandeja aberta; não usa --profile):
   automation  mostra as regras ou, com as opções abaixo, muda
 
+Atualizações (não usa --profile):
+  check-update   mostra a versão instalada, o que mudou nela e se há uma mais nova. Consulta
+                 o GitHub só nessa hora, e não baixa nem instala nada
+
 Opções:
   --profile <arquivo>  perfil usado no setup
   --dry-run            só mostra o que seria feito (menos no status)
@@ -270,6 +298,10 @@ Opções do automation:
   --days <weekdays|all>       de segunda a sexta ou todos os dias
   --idle-action --daily-action <pause|off>   off só desliga sem sessões abertas
   --off-with-sessions <yes|no>   permite desligar mesmo com sessões abertas
+
+Opções do check-update:
+  --include-prereleases   conta também as versões de teste, mesmo que a opção esteja desligada
+                          nas configurações
 
 Opções do setup:
   --overwrite <a,b>    troca também estes componentes, que já existem diferentes do perfil
@@ -322,6 +354,10 @@ Manutenção, com o ambiente desligado:
 Agir sozinho (vale com a bandeja aberta; não usa --profile):
   automation  mostra as regras ou, com as opções abaixo, muda
 
+Atualizações (não usa --profile):
+  check-update   mostra a versão instalada, o que mudou nela e se há uma mais nova. Consulta
+                 o GitHub só nessa hora, e não baixa nem instala nada
+
 Opções:
   --profile <arquivo>  perfil usado no setup
   --dry-run            só mostra o que seria feito (menos no status)
@@ -341,6 +377,10 @@ Opções do automation:
   --days <weekdays|all>       de segunda a sexta ou todos os dias
   --idle-action --daily-action <pause|off>   off só desliga sem sessões abertas
   --off-with-sessions <yes|no>   permite desligar mesmo com sessões abertas
+
+Opções do check-update:
+  --include-prereleases   conta também as versões de teste, mesmo que a opção esteja desligada
+                          nas configurações
 
 Opções do setup:
   --overwrite <a,b>    troca também estes componentes, que já existem diferentes do perfil
@@ -393,6 +433,10 @@ Manutenção, com o ambiente desligado:
 Agir sozinho (vale com a bandeja aberta; não usa --profile):
   automation  mostra as regras ou, com as opções abaixo, muda
 
+Atualizações (não usa --profile):
+  check-update   mostra a versão instalada, o que mudou nela e se há uma mais nova. Consulta
+                 o GitHub só nessa hora, e não baixa nem instala nada
+
 Opções:
   --profile <arquivo>  perfil usado no setup
   --dry-run            só mostra o que seria feito (menos no status)
@@ -412,6 +456,10 @@ Opções do automation:
   --days <weekdays|all>       de segunda a sexta ou todos os dias
   --idle-action --daily-action <pause|off>   off só desliga sem sessões abertas
   --off-with-sessions <yes|no>   permite desligar mesmo com sessões abertas
+
+Opções do check-update:
+  --include-prereleases   conta também as versões de teste, mesmo que a opção esteja desligada
+                          nas configurações
 
 Opções do setup:
   --overwrite <a,b>    troca também estes componentes, que já existem diferentes do perfil
@@ -464,6 +512,10 @@ Manutenção, com o ambiente desligado:
 Agir sozinho (vale com a bandeja aberta; não usa --profile):
   automation  mostra as regras ou, com as opções abaixo, muda
 
+Atualizações (não usa --profile):
+  check-update   mostra a versão instalada, o que mudou nela e se há uma mais nova. Consulta
+                 o GitHub só nessa hora, e não baixa nem instala nada
+
 Opções:
   --profile <arquivo>  perfil usado no setup
   --dry-run            só mostra o que seria feito (menos no status)
@@ -483,6 +535,10 @@ Opções do automation:
   --days <weekdays|all>       de segunda a sexta ou todos os dias
   --idle-action --daily-action <pause|off>   off só desliga sem sessões abertas
   --off-with-sessions <yes|no>   permite desligar mesmo com sessões abertas
+
+Opções do check-update:
+  --include-prereleases   conta também as versões de teste, mesmo que a opção esteja desligada
+                          nas configurações
 
 Opções do setup:
   --overwrite <a,b>    troca também estes componentes, que já existem diferentes do perfil

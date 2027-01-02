@@ -34,6 +34,7 @@ situação da antiga.
 | [0027](0027-janelas-em-modulos-e-componentes.md) | Janelas em módulos e componentes, sem dependências | Aceita |
 | [0028](0028-padroes-dos-scripts.md) | Uma linguagem por finalidade e um padrão para os componentes | Aceita |
 | [0029](0029-projetos-git.md) | Projetos Git, só para ver e abrir | Aceita |
+| [0030](0030-verificar-atualizacao.md) | Verificar atualização só quando a pessoa pede | Aceita |
 
 ## Modelo
 

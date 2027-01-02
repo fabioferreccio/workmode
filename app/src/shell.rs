@@ -19,7 +19,7 @@ use workmode_bandeja::preferences::{AUTOMATION, Preferences, SETTINGS, System};
 use workmode_bandeja::projects::{self, PROJECTS};
 use workmode_bandeja::settings;
 use workmode_bandeja::wizard::{self, CREATE, PREPARE, RESUME, Start, Wizard};
-use workmode_core::{Command, Platform, Server, environment::ollama};
+use workmode_core::{Command, Platform, Releases, Server, environment::ollama};
 
 const TITLE: &str = "Workmode";
 const ASK_OFF: &str = "Desligar o ambiente?";
@@ -343,6 +343,10 @@ impl System for Account {
 
     fn control_ollama(&self, managed: bool) -> Result<(), String> {
         ollama::control(self.platform()?.as_mut(), managed)
+    }
+
+    fn releases(&self) -> Box<dyn Releases> {
+        workmode_platform::releases()
     }
 
     fn start(&self, argument: &str) {

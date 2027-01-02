@@ -5,6 +5,7 @@ mod common;
 #[cfg(windows)]
 mod disk;
 mod linux;
+mod releases;
 pub mod settings;
 mod setup;
 mod system;
@@ -17,7 +18,7 @@ use system::System;
 use workmode_core::automation::routine::Clock;
 use workmode_core::preparation::draft::{self, Computer};
 use workmode_core::preparation::setup::Host;
-use workmode_core::{Platform, Profile};
+use workmode_core::{Platform, Profile, Releases};
 
 /// Lê e valida o perfil do disco.
 pub fn load_profile(path: &Path) -> Result<Profile, String> {
@@ -42,6 +43,11 @@ pub fn open(profile: &Profile) -> Result<Box<dyn Platform>, String> {
         return Ok(Box::new(windows::Windows::new(system::Real::new(), profile).managing(managed)));
     }
     Ok(Box::new(linux::Linux::new(system::Real::new(), profile).managing(managed)))
+}
+
+/// As versões publicadas. Não precisa de perfil.
+pub fn releases() -> Box<dyn Releases> {
+    Box::new(releases::Web { system: system::Real::new() })
 }
 
 /// O motivo de o Workmode não funcionar neste sistema, com qualquer perfil.

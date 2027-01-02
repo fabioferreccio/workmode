@@ -11,6 +11,7 @@ Vale também o [AGENTS.md da raiz](../AGENTS.md).
 | `src/automation/` | Pausar ou desligar sozinho (`routine.rs`) |
 | `src/maintenance/` | Disco virtual (`disk.rs`) |
 | `src/projects/` | Repositórios de `~/projetos`: ordem e busca (`mod.rs`), leitura do Git (`git.rs`) e pasta segura (`folder.rs`) |
+| `src/updates/` | Versão instalada, comparação e leitura da lista de versões (`mod.rs`) |
 | `src/ports.rs` | O que as regras pedem ao sistema, uma porta por assunto |
 | `src/profile.rs`, `src/text.rs` | O perfil e os textos que a CLI e a bandeja mostram igual |
 

@@ -141,6 +141,9 @@ O mesmo pelo terminal: [`workmode projects`](../referencia/cli.md#os-projetos).
 | Geral | Abrir com o Windows | Abre a bandeja quando você entra na conta. Vem desativado e vale só para a sua conta |
 | Geral | Ao iniciar o computador | **Começar desligado**, o padrão, ou **Ligar sozinho**: liga o ambiente logo ao entrar, sem perguntar. Só vale com a opção acima ativada |
 | Geral | Ollama | **Iniciar com o Windows**, como o Ollama vem, ou **Controlado pelo Workmode**: liga e desliga com o ambiente e não inicia mais com o sistema |
+| Geral | O que mudou na sua versão | As mudanças da versão instalada, mesmo sem internet |
+| Geral | Verificar atualizações | Consulta o GitHub na hora e mostra a versão mais nova, o que mudou nela e um botão para a página. Não baixa nem instala ([detalhes](../referencia/cli.md#verificar-atualizações)) |
+| Geral | Incluir pré-lançamentos | Conta também as versões que ainda esperam provas em uso real. Desativado, a resposta só avisa que elas existem |
 | Automação | Por falta de uso | Depois de 15, 30, 60 ou 120 minutos sem ninguém no teclado e com o ambiente parado |
 | Automação | Em um horário | De segunda a sexta ou todos os dias |
 | Automação | Permitir desligar mesmo com sessões abertas | Aparece quando você escolhe desligar. Fecha terminais, editores e agentes, e o que não foi salvo se perde |

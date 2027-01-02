@@ -14,6 +14,7 @@ workmode <stop|unload|end> <nome> --profile <arquivo.json> [--in <environment|co
 workmode ollama [start|stop|manage|system] --profile <arquivo.json> [--dry-run] [--yes] [--json]
 workmode projects --profile <arquivo.json> [--json]
 workmode <lazygit|terminal> <projeto> --profile <arquivo.json> [--dry-run] [--json]
+workmode check-update [--include-prereleases] [--json]
 ```
 
 | Comando | O que faz | Pede confirmação |
@@ -30,6 +31,7 @@ workmode <lazygit|terminal> <projeto> --profile <arquivo.json> [--dry-run] [--js
 | `ollama` | Mostra, liga ou para o servidor do Ollama, ou muda quem cuida dele. [Detalhes](#o-servidor-do-ollama) | Só ao parar com modelo carregado |
 | `projects` | Lista os projetos Git, com a branch e o que mudou em cada um. [Detalhes](#os-projetos) | — |
 | `lazygit <projeto>`, `terminal <projeto>` | Abre o lazygit, ou um terminal, na pasta do projeto | Não |
+| `check-update` | Mostra a versão instalada, o que mudou nela e se há uma mais nova. [Detalhes](#verificar-atualizações) | — |
 
 | Opção | Efeito |
 |---|---|
@@ -201,6 +203,28 @@ trabalho:
 
 Motivos: [decisão 0029](../decisoes/0029-projetos-git.md).
 
+## Verificar atualizações
+```
+$ workmode check-update
+Versão instalada: 0.7.0
+  Adicionado:
+    - …
+
+Nenhuma versão estável é mais nova que a sua, a 0.7.0. Há um pré-lançamento mais novo: 0.8.0. Para vê-lo, inclua os pré-lançamentos.
+```
+
+- **Só avisa:** mostra o que mudou na versão nova e o endereço dela. Não baixa nem instala nada.
+- **Só consulta quando você pede.** Uma vez, na lista pública do GitHub, sem conta e com prazo de 15 s. Nenhum dado seu vai no pedido, mas o GitHub vê o
+  endereço IP de quem consulta, como qualquer site. É a única vez que o Workmode usa a internet.
+- **Pré-lançamentos** entram com `--include-prereleases` ou com a opção ligada em **Configurações → Geral**. Sem eles, o comando só avisa que existem.
+- **Nunca oferece uma versão menor** que a instalada.
+- **Usa o `curl` do sistema.** O Windows 11 já o traz; no Ubuntu, o `apt` o instala junto com o `.deb`, por padrão. Se ele faltar, `sudo apt install curl`. Sem ele, sem internet ou com o limite de consultas do GitHub
+  esgotado, a versão instalada e as mudanças dela aparecem, e o comando sai com `1` e o motivo.
+- **Saída:** `0` se a consulta funcionou, com ou sem versão nova. No `--json`, a versão nova está em `update.available`.
+- **Não usa `--profile`** e funciona também dentro do WSL.
+
+Motivos: [decisão 0030](../decisoes/0030-verificar-atualizacao.md).
+
 ## Agir sozinho
 ```
 workmode automation [--idle <minutos|off>] [--idle-action <pause|off>] [--daily <HH:MM|off>] [--daily-action <pause|off>]
@@ -291,6 +315,8 @@ espera, porque a VM não vai parar.
 | `compact` | No `compact`: o disco em `before` e `after` |
 | `ollama` | No `status` e no `ollama`: `running`, `atLogin`, `managed`, `systemWide` e `refusal`, o motivo de o Workmode não poder cuidar dele |
 | `automation` | No `automation`: as regras em vigor |
+| `installed` | No `check-update`: `version` e `notes`, com `groups` (`title` e `items`) e, se não coube tudo, `more` |
+| `update` | No `check-update`: `includesPrereleases`; `available`, só se houver versão mais nova, com `version`, `prerelease`, `page` e `notes`; e `newerPrerelease`, o pré-lançamento ainda mais novo que ficou de fora |
 | `target`, `processesLeft` | No `stop`, no `unload` e no `end`: o alvo e quantos processos continuam abertos |
 | `notes` | No `status`: o que explica um ambiente pela metade e o que fazer |
 | `plan` | `actions`, `warnings` e `needsConfirmation` |

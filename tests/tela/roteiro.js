@@ -255,6 +255,26 @@
     window.dispatchEvent(new Event("focus"));
     igual(pedidos.find(({ kind }) => kind === "focus"), { kind: "focus", draft: { ollama: "system" } });
   });
+  await conferir("configurações: a consulta de versões só sai do botão, e o texto de fora é só texto", async () => {
+    mostrar(configuracoes);
+    irPara("general");
+    const marca = tudo("#painel-general label").find((item) => item.textContent.startsWith("Incluir pré-lançamentos")).querySelector("input");
+    marca.click();
+    exigir(!pedidos.length, "marcar já consultou");
+    tudo("summary").find(visivel).click();
+    clicar("Verificar atualizações");
+    igual(pedido(), { kind: "checkUpdate", draft: { prereleases: true } });
+    mostrar(cenas.consultando);
+    exigir(marca.disabled && document.body.textContent.includes("Consultando o GitHub"), "a consulta não trava a tela");
+    mostrar(cenas.versaoNova);
+    const resposta = document.getElementById("atualizacao");
+    exigir(document.activeElement === resposta && visivel(resposta), "a resposta não recebeu o foco");
+    exigir(resposta.getBoundingClientRect().top < botoes("Salvar alterações")[0].getBoundingClientRect().top, "a resposta ficou fora da vista");
+    exigir(resposta.textContent.includes("<img src=x") && !resposta.querySelector("img"), "o texto de fora virou HTML");
+    exigir(document.querySelector("details.mudancas").open, "as mudanças fecharam sozinhas");
+    clicar("Abrir a página da versão");
+    igual(pedido(), { kind: "openRelease", draft: { prereleases: true } });
+  });
   await conferir("configurações: o programa leva para a automação", async () => {
     irPara("automation");
     exigir(document.getElementById("aba-automation").ariaSelected === "true", "não foi");

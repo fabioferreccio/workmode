@@ -108,11 +108,12 @@ leve: entrar na distro enquanto ela é encerrada poderia ligá-la de novo.
 | "Abrir com o Windows" | Fica em "Configurações…" e grava só em `HKCU\...\Run`, com `--ao-entrar`: é assim que a bandeja sabe que foi o sistema que a abriu. Usa a biblioteca `auto-launch` direto: o plugin do Tauri, se aberto como administrador, gravaria para todas as contas |
 
 ## Dados e permissões
-- Roda como usuário comum, sem porta de rede, sem serviço e sem telemetria.
+- Roda como usuário comum, sem porta de rede, sem serviço e sem telemetria. Só acessa a internet quando a pessoa clica em **Verificar
+  atualizações** ([decisão 0030](../decisoes/0030-verificar-atualizacao.md)).
 - **Primeiro uso:** sem perfil salvo, a bandeja abre a janela de preparação. Se a pessoa fechá-la, o ícone fica, a primeira linha diz
   "Escolha um perfil", e só "Preparar este computador…", "Configurações…" e "Sair" ficam ativos. O mesmo vale para perfil apagado
   ou inválido.
-- Guarda, na pasta de configuração da conta, o caminho do perfil, os cinco últimos usados e se liga ao iniciar. O perfil é relido a cada operação.
+- Guarda, na pasta de configuração da conta, o caminho do perfil, os cinco últimos usados, se liga ao iniciar e se conta os pré-lançamentos. O perfil é relido a cada operação.
 - Sem log. Se um dia houver, vale a regra atual: sem nome, e-mail, caminho ou argumento.
 - A bandeja não tem página web. As que existem são as das [janelas](#as-janelas), cada uma em outro processo.
 
@@ -136,6 +137,7 @@ termina inteira ao fechar.
 | **Perguntas na própria linha** | `Confirm` em `componentes.js`, com o foco em Cancelar. Quem confere o alvo de novo é o `core/`, com a trava na mão |
 | **Perfis** | `profiles.rs` monta a lista para as duas janelas e diz o que a troca muda. Trocar não liga, desliga nem reinstala nada |
 | **Configurações** | `preferences.rs`. Ativar um perfil vale na hora. Ao salvar o resto, grava só o que a pessoa mudou. Com a abertura automática ligada, refaz a entrada dela, porque a de versões anteriores não traz `--ao-entrar` |
+| **Versão e atualizações** | No fim de **Geral**. A consulta sai do Rust, pelo `curl` do sistema; a página continua sem rede. A página pede para abrir "a versão achada", sem dizer qual: o endereço é do programa |
 | **Ligar ao iniciar** | Só com `--ao-entrar` e a preferência ligada. Sem pergunta e sem aviso, a não ser que falhe: aí avisa uma vez e não insiste |
 | **Página** | `app/janela/`, em módulos: `inicio.js` é a entrada, `janela.js` e `janela.css` são comuns, `componentes.js` traz as peças, e cada janela tem o arquivo das telas dela. O que cada tela recebe está em `screens.rs` |
 

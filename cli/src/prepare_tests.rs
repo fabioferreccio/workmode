@@ -11,9 +11,10 @@ use std::rc::Rc;
 use workmode_core::memory::reclaim::{Answer, Step};
 use workmode_core::preparation::draft::{Computer, System};
 use workmode_core::preparation::setup::{Elevated, Found, Host, Item, Report};
+use workmode_core::updates::{Failure, Reply, Version};
 use workmode_core::{Action, Distro, Glance, Lock, Platform, Profile, Snapshot, Usage};
 use workmode_core::{
-    Activity, Environment, Launcher, MemoryProbe, MemoryReclaimer, Programs, Repositories, VirtualDisk,
+    Activity, Environment, Launcher, MemoryProbe, MemoryReclaimer, Programs, Releases, Repositories, VirtualDisk,
 };
 
 /// O que falta no computador e o que foi feito nele. Aplicar resolve tudo.
@@ -105,6 +106,8 @@ struct Scene {
     answers: Option<VecDeque<&'static str>>,
     asked: Vec<String>,
     folder: PathBuf,
+    /// A lista de versões do GitHub. Vazia, não há internet.
+    feed: &'static str,
 }
 impl Scene {
     fn new(name: &str, system: System) -> Self {
@@ -112,7 +115,7 @@ impl Scene {
         fs::remove_dir_all(&folder).ok();
         fs::create_dir_all(&folder).unwrap();
         let report = Report { manual: system == System::Linux, ..Report::default() };
-        Self { pc: Pc(Rc::new(RefCell::new((report, vec![])))), system, answers: None, asked: vec![], folder }
+        Self { pc: Pc(Rc::new(RefCell::new((report, vec![])))), system, answers: None, asked: vec![], folder, feed: "" }
     }
     fn needs(self, items: &[(&str, Found)]) -> Self {
         self.pc.0.borrow_mut().0.items = items.iter().map(|(name, state)| Item::new(name, *state, "x")).collect();
@@ -144,7 +147,19 @@ impl Drop for Scene {
         fs::remove_dir_all(&self.folder).ok();
     }
 }
+struct Feed(&'static str);
+impl Releases for Feed {
+    fn releases(&self) -> Result<Reply, Failure> {
+        if self.0.is_empty() { Err(Failure::Offline) } else { Ok(Reply { status: 200, body: self.0.into() }) }
+    }
+    fn open_page(&self, _: Version) -> Result<(), String> {
+        unreachable!("a CLI só mostra o endereço")
+    }
+}
 impl Desk for Scene {
+    fn releases(&self) -> Box<dyn Releases> {
+        Box::new(Feed(self.feed))
+    }
     fn supported(&self) -> Result<(), String> {
         Ok(())
     }
@@ -363,5 +378,33 @@ fn amostras_da_preparacao_e_da_automacao() {
         };
         let talks: Vec<_> = commands.iter().map(talk).collect();
         crate::samples_tests::check(name, &talks);
+    }
+}
+
+#[test]
+fn check_update_mostra_a_versao_mesmo_sem_internet_e_segue_a_opcao_salva() {
+    let mut scene = Scene::new("versoes", System::Linux);
+    let (code, out, err) = scene.cli(&["check-update"]);
+    assert!(code == 1 && out.starts_with("Versão instalada: ") && err.contains("Confira a internet"), "{out}{err}");
+    let (_, out, _) = scene.cli(&["check-update", "--json"]);
+    let report: Value = serde_json::from_str(&out).unwrap();
+    assert!(report["result"] == "failed" && report["installed"]["version"].is_string() && report["error"].is_string());
+
+    scene.feed = r####"[{"tag_name":"v999.0.0","prerelease":true,"body":"### Corrigido\n- **Um** defeito"},{"tag_name":"v0.1.0","prerelease":false}]"####;
+    let (code, out, _) = scene.cli(&["check-update"]);
+    assert!(
+        code == 0 && out.contains("Há um pré-lançamento mais novo: 999.0.0") && !out.contains("Para baixar"),
+        "{out}"
+    );
+    let (_, flag, _) = scene.cli(&["check-update", "--include-prereleases"]);
+    assert!(flag.ends_with("  Corrigido:\n    - Um defeito\nPara baixar: https://github.com/fabioferreccio/workmode/releases/tag/v999.0.0\n"));
+    workmode_platform::settings::save_prereleases(&scene.profile().with_file_name("bandeja.json"), true).unwrap();
+    assert_eq!(scene.cli(&["check-update"]).1, flag);
+    let report: Value = serde_json::from_str(&scene.cli(&["check-update", "--json"]).1).unwrap();
+    assert_eq!((&report["result"], &report["update"]["available"]["version"]), (&"done".into(), &"999.0.0".into()));
+    assert_eq!(report["update"]["includesPrereleases"], true);
+
+    for args in [["check-update", "--yes"], ["check-update", "--dry-run"], ["status", "--include-prereleases"]] {
+        assert_eq!(scene.cli(&args).0, 1, "{args:?}");
     }
 }

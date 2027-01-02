@@ -25,6 +25,8 @@ Um termo por ideia, igual na conversa, na tela e no código. O texto para a pess
 | Commit solto | `Head::Commit` | O projeto está em um commit, fora de qualquer branch |
 | Ilegível | `Unreadable` | O Git não respondeu por aquele projeto. Aparece na lista, com o motivo |
 | Área | `area` | Pasta logo abaixo de `~/projetos`, como `pessoal`. Separa contextos que não se misturam |
+| **Atualizações** | `updates` | Saber se há versão mais nova, a pedido. Não baixa nem instala |
+| Pré-lançamento | `prerelease` | Versão publicada que ainda espera as provas em uso real |
 | Porta | `trait` no `core` | O que uma regra precisa do sistema, sem dizer como |
 | Adaptador | `platform`, `cli`, `app` | Quem cumpre uma porta ou traz o pedido da pessoa |
 | Componente (tela) | `app/janela/` | Peça de página que se repete, como cartão e abas |

@@ -1,6 +1,7 @@
 use crate::args::{self, Kind, Options, Request, Server as Verb, Task};
 use crate::automation;
 use crate::prepare::{self, Desk};
+use crate::updates;
 use serde::Serialize;
 use std::io::Write;
 use std::path::Path;
@@ -12,6 +13,7 @@ use workmode_core::memory::{programs, reclaim};
 use workmode_core::preparation::setup::Item;
 use workmode_core::projects;
 use workmode_core::text::{self, Limit};
+use workmode_core::updates::{Installed, Update};
 use workmode_core::{
     Command, Consent, Distro, Finish, Place, Plan, Platform, Prepared, Profile, Project, Projects, Ranking, Reclaimed,
     Server, Snapshot, State, Step, Usage, Vram,
@@ -78,6 +80,12 @@ pub(crate) struct Report {
     /// As regras em vigor, no `automation`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) automation: Option<Automation>,
+    /// A versão deste programa, no `check-update`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) installed: Option<Installed>,
+    /// O que a consulta trouxe, no `check-update`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) update: Option<Update>,
     /// O disco virtual do WSL, no `status` e no `compact --dry-run`.
     #[serde(skip_serializing_if = "Option::is_none")]
     disk: Option<Disk>,
@@ -139,6 +147,8 @@ impl Report {
             vram: None,
             vram_freed_mb: None,
             automation: None,
+            installed: None,
+            update: None,
             disk: None,
             ollama: None,
             projects: None,
@@ -187,6 +197,7 @@ pub fn run(
         Request::Run(options) => (options.json, false),
         Request::Prepare(options) => (options.json, options.wait),
         Request::Automation(options) => (options.json, false),
+        Request::CheckUpdate(options) => (options.json, false),
         Request::Help | Request::Version => (false, false),
     };
     // Com --json, o texto para pessoas é descartado e só o relatório vai para a saída.
@@ -195,6 +206,7 @@ pub fn run(
     let result = match &request {
         Request::Prepare(options) => prepare::run(options, desk, open, text),
         Request::Automation(options) => automation::run(options, desk, text),
+        Request::CheckUpdate(options) => Ok(updates::run(options, desk, text)),
         Request::Run(Options { task: Task::Ollama(Some(Verb::Manage | Verb::System)), .. }) => {
             let Request::Run(options) = &request else { unreachable!("acabou de conferir") };
             desk.settings().and_then(|file| care(options, &file, open, text))
