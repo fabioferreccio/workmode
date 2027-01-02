@@ -5,6 +5,10 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 
 ## [Unreleased]
 
+### Corrigido
+- **Windows:** ao instalar por cima de uma versão anterior, o atalho da Área de Trabalho e a barra de tarefas continuavam com o ícone antigo até o Windows reiniciar. Agora o instalador manda o Windows refazer os ícones.
+- **Windows:** o desinstalador passa a usar o ícone do Workmode.
+
 ## [0.5.0] - 2027-01-01
 
 Mostra quem mais ocupa memória, no ambiente e no resto do computador, e traz o **Liberar memória** (`workmode reclaim` e um botão na janela **Detalhes**), que recupera uma parte sem fechar nenhum programa, no Windows 11 e no Ubuntu 24.04/26.04.
