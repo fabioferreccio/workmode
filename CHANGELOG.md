@@ -5,17 +5,33 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 
 ## [Unreleased]
 
+## [0.7.0] - 2027-01-02
+
+Acompanhamento dos seus projetos Git sem sair do Workmode e verificação de novas versões sob demanda, no Windows 11 e no Ubuntu 24.04/26.04: janela **Projetos** e comandos de CLI (`workmode projects`, `lazygit` e `terminal`) em modo somente leitura e sem rede, além de **Verificar atualizações** em **Configurações → Geral** e `workmode check-update`.
+
+**Versão de pré-lançamento (Pre-release).** Esta versão é publicada como pré-lançamento; a marcação como versão estável (**Latest**) depende da conclusão das provas em uso real. Foi testada com testes automatizados, com as janelas percorridas em tela virtual no Linux (WebKit real e Docker, Ollama e placa de vídeo simulados), leitura real de repositórios Git sem alterá-los e ensaios em Windows descartável do GitHub (abertura das quatro janelas, compactação de disco virtual, encerramento de programa, controle do Ollama e atualização pelas telas do instalador). Ainda **não** foram provados em uso real: em um Windows 11 em uso, distro WSL real, o aplicativo do Ollama de verdade, abrir o Terminal do Windows e o `lazygit` de verdade, a memória de vídeo devolvida, o início automático ao reiniciar depois de atualizar, um dia inteiro de automação e a barra de tarefas com o programa fixado; no Linux, um GNOME real.
+
+**Para quem atualiza:** no Windows, confira **Configurações → Geral → Abrir com o Windows**. Se uma atualização anterior o desativou, ative-o uma vez; a partir desta versão ele é mantido.
+
+**Limites conhecidos:**
+- A janela **Projetos** e `workmode projects` são somente leitura, nunca usam a rede e não ligam o ambiente sozinhos (com o ambiente desligado, oferecem ligar). Como a leitura usa o `git status`, filtros configurados no próprio repositório podem ser executados — mantenha em `~/projetos` apenas repositórios em que você confia.
+- **Verificar atualizações** faz a primeira consulta do Workmode à internet, mas apenas quando você clica ou executa `workmode check-update` (nunca em segundo plano). Usa o `curl` do sistema (recomendado no pacote `.deb` do Ubuntu), não envia dados do perfil ou do computador e não baixa nem instala nada. A opção "Incluir pré-lançamentos" começa desligada, mas a tela avisa quando existe um pré-lançamento mais novo.
+- Os arquivos não têm assinatura paga: o Windows avisa que não reconhece o aplicativo. Siga o [guia para baixar e conferir](https://github.com/fabioferreccio/workmode/blob/v0.7.0/docs/guias/baixar-e-conferir.md) antes de abrir.
+- No Windows, as janelas usam o WebView2, que já vem com o Windows 11; se faltar, a CLI (`workmode`) faz tudo pelo terminal.
+- No GNOME, o ícone da bandeja depende da extensão AppIndicator ("Ubuntu AppIndicators"). Sem ela, a bandeja explica o que fazer, mostra o estado e fecha; a CLI continua completa.
+- Não há atualização automática nem versão para macOS.
+
 ### Adicionado
-- **CLI (`workmode projects`, `lazygit` e `terminal`):** lista os repositórios Git de `~/projetos`, com a branch, o que mudou e os conflitos de cada um, e abre o lazygit ou um terminal na pasta do projeto. Só leitura e sem usar a rede ([referência](docs/referencia/cli.md#os-projetos)).
-- **Janela "Projetos":** no menu do ícone, mostra os repositórios Git por área, com busca e filtros, e abre o lazygit ou um terminal na pasta certa em um clique. Com o ambiente desligado, não o liga: oferece ligar ([usar a bandeja](docs/guias/usar-a-bandeja.md#a-janela-de-projetos)).
-- **Verificar atualizações:** em **Configurações → Geral** ou com `workmode check-update`, mostra o que mudou na sua versão e se há uma mais nova. Só consulta o GitHub quando você pede, e não baixa nem instala nada ([referência](docs/referencia/cli.md#verificar-atualizações)).
+- **CLI (`workmode projects`, `lazygit` e `terminal`):** lista os repositórios Git de `~/projetos`, com a branch, o que mudou e os conflitos de cada um, e abre o `lazygit` ou um terminal na pasta do projeto. Só leitura e sem usar a rede ([referência](https://github.com/fabioferreccio/workmode/blob/v0.7.0/docs/referencia/cli.md#os-projetos)).
+- **Janela "Projetos":** no menu do ícone, mostra os repositórios Git por área, com busca e filtros, e abre o `lazygit` ou um terminal na pasta certa em um clique. Com o ambiente desligado, não o liga: oferece ligar ([usar a bandeja](https://github.com/fabioferreccio/workmode/blob/v0.7.0/docs/guias/usar-a-bandeja.md#a-janela-de-projetos)).
+- **Verificar atualizações:** em **Configurações → Geral** ou com `workmode check-update`, mostra o que mudou na sua versão (sem internet) e consulta o GitHub se há uma mais nova apenas quando você pede, sem baixar nem instalar nada ([referência](https://github.com/fabioferreccio/workmode/blob/v0.7.0/docs/referencia/cli.md#verificar-atualizações)).
 
 ### Alterado
 - **Setup do Windows:** avisa quando um campo do perfil está com outra caixa (`Email` no lugar de `email`) e diz o nome certo. O perfil continua aceito ali; o setup do Linux e o Workmode já o recusavam.
 
 ### Corrigido
 - **Windows:** um `lazygit` ou `lazydocker` aberto direto, sem um shell, não contava como sessão aberta. Com a automação em "desligar", o ambiente podia ser desligado com ele em uso. Agora ele aparece na lista e, sem a sua permissão, o ambiente só é pausado.
-- **Windows:** atualizar com a opção "Desinstalar antes de instalar" desativava o **Abrir com o Windows**, e o Workmode não abria mais com o computador. Agora o instalador o mantém como estava. Se você já o perdeu em uma atualização anterior, ative-o uma vez em **Configurações → Geral**.
+- **Windows:** atualizar com a opção "Desinstalar antes de instalar" desativava o **Abrir com o Windows**, e o Workmode não abria mais com o computador. Agora o instalador o mantém como estava.
 
 ## [0.6.0] - 2027-01-01
 
