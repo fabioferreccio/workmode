@@ -22,8 +22,7 @@ $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $env:WSL_UTF8 = '1'
 
-. "$PSScriptRoot\components\windows\lib\common.ps1"
-. "$PSScriptRoot\components\windows\lib\runner.ps1"
+foreach ($name in 'contract', 'profile', 'system', 'changes', 'ini', 'runner') { . "$PSScriptRoot\components\windows\lib\$name.ps1" }
 foreach ($name in 'wsl', 'vcredist', 'maestri', 'ollama-dir', 'edge', 'accounts') { . "$PSScriptRoot\components\windows\machine\$name.ps1" }
 foreach ($name in 'wslconfig', 'ollama-env', 'ollama', 'ollama-models', 'vscode', 'distro', 'linux') { . "$PSScriptRoot\components\windows\user\$name.ps1" }
 

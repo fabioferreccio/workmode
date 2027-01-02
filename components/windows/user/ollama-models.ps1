@@ -1,4 +1,5 @@
-﻿function Get-OllamaTags {
+﻿# Modelos do perfil. Depende de: ollama. Administrador: não.
+function Get-OllamaTags {
     try { (Invoke-RestMethod -Uri "http://127.0.0.1:$($script:P.ollama.port)/api/tags" -TimeoutSec 5).models } catch { $null }
 }
 Register-Component -Name 'ollama-models' -Scope User -Check {

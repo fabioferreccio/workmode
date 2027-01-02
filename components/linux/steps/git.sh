@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# Nome, e-mail e branch padrão do Git, com uma identidade por área. Depende de: packages. Administrador: não.
 # Linhas "arquivo<US>chave<US>valor". Nomes e e-mails nunca vão para a tela nem para o log.
 wanted_git() {
   local us=$'\x1f' main="$HOME/.gitconfig" area name email key value

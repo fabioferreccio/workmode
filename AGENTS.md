@@ -14,8 +14,9 @@ Projeto **Workmode**: prepara e, a partir da Fase 2, liga e desliga um ambiente 
 | `setup.ps1` | Entrada no Windows; carrega os componentes |
 | `components/windows/machine/` | Exigem administrador |
 | `components/windows/user/` | Conta atual do Windows |
-| `components/windows/lib/` | Funções comuns e laço `check → apply → check` |
+| `components/windows/lib/` | Funções comuns, um arquivo por assunto; `runner.ps1` é o laço `check → apply → check` |
 | `components/linux/setup.sh` | Entrada no Linux |
+| `components/linux/lib/` | Funções comuns, um arquivo por assunto |
 | `components/linux/steps/` | Um arquivo por componente |
 | `core/` | Regras em Rust, uma pasta por contexto: `environment/` (estado, planos, ciclo de uma ação, sessões e servidor do Ollama), `memory/` (consumo, liberar e encerrar programas), `preparation/` (perfil novo e instalação), `automation/`, `maintenance/` (disco) e `projects/` (repositórios Git em `~/projetos`). `ports.rs` diz o que elas pedem ao sistema; `profile.rs` e `text.rs` servem a todos. Não toca no sistema |
 | `platform/` | Acesso ao sistema, usado pela CLI e pela bandeja. `windows.rs` e `linux.rs` trazem as regras de cada sistema; `common.rs`, o que é igual; `system.rs`, o contato direto; `apps.rs`, os aplicativos do Windows, e `disk.rs`, o disco virtual, são os únicos com `unsafe` (decisões 0020 a 0022) |

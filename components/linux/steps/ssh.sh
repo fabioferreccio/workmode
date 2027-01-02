@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# Chave SSH, se o perfil pedir e não houver nenhuma. Depende de: packages. Administrador: não.
 check_ssh() {
   if [[ $(get linux.generateSshKey) != true ]]; then ok "desligado no perfil"
   elif [[ -f $HOME/.ssh/id_ed25519 ]]; then ok "chave existente"

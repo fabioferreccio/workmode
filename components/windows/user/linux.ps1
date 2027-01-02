@@ -1,4 +1,5 @@
-﻿# Caminho do Windows visto de dentro da distribuição.
+﻿# Tudo o que fica dentro do Ubuntu, pelo components/linux/setup.sh. Depende de: distro. Administrador: não.
+# Caminho do Windows visto de dentro da distribuição.
 function ConvertTo-LinuxPath {
     param([string]$Path)
     if ($Path -match '^\\\\wsl(\.localhost|\$)\\([^\\]+)(\\.*)$') {

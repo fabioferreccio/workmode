@@ -1,4 +1,5 @@
-﻿Register-Component -Name 'ollama' -Scope User -Check {
+﻿# Ollama nesta conta. Depende de: ollama-env. Administrador: não.
+Register-Component -Name 'ollama' -Scope User -Check {
     Get-VersionState 'ollama' (Get-AppVersion '^Ollama\b')
 } -Apply {
     # A porta precisa valer antes da primeira abertura, que o instalador faz sozinho

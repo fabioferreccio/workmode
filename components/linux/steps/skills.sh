@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# Skills do perfil para os agentes. Depende de: node. Administrador: não.
 absent_skills() { local n r v; while read -r n r v; do [[ -z $n || -d $HOME/.claude/plugins/marketplaces/$n ]] || echo "$n $r $v"; done < <(profile skills); }
 check_skills() {
   local absent; absent=$(absent_skills | awk '{printf "%s ", $1}')

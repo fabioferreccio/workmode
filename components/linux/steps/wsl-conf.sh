@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# Liga o systemd em /etc/wsl.conf. Depende de: nada. Administrador: sim.
 check_wsl_conf() {
   local value
   value=$(awk -F= '/^[ \t]*\[/{s=$0} s ~ /\[boot\]/ && $1 ~ /^[ \t]*systemd[ \t]*$/{gsub(/[ \t]/,"",$2); print $2}' /etc/wsl.conf 2>/dev/null)

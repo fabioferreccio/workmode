@@ -172,7 +172,7 @@ Describe 'Fase 0: provas' {
             Mock Get-CimInstance { [pscustomobject]@{ Manufacturer = 'Microsoft Corporation'; Model = 'Virtual Machine'; FreePhysicalMemory = 4MB } }
             Mock New-Item { }
             . "$RepoRoot/tests/fase-0/provas.ps1"
-            . "$RepoRoot/components/windows/lib/common.ps1"
+            . "$RepoRoot/components/windows/lib/profile.ps1"
         }
         BeforeEach {
             $script:Evidencias = Join-Path $TestDrive ([guid]::NewGuid()); [void][IO.Directory]::CreateDirectory($script:Evidencias)

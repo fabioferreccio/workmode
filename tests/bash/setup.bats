@@ -147,12 +147,12 @@ C
   done
   cp "$ROOT/config/secondary.example.json" "$P"; setup_sh --only codex-config; [ "$status" -eq 0 ]
 }
-@test "perfil: lifecycle opcional, com os mesmos casos dos outros validadores" {
-  edit 'del(.lifecycle)'; setup_sh --only codex-config; [ "$status" -eq 0 ]
-  total=$(jq length "$ROOT/tests/perfil-lifecycle.json"); [ "$total" -gt 5 ]
+@test "perfil: mesmos casos dos outros validadores" {
+  total=$(jq length "$ROOT/tests/perfil-casos.json"); [ "$total" -gt 100 ]
   for ((i = 0; i < total; i++)); do
-    case=$(jq -c ".[$i]" "$ROOT/tests/perfil-lifecycle.json")
-    jq --argjson c "$case" '.lifecycle = $c.lifecycle' "$ROOT/config/primary.example.json" > "$P"
+    case=$(jq -c ".[$i]" "$ROOT/tests/perfil-casos.json")
+    jq --argjson c "$case" 'def path: split(".") | map(tonumber? // .); delpaths([$c.remove // [] | .[] | path])
+      | reduce (($c.set // {}) | to_entries[]) as $e (.; setpath($e.key | path; $e.value))' "$ROOT/config/primary.example.json" > "$P"
     setup_sh --only codex-config
     [ "$status" -eq "$(jq 'if .valid then 0 else 1 end' <<< "$case")" ] || { echo "divergiu: $case: $output"; false; }
   done

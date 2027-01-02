@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# Acesso ao Ollama do Windows e aos modelos do perfil. Depende de: packages. Administrador: não.
 # Só confere: o Ollama roda no Windows.
 check_ollama_link() {
   local port tags model absent=''; port=$(get ollama.port)

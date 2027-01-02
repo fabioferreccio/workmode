@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# Comando rag-local em ~/.local/bin. Depende de: packages. Administrador: não.
 RAG_BIN="$HOME/.local/bin/rag-local"
 check_rag_local() {
   if ! python3 -c 'import math; math.sumprod' 2>/dev/null; then diverge "exige Python 3.12 ou mais novo"

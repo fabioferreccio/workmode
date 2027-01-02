@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# Pacotes do Ubuntu que os outros componentes usam. Depende de: nada. Administrador: sim.
 BASE_PACKAGES=(ca-certificates curl git jq openssh-client python3 unzip xz-utils)
 absent_packages() {
   local p

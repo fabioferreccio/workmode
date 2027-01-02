@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# GitHub CLI, do repositório oficial. Depende de: packages. Administrador: sim.
 check_gh() { check_tool gh gh; }
 add_gh_repo() {
   apt_repo github-cli https://cli.github.com/packages/githubcli-archive-keyring.gpg /etc/apt/keyrings/githubcli-archive-keyring.gpg \

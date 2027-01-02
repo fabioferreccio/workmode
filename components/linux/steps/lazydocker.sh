@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# lazydocker em ~/.local/bin. Depende de: packages. Administrador: não.
 check_lazydocker() { check_tool lazydocker lazydocker; }
 apply_lazydocker() {
   local v arch=x86_64; v=$(get versions.lazydocker.tested)
