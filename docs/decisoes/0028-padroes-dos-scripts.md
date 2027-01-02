@@ -1,7 +1,7 @@
 # 0028: uma linguagem por finalidade e um padrão para os componentes
-- **Situação:** proposta; vale quando for integrada
-- **Data:** 2027-01-01
-- **Quem decidiu:** o responsável pelo projeto aprovou o plano (DEM-025); os detalhes esperam a revisão dele
+- **Situação:** aceita
+- **Data:** 2027-01-02
+- **Quem decidiu:** o responsável pelo projeto aprovou o plano (DEM-025); aceitou os detalhes na revisão (D7)
 
 ## Contexto
 O projeto usa PowerShell, Bash, Python e Rust, sem uma regra escrita de quando usar cada um. Os arquivos comuns juntam estado, perfil, instalação

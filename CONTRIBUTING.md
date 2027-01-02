@@ -47,9 +47,9 @@ Se mudar aqui, mude igual no `AGENTS.md`; um teste compara os dois.
 
 **2. Verifique se quebra compatibilidade, seja qual for o tipo.** Quebra se quem usa a versão anterior precisa mudar algo
 para continuar funcionando. Conta como interface pública:
-- parâmetros, nomes de componentes e códigos de saída de `setup.ps1` e `setup.sh`, e da CLI quando existir;
+- parâmetros, nomes de componentes e códigos de saída de `setup.ps1` e `setup.sh`, e da CLI;
 - formato do perfil: remover ou renomear campo, tornar campo obrigatório ou recusar valor antes aceito;
-- saída `--json`, quando existir;
+- saída `--json`;
 - marcadores do `~/.bashrc` e pastas de log e backup.
 
 Se quebra: `!` depois do tipo **e** rodapé `BREAKING CHANGE: o que quebra e como adaptar`.

@@ -1,7 +1,7 @@
 # 0027: janelas em módulos e componentes, sem dependências
-- **Situação:** proposta; vale quando for integrada
-- **Data:** 2027-01-01
-- **Quem decidiu:** o responsável pelo projeto escolheu JavaScript puro com módulos (D3 da DEM-025); os detalhes esperam a revisão dele
+- **Situação:** aceita
+- **Data:** 2027-01-02
+- **Quem decidiu:** o responsável pelo projeto escolheu JavaScript puro com módulos (D3 da DEM-025); aceitou os detalhes na revisão (D7)
 
 ## Contexto
 Os arquivos das janelas dividem o mesmo espaço de nomes. Durante a v0.6.0, duas funções com o mesmo nome quebraram uma tela, e o defeito só não saiu porque foi visto antes do lançamento. Cartões, abas e perguntas
