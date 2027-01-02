@@ -311,3 +311,41 @@ fn automacao_mostra_muda_so_o_pedido_e_recusa_o_que_nao_entende() {
     assert!(scene.cli(&["automation"]).1.contains("às 18:30"));
     assert_eq!(scene.cli(&["status", "--idle", "30"]).0, 1);
 }
+
+#[test]
+fn amostras_da_preparacao_e_da_automacao() {
+    let commands = [
+        "init",
+        "init --yes",
+        "init --yes",
+        "setup --dry-run",
+        "setup --dry-run --json",
+        "setup",
+        "setup --yes --overwrite nada",
+        "setup --yes",
+        "setup --yes --json",
+        "automation",
+        "automation --json",
+        "automation --idle 30 --daily 19:00 --days all --dry-run",
+        "automation --idle 30 --idle-action off --daily 19:00",
+        "automation --json",
+        "automation --off-with-sessions talvez",
+        "automation --daily 25:00",
+    ];
+    for (name, system) in [("preparar-windows", System::Windows), ("preparar-linux", System::Linux)] {
+        let needs = [("wsl", Found::Ok), ("wslconfig", Found::Absent), ("linux", Found::Different)];
+        let mut scene = Scene::new(name, system).needs(&needs);
+        let folder = scene.folder.display().to_string();
+        let talk = |args: &&str| {
+            let (code, out, err) = scene.cli(&args.split(' ').collect::<Vec<_>>());
+            // A pasta muda a cada teste, e no Windows a barra também
+            let clean = |text: String| {
+                let text = text.replace(&folder.replace('\\', "\\\\"), "<pasta>").replace(&folder, "<pasta>");
+                text.replace("<pasta>\\\\", "<pasta>/").replace("<pasta>\\", "<pasta>/")
+            };
+            (args.to_string(), (code, clean(out), clean(err)))
+        };
+        let talks: Vec<_> = commands.iter().map(talk).collect();
+        crate::samples_tests::check(name, &talks);
+    }
+}

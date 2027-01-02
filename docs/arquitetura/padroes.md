@@ -89,6 +89,8 @@ apply_x() { mkdir -p "$HOME/x"; }
 - O `check` só lê. A segunda execução do `apply` não muda nada.
 
 ## Testes
+- `tests/arquitetura.py` recusa o núcleo que toca no sistema, dependência para cima e `unsafe` fora do lugar.
+- `cli/amostras/` guarda o que a CLI responde, letra por letra. Uma diferença ali é mudança de interface: grave de novo só se for de propósito.
 - O nome diz a regra: `desligar_sozinho_com_sessao_aberta_vira_pausa`.
 - Só nomes fictícios: o repositório é público.
 - Um defeito corrigido ganha um teste que falha sem a correção.

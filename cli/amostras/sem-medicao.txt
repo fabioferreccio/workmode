@@ -1,0 +1,56 @@
+$ workmode status
+[saída 1]
+[erro]
+ERRO: contador indisponível
+
+$ workmode status --json
+[saída 1]
+{"result":"failed","error":"contador indisponível"}
+
+$ workmode off --yes
+[saída 0]
+Aberto agora:
+Contêineres: db
+Sessões: agente-1
+Modelos: bge-m3:latest
+Será feito:
+  - parar o contêiner db (prazo de 30 s)
+  - descarregar o modelo bge-m3:latest do Ollama
+  - encerrar a distro Ubuntu
+Atenção: o contêiner db não está nos serviços do perfil: o "on" não vai religá-lo.
+Atenção: tudo o que estiver aberto na distro Ubuntu será encerrado, inclusive uso pessoal; o que não foi salvo se perde.
+-> parar o contêiner db (prazo de 30 s)
+-> descarregar o modelo bge-m3:latest do Ollama
+-> encerrar a distro Ubuntu
+Distro encerrada. Esperando a memória voltar; pode levar 2 minutos.
+
+$ workmode off --yes --json
+[saída 0]
+{"result":"done","plan":{"actions":[{"type":"stopContainer","name":"db","timeoutSeconds":30},{"type":"unloadModel","name":"bge-m3:latest"},{"type":"terminateDistro","distro":"Ubuntu"}],"warnings":["o contêiner db não está nos serviços do perfil: o \"on\" não vai religá-lo","tudo o que estiver aberto na distro Ubuntu será encerrado, inclusive uso pessoal; o que não foi salvo se perde"],"needsConfirmation":true},"completed":3}
+
+$ workmode reclaim
+[saída 0]
+-> descarregar o modelo bge-m3:latest do Ollama
+-> liberar o cache do Linux
+-> enxugar os aplicativos abertos na sua conta do Windows
+-> medindo o resultado
+Não foi possível medir a memória antes e depois.
+Modelo descarregado: bge-m3:latest.
+Cache do Linux liberado.
+14 aplicativos enxugados.
+No Windows, as páginas paradas dos aplicativos vão para a espera ou para o arquivo de paginação e voltam quando eles as usam: por alguns instantes, eles podem ficar mais lentos. Já a memória do cache do Linux e dos modelos volta a ficar livre de fato.
+
+$ workmode reclaim --json
+[saída 0]
+{"result":"done","reclaim":{"steps":[{"type":"unloadModel","name":"bge-m3:latest","status":"done"},{"type":"dropCaches","status":"done"},{"type":"trimApps","status":"done","apps":14}],"vramBeforeMb":5000,"vramAfterMb":5000}}
+
+$ workmode stop db --yes
+[saída 0]
+Será feito: parar o contêiner db.
+Atenção: ele não está nos serviços do perfil: o "on" não vai religá-lo.
+Contêiner parado: db.
+
+$ workmode stop db --yes --json
+[saída 0]
+{"result":"done","target":{"type":"container","name":"db"}}
+

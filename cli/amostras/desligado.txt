@@ -1,0 +1,87 @@
+$ workmode status
+[saída 0]
+Desligado | distro Ubuntu
+Memória: VM 2200 MB, disponível no sistema 8000 MB
+Atenção: a distro parou, mas a VM do WSL ainda ocupa 2200 MB; ela costuma parar sozinha em 1 minuto.
+GPU: Placa, 300 MB em uso de 6141 MB
+Disco do WSL (.vhdx): 42,8 GB em C:, com 100,0 GB livres
+Maior consumo de memória no ambiente:
+     900 MB  postgres
+Maior consumo de memória no Windows, fora do WSL:
+    1200 MB  msedge
+Cache do Linux que pode ser liberado: cerca de 1500 MB
+Atenção: não deu para medir um deles.
+
+$ workmode status --json
+[saída 0]
+{"result":"done","state":"off","snapshot":{"distro":"stopped","held":false,"insideDistro":false,"otherDistros":[],"containers":[],"sessions":[],"models":[]},"usage":{"availableMb":8000,"totalMb":32000,"vmResidentMb":2200,"vmPrivateMb":3000},"ranking":{"environment":[{"name":"postgres","mb":900,"processes":3,"action":"end"}],"cacheMb":1500,"computer":[{"name":"msedge","mb":1200,"processes":3,"action":"end"}],"problems":["não deu para medir um deles"]},"vram":{"gpus":[{"name":"Placa","usedMb":300,"totalMb":6141}],"recoverableMb":0},"disk":{"path":"ext4.vhdx","mb":43827,"drive":"C:","freeMb":102400,"sparse":false},"notes":["a distro parou, mas a VM do WSL ainda ocupa 2200 MB; ela costuma parar sozinha em 1 minuto"]}
+
+$ workmode on --dry-run
+[saída 2]
+Será feito:
+  - ligar a distro Ubuntu e mantê-la ligada
+Simulação: nada foi alterado.
+
+$ workmode on --dry-run --json
+[saída 2]
+{"result":"planned","plan":{"actions":[{"type":"holdDistro","distro":"Ubuntu"}],"warnings":[],"needsConfirmation":false}}
+
+$ workmode on
+[saída 0]
+Será feito:
+  - ligar a distro Ubuntu e mantê-la ligada
+-> ligar a distro Ubuntu e mantê-la ligada
+Memória disponível: +0 MB
+
+$ workmode on --json
+[saída 0]
+{"result":"done","usage":{"availableMb":8000,"totalMb":32000,"vmResidentMb":2200,"vmPrivateMb":3000},"plan":{"actions":[{"type":"holdDistro","distro":"Ubuntu"}],"warnings":[],"needsConfirmation":false},"completed":1,"gainedMb":0}
+
+$ workmode pause
+[saída 0]
+Nada a fazer.
+
+$ workmode pause --json
+[saída 0]
+{"result":"nothing","plan":{"actions":[],"warnings":[],"needsConfirmation":false}}
+
+$ workmode off --yes
+[saída 0]
+Nada a fazer.
+
+$ workmode off --yes --json
+[saída 0]
+{"result":"nothing","plan":{"actions":[],"warnings":[],"needsConfirmation":false}}
+
+$ workmode reclaim
+[saída 0]
+-> enxugar os aplicativos abertos na sua conta do Windows
+-> medindo o resultado
+Memória da VM: 2200 MB -> 2200 MB (+0 MB)
+Memória livre no PC: 8000 MB -> 9000 MB (+1000 MB)
+14 aplicativos enxugados.
+No Windows, as páginas paradas dos aplicativos vão para a espera ou para o arquivo de paginação e voltam quando eles as usam: por alguns instantes, eles podem ficar mais lentos. Já a memória do cache do Linux e dos modelos volta a ficar livre de fato.
+
+$ workmode reclaim --json
+[saída 0]
+{"result":"done","reclaim":{"steps":[{"type":"trimApps","status":"done","apps":14}],"before":{"availableMb":8000,"totalMb":32000,"vmResidentMb":2200,"vmPrivateMb":3000},"after":{"availableMb":9000,"totalMb":32000,"vmResidentMb":2200,"vmPrivateMb":3000}},"gainedMb":1000}
+
+$ workmode compact --dry-run
+[saída 2]
+Disco do WSL (.vhdx): 42,8 GB em C:, com 100,0 GB livres
+Simulação: nada foi alterado. Quanto volta só dá para saber compactando.
+
+$ workmode compact --dry-run --json
+[saída 2]
+{"result":"planned","disk":{"path":"ext4.vhdx","mb":43827,"drive":"C:","freeMb":102400,"sparse":false}}
+
+$ workmode compact
+[saída 0]
+-> compactando o disco virtual; pode levar alguns minutos
+-> medindo o resultado
+Disco do WSL: 42,8 GB -> 29,1 GB (13,7 GB devolvidos a C:).
+
+$ workmode compact --json
+[saída 0]
+{"result":"done","compact":{"before":{"path":"ext4.vhdx","mb":43827,"drive":"C:","freeMb":102400,"sparse":false},"after":{"path":"ext4.vhdx","mb":29798,"drive":"C:","freeMb":102400,"sparse":false}}}
+

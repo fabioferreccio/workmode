@@ -556,3 +556,78 @@ fn mudar_quem_cuida_do_ollama_so_grava_se_o_sistema_aceitar() {
     assert_eq!(change(Verb::System, false), (Ok(Outcome::Done), false, true));
     std::fs::remove_dir_all(folder).unwrap();
 }
+
+/// Cada comando começa em um computador novo, igual ao dos outros.
+fn sample(name: &str, scene: impl Fn() -> Rc<RefCell<World>>, commands: &[&str]) {
+    let talk = |args: &&str| (args.to_string(), cli(&scene(), args, &mut no_terminal));
+    crate::samples_tests::check(name, &commands.iter().map(talk).collect::<Vec<_>>());
+}
+/// Os mesmos comandos, em texto e em JSON.
+fn sample_both(name: &str, scene: impl Fn() -> Rc<RefCell<World>>, commands: &[&str]) {
+    let both: Vec<String> = commands.iter().flat_map(|args| [args.to_string(), format!("{args} --json")]).collect();
+    sample(name, scene, &both.iter().map(String::as_str).collect::<Vec<_>>());
+}
+fn full() -> Rc<RefCell<World>> {
+    let world = busy();
+    {
+        let mut world = world.borrow_mut();
+        world.programs = vec![
+            program(Place::Environment, "node"),
+            program(Place::Computer, "node"),
+            program(Place::Computer, "msedge"),
+        ];
+        world.server = Some(Server { running: true, at_login: true, ..Server::default() });
+    }
+    world
+}
+#[test]
+fn amostras_com_o_ambiente_ligado() {
+    let commands =
+        ["status", "off --dry-run", "off", "off --yes", "pause", "on", "reclaim --dry-run", "reclaim", "compact --yes"];
+    sample_both("ligado", full, &commands);
+}
+#[test]
+fn amostras_com_o_ambiente_desligado() {
+    let commands = ["status", "on --dry-run", "on", "pause", "off --yes", "reclaim", "compact --dry-run", "compact"];
+    sample_both("desligado", || world(Distro::Stopped), &commands);
+}
+#[test]
+fn amostras_de_uma_coisa_so() {
+    let commands = [
+        "stop db",
+        "stop db --yes",
+        "stop outro --yes",
+        "unload bge-m3:latest",
+        "unload outro",
+        "end msedge --yes",
+        "end explorer --yes",
+        "end node --yes",
+        "end node --in environment --dry-run",
+        "ollama",
+        "ollama start",
+        "ollama stop",
+        "ollama stop --yes",
+    ];
+    sample_both("uma-coisa-so", full, &commands);
+}
+#[test]
+fn amostras_do_que_da_errado() {
+    let commands = ["status", "off --yes", "reclaim", "stop db --yes"];
+    let broken = |change: fn(&mut World)| {
+        move || {
+            let world = full();
+            change(&mut world.borrow_mut());
+            world
+        }
+    };
+    sample_both("sem-docker", broken(|world| world.query_fails = true), &commands);
+    sample_both("outra-operacao", broken(|world| world.locked = true), &commands);
+    sample_both("etapa-que-falha", broken(|world| world.fails_on = "db"), &commands);
+    sample_both("de-dentro-da-distro", broken(|world| world.snapshot.inside_distro = true), &commands);
+    sample_both("sem-medicao", broken(|world| world.measure_fails = true), &commands);
+}
+#[test]
+fn amostras_da_ajuda_e_dos_argumentos() {
+    let commands = ["--help", "desliga", "on off", "status --yes", "stop"];
+    sample("argumentos", full, &commands);
+}

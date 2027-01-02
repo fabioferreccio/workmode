@@ -1,0 +1,122 @@
+$ workmode stop db
+[saída 2]
+Será feito: parar o contêiner db.
+Atenção: ele não está nos serviços do perfil: o "on" não vai religá-lo.
+Falta confirmar: repita com --yes. Nada foi alterado.
+
+$ workmode stop db --json
+[saída 2]
+{"result":"needsConfirmation","target":{"type":"container","name":"db"}}
+
+$ workmode stop db --yes
+[saída 0]
+Será feito: parar o contêiner db.
+Atenção: ele não está nos serviços do perfil: o "on" não vai religá-lo.
+Contêiner parado: db.
+
+$ workmode stop db --yes --json
+[saída 0]
+{"result":"done","target":{"type":"container","name":"db"}}
+
+$ workmode stop outro --yes
+[saída 1]
+[erro]
+ERRO: o contêiner outro não está rodando. Nada foi alterado
+
+$ workmode stop outro --yes --json
+[saída 1]
+{"result":"failed","error":"o contêiner outro não está rodando. Nada foi alterado"}
+
+$ workmode unload bge-m3:latest
+[saída 0]
+Será feito: descarregar o modelo bge-m3:latest do Ollama.
+Modelo descarregado: bge-m3:latest. Memória de vídeo que voltou: 4700 MB.
+
+$ workmode unload bge-m3:latest --json
+[saída 0]
+{"result":"done","vramFreedMb":4700,"target":{"type":"model","name":"bge-m3:latest"}}
+
+$ workmode unload outro
+[saída 1]
+[erro]
+ERRO: o modelo outro não está carregado. Nada foi alterado
+
+$ workmode unload outro --json
+[saída 1]
+{"result":"failed","error":"o modelo outro não está carregado. Nada foi alterado"}
+
+$ workmode end msedge --yes
+[saída 0]
+Será feito: encerrar msedge (3 processos, cerca de 1200 MB).
+Atenção: o que não foi salvo nele pode se perder. No Windows, programa com janela aberta recebe o pedido de fechar e pode perguntar se você quer salvar.
+msedge foi encerrado.
+
+$ workmode end msedge --yes --json
+[saída 0]
+{"result":"done","target":{"type":"program","place":"computer","name":"msedge"},"processesLeft":0}
+
+$ workmode end explorer --yes
+[saída 1]
+[erro]
+ERRO: explorer não está aberto na sua conta ou é parte do sistema, que o Workmode não encerra. Nada foi alterado
+
+$ workmode end explorer --yes --json
+[saída 1]
+{"result":"failed","error":"explorer não está aberto na sua conta ou é parte do sistema, que o Workmode não encerra. Nada foi alterado"}
+
+$ workmode end node --yes
+[saída 1]
+[erro]
+ERRO: node está aberto no ambiente e no resto do computador: acrescente --in environment ou --in computer. Nada foi alterado
+
+$ workmode end node --yes --json
+[saída 1]
+{"result":"failed","error":"node está aberto no ambiente e no resto do computador: acrescente --in environment ou --in computer. Nada foi alterado"}
+
+$ workmode end node --in environment --dry-run
+[saída 2]
+Será feito: encerrar node (3 processos, cerca de 1200 MB).
+Atenção: o que não foi salvo nele pode se perder. No Windows, programa com janela aberta recebe o pedido de fechar e pode perguntar se você quer salvar.
+Simulação: nada foi alterado.
+
+$ workmode end node --in environment --dry-run --json
+[saída 2]
+{"result":"planned","target":{"type":"program","place":"environment","name":"node"}}
+
+$ workmode ollama
+[saída 0]
+Servidor do Ollama: ligado; inicia com o sistema
+
+$ workmode ollama --json
+[saída 0]
+{"result":"done","ollama":{"running":true,"atLogin":true,"managed":false,"systemWide":false}}
+
+$ workmode ollama start
+[saída 1]
+[erro]
+ERRO: o servidor do Ollama já está ligado. Nada foi alterado
+
+$ workmode ollama start --json
+[saída 1]
+{"result":"failed","error":"o servidor do Ollama já está ligado. Nada foi alterado"}
+
+$ workmode ollama stop
+[saída 2]
+Será feito: parar o servidor do Ollama.
+Atenção: bge-m3:latest sai da memória, e uma resposta em andamento é interrompida.
+Falta confirmar: repita com --yes. Nada foi alterado.
+
+$ workmode ollama stop --json
+[saída 2]
+{"result":"needsConfirmation","target":{"type":"server","on":false}}
+
+$ workmode ollama stop --yes
+[saída 0]
+Será feito: parar o servidor do Ollama.
+Atenção: bge-m3:latest sai da memória, e uma resposta em andamento é interrompida.
+Servidor do Ollama parado. Memória de vídeo que voltou: 0 MB.
+
+$ workmode ollama stop --yes --json
+[saída 0]
+{"result":"done","vramFreedMb":0,"target":{"type":"server","on":false}}
+
