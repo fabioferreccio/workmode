@@ -86,7 +86,7 @@ livre no computador e a memória de vídeo da placa NVIDIA. Sem essa placa, o te
 | Aba | O que traz |
 |---|---|
 | Visão geral | Sessões abertas, resumo dos contêineres e modelos, os 3 maiores consumos e o tamanho do disco do WSL |
-| Memória & Processos | Os 5 que mais ocupam no ambiente e os 5 do resto do computador, só com o nome, e **Liberar memória** |
+| Memória & Processos | Os 5 que mais ocupam no ambiente e os 5 do resto do computador, só com o nome, **Encerrar** e **Liberar memória** |
 | Contêineres & Modelos | **Parar** um contêiner, **Descarregar** um modelo ou ligar e parar o servidor do Ollama, sem mexer no resto |
 | Disco & Manutenção | Diminuir o disco virtual do WSL |
 
@@ -129,7 +129,8 @@ desligar, com sessão aberta ela só pausa, a menos que você permita. Só funci
 ([como ela decide](../referencia/cli.md#agir-sozinho)).
 
 **O Ollama fica como está** até você escolher. Se uma atualização dele recriar o início automático, esta janela avisa e oferece
-desativar de novo ([detalhes, inclusive no Linux](../referencia/cli.md#o-servidor-do-ollama)).
+desativar de novo. Antes de remover o Workmode, volte o Ollama para **Iniciar com o Windows** (**Iniciar com o sistema**, no Linux) se quiser o
+início automático de volta ([detalhes, inclusive no Linux](../referencia/cli.md#o-servidor-do-ollama)).
 
 Em **Geral** e **Automação**, nada muda até **Salvar alterações**. Abrir a bandeja à mão, pelo Menu Iniciar ou pelo menu de aplicativos, nunca liga o ambiente sozinho.
 Se o ambiente não conseguir ligar ao entrar na conta, um aviso mostra o motivo, uma vez.

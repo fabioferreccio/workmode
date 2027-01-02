@@ -254,9 +254,9 @@ espera, porque a VM não vai parar.
 
 | Campo | Conteúdo |
 |---|---|
-| `result` | `done`, `nothing`, `planned`, `needsConfirmation`, `cancelled`, `changed`, `restart` ou `failed` |
+| `result` | `done`, `nothing`, `planned`, `needsConfirmation`, `cancelled`, `changed`, `stillOpen`, `restart` ou `failed` |
 | `state`, `snapshot`, `usage` | Estado, inventário e consumo, em MB. `usage.totalMb` é a memória total do computador |
-| `ranking` | No `status`: `environment` e `computer`, com `name` e `mb`; `cacheMb`, o cache do Linux que pode ser liberado; e `problems`, o que não deu para medir |
+| `ranking` | No `status`: `environment` e `computer`, com `name`, `mb` e, quando cabe, `action` (`end` ou `stop`); `cacheMb`, o cache do Linux que pode ser liberado; e `problems`, o que não deu para medir |
 | `vram` | No `status`: `gpus`, com `name`, `usedMb` e `totalMb`; `recoverableMb`, o que volta ao descarregar os modelos; e `problem` |
 | `vramFreedMb` | Quanto de memória de vídeo voltou, no `pause`, no `off` e no `reclaim` |
 | `disk` | No `status` e no `compact --dry-run`, só no Windows: `path`, `mb`, `drive`, `freeMb` e `sparse` |
