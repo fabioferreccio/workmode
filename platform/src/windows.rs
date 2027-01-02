@@ -7,8 +7,8 @@ use workmode_core::inventory::{self, Processes};
 use workmode_core::ranking::{self, Item, Resident};
 use workmode_core::reclaim::{Answer, Step};
 use workmode_core::{
-    Action, Container, Distro, Ended, Glance, Gpu, Loaded, Lock, Place, Platform, Profile, Program, Ranking, Snapshot,
-    Usage, Way,
+    Action, Container, Disk, Distro, Ended, Glance, Gpu, Loaded, Lock, Place, Platform, Profile, Program, Ranking,
+    Snapshot, Usage, Way,
 };
 
 /// Para a distro ficar pronta.
@@ -16,6 +16,9 @@ const BOOT_LIMIT: Duration = Duration::from_secs(60);
 const TERMINATE_LIMIT: Duration = Duration::from_secs(60);
 /// O padrão documentado para a VM ociosa parar é 60 s.
 const VM_STOP_LIMIT: Duration = Duration::from_secs(120);
+
+/// Depois de a distro parar, a VM pode segurar o disco até ela mesma parar.
+const DISK_LIMIT: Duration = Duration::from_secs(120);
 
 /// A VM devolve a memória aos poucos.
 const SETTLE_LIMIT: Duration = Duration::from_secs(20);
@@ -37,6 +40,15 @@ const APPS: &str = "$ErrorActionPreference = 'Stop'; \
     try { Get-CimInstance Win32_PerfRawData_PerfProc_Process -Property Name, WorkingSetPrivate | \
     ForEach-Object { '{0} {1}' -f $_.WorkingSetPrivate, $_.Name } } \
     catch { Get-Process | ForEach-Object { '{0} {1}' -f $_.WorkingSet64, $_.Name } }";
+
+/// Onde está o disco da distro, pelo registro do WSL: caminho, tamanho em bytes, espaço livre em bytes e se é esparso. O `{}` é a distro.
+const DISK: &str = "$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); \
+    $entry = Get-ChildItem HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Lxss | Get-ItemProperty | \
+    Where-Object DistributionName -eq '{}'; if (-not $entry) { throw 'a distro não está no registro do WSL' }; \
+    $name = if ($entry.VhdFileName) { $entry.VhdFileName } else { 'ext4.vhdx' }; \
+    $file = Get-Item -LiteralPath (Join-Path $entry.BasePath.Replace('\\\\?\\', '') $name); \
+    $file.FullName; $file.Length; [IO.DriveInfo]::new($file.FullName.Substring(0, 1)).AvailableFreeSpace; \
+    [bool]($file.Attributes -band [IO.FileAttributes]::SparseFile); $env:USERPROFILE";
 
 pub struct Windows<S> {
     system: S,
@@ -181,6 +193,30 @@ impl<S: System> Windows<S> {
         self.wait("a distro não ficou ligada", BOOT_LIMIT, || Ok(self.is_running()? && self.processes()?.held))
     }
 
+    /// O disco e o caminho completo dele, que não é mostrado: traz o nome da conta.
+    fn find_disk(&self) -> Result<(Disk, String), String> {
+        let output = self.powershell(&DISK.replace("{}", &self.distro))?;
+        let failed = |why: String| format!("não foi possível ver o disco virtual do WSL: {why}");
+        if output.code != 0 {
+            return Err(failed(reason(&output)));
+        }
+        let text = String::from_utf8_lossy(&output.stdout);
+        let lines: Vec<_> = text.lines().map(str::trim).collect();
+        let [path, size, free, sparse, home] = lines[..] else { return Err(failed("resposta inesperada".into())) };
+        let megabytes =
+            |text: &str| text.parse::<u64>().map(|bytes| bytes / 1024 / 1024).map_err(|e| failed(e.to_string()));
+        let shown = match path.get(..home.len()) {
+            Some(start) if !home.is_empty() && start.eq_ignore_ascii_case(home) => {
+                format!("%USERPROFILE%{}", &path[home.len()..])
+            }
+            _ => path.to_string(),
+        };
+        let drive = path.get(..2).unwrap_or_default().to_string();
+        let disk =
+            Disk { path: shown, mb: megabytes(size)?, drive, free_mb: megabytes(free)?, sparse: sparse == "True" };
+        Ok((disk, path.to_string()))
+    }
+
     fn wait(&self, failure: &str, limit: Duration, ready: impl Fn() -> Result<bool, String>) -> Result<(), String> {
         common::wait(&self.system, failure, limit, ready)
     }
@@ -269,6 +305,30 @@ impl<S: System> Platform for Windows<S> {
             Ok(all.into_iter().filter(|item| item.may_end && item.name.eq_ignore_ascii_case(name)).collect())
         };
         common::end(&self.system, find, |args, limit| self.exec(args, limit))
+    }
+
+    fn disk(&self) -> Result<Option<Disk>, String> {
+        self.find_disk().map(|(disk, _)| Some(disk))
+    }
+
+    fn compact(&mut self) -> Result<(), String> {
+        let (_, path) = self.find_disk()?;
+        let start = self.system.now();
+        loop {
+            // Um terminal aberto na espera liga a distro de novo
+            if self.is_running()? {
+                return Err("a distro ligou de novo; desligue o ambiente e repita".into());
+            }
+            if self.system.compact_disk(&path)? {
+                return Ok(());
+            }
+            if self.system.now().saturating_sub(start) >= DISK_LIMIT {
+                return Err(
+                    "o disco continua em uso. Se houver outra distro ligada, a VM do WSL pode ainda segurá-lo".into()
+                );
+            }
+            self.system.sleep(Duration::from_secs(2));
+        }
     }
 
     fn loaded(&self) -> Vec<Loaded> {

@@ -3,6 +3,7 @@ use crate::prepare::{self, Desk};
 use serde::Serialize;
 use std::io::Write;
 use std::path::Path;
+use workmode_core::disk::{self, Compacted, Disk};
 use workmode_core::reclaim;
 use workmode_core::setup::Item;
 use workmode_core::single::{self, Target};
@@ -70,6 +71,12 @@ pub(crate) struct Report {
     /// Quanto de memória de vídeo voltou ao pausar ou desligar.
     #[serde(skip_serializing_if = "Option::is_none")]
     vram_freed_mb: Option<u64>,
+    /// O disco virtual do WSL, no `status` e no `compact --dry-run`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    disk: Option<Disk>,
+    /// O que o `compact` fez.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    compact: Option<Compacted>,
     /// O alvo do `stop`, do `unload` ou do `end`.
     #[serde(skip_serializing_if = "Option::is_none")]
     target: Option<Target>,
@@ -115,6 +122,8 @@ impl Report {
             ranking: None,
             vram: None,
             vram_freed_mb: None,
+            disk: None,
+            compact: None,
             target: None,
             processes_left: None,
             reclaim: None,
@@ -201,6 +210,7 @@ fn execute(options: &Options, open: Open, confirm: Confirm, out: &mut dyn Write)
             let target = find(platform.as_ref(), *kind, name, *place)?;
             return one(options, platform.as_mut(), &profile, target, confirm, out);
         }
+        Task::Compact => return compact(options, platform.as_mut(), out),
         Task::Run(command) => Some(*command),
         Task::Reclaim => return reclaim(options, platform.as_mut(), out),
         Task::Status => None,
@@ -210,8 +220,11 @@ fn execute(options: &Options, open: Open, confirm: Confirm, out: &mut dyn Write)
         let usage = platform.measure()?;
         let ranking = platform.ranking();
         let vram = Vram::look(platform.as_ref(), &platform.loaded());
+        // Só informa: sem ele, o resto do status continua valendo
+        let disk = platform.disk().ok().flatten();
         say(text::status(&now, &profile, &usage, Limit::NONE));
         say(text::vram(&vram));
+        say(disk.iter().map(text::disk).collect());
         say(text::ranking(&ranking, now.distro == Distro::Native));
         let mut report = Report::new(Outcome::Done);
         report.state = Some(now.state(&profile));
@@ -220,6 +233,7 @@ fn execute(options: &Options, open: Open, confirm: Confirm, out: &mut dyn Write)
         report.usage = Some(usage);
         report.ranking = Some(ranking);
         report.vram = Some(vram);
+        report.disk = disk;
         return Ok(report);
     };
 
@@ -283,6 +297,24 @@ fn execute(options: &Options, open: Open, confirm: Confirm, out: &mut dyn Write)
             Ok(report)
         }
     }
+}
+
+/// Não pergunta: só roda com o ambiente já desligado, e nenhum arquivo muda.
+fn compact(options: &Options, platform: &mut dyn Platform, out: &mut dyn Write) -> Result<Report, String> {
+    let mut say = |line: &str| _ = writeln!(out, "{line}");
+    if platform.glance()?.distro == Distro::Native {
+        say(&format!("Nada a fazer: {}.", disk::NATIVE));
+        return Ok(Report { notes: vec![disk::NATIVE.into()], ..Report::new(Outcome::Nothing) });
+    }
+    if options.dry_run {
+        let disk = disk::ready(platform)?;
+        say(&text::disk(&disk));
+        say("Simulação: nada foi alterado. Quanto volta só dá para saber compactando.");
+        return Ok(Report { disk: Some(disk), ..Report::new(Outcome::Planned) });
+    }
+    let result = disk::compact(platform, &mut |step| say(&format!("-> {step}")))?;
+    say(&text::compacted(&result));
+    Ok(Report { compact: Some(result), ..Report::new(Outcome::Done) })
 }
 
 fn find(platform: &dyn Platform, kind: Kind, name: &str, place: Option<Place>) -> Result<Target, String> {

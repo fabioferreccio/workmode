@@ -157,6 +157,9 @@ impl System for Fake {
     fn end_app(&self, _: &str) -> Result<Ended, String> {
         panic!("só existe no Windows")
     }
+    fn compact_disk(&self, path: &str) -> Result<bool, String> {
+        panic!("{path}: só existe no Windows")
+    }
     fn lock(&self) -> Result<Lock, String> {
         Ok(Box::new(()))
     }

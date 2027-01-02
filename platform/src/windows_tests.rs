@@ -4,7 +4,7 @@ use super::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 use workmode_core::reclaim::{self, Status};
-use workmode_core::{Command, Look, State, Vram, Watch, plan, text};
+use workmode_core::{Command, Look, State, Vram, Watch, disk, plan, text};
 
 const IDLE: &str = "1 0 ? /sbin/init\n";
 const BUSY: &str = "1 0 ? /sbin/init\n5 1 ? /usr/bin/dockerd\n8 7 pts/0 -bash\n9 8 pts/0 claude\n";
@@ -32,6 +32,8 @@ struct Machine {
     dies_at: usize,
     /// O agente aberto na distro atendeu ao pedido de terminar.
     killed: bool,
+    /// Quantas tentativas ainda encontram o disco em uso, mais a que dá certo. Zero é já compactado.
+    disk_busy: usize,
     calls: Vec<String>,
     clock: Duration,
     /// Quando a sessão que mantém ligada e o Docker passam a responder.
@@ -150,6 +152,13 @@ impl System for Fake {
                 ok("Placa, 5000, 6141\n")
             }
             ("nvidia-smi", _) => ok("Placa, 300, 6141\n"),
+            ("powershell.exe", [.., command]) if command.contains("Lxss") => {
+                assert!(command.contains("-eq 'Ubuntu'"));
+                let size = if machine.disk_busy == 0 { 30_000 } else { 42_000_u64 } * 1024 * 1024;
+                ok(format!(
+                    "C:\\Users\\Conta Fictícia\\wsl\\ext4.vhdx\r\n{size}\r\n1073741824\r\nFalse\r\nC:\\Users\\Conta Fictícia\r\n"
+                ))
+            }
             ("powershell.exe", _) => ok(machine.memory),
             _ => panic!("pedido inesperado: {call}"),
         }
@@ -180,6 +189,13 @@ impl System for Fake {
         self.0.borrow_mut().calls.push(format!("encerrar {name}"));
         Ok(Ended { asked: 2, left: 0 })
     }
+    fn compact_disk(&self, path: &str) -> Result<bool, String> {
+        assert_eq!(path, "C:\\Users\\Conta Fictícia\\wsl\\ext4.vhdx");
+        let mut machine = self.0.borrow_mut();
+        machine.calls.push("compactar".into());
+        machine.disk_busy = machine.disk_busy.saturating_sub(1);
+        Ok(machine.disk_busy == 0)
+    }
     fn lock(&self) -> Result<Lock, String> {
         Ok(Box::new(()))
     }
@@ -209,6 +225,7 @@ fn machine() -> Machine {
         fails_on: "",
         dies_at: usize::MAX,
         killed: false,
+        disk_busy: 3,
         calls: vec![],
         clock: Duration::ZERO,
         held_at: Duration::ZERO,
@@ -285,6 +302,23 @@ fn encerrar_um_programa_da_distro_so_atinge_ele_e_nunca_liga_a_distro() {
     let (mut windows, shared) = start(machine());
     assert_eq!(windows.programs().unwrap().len(), 1);
     assert!(windows.end(Place::Environment, "claude").is_err() && shared.borrow().running.is_empty());
+}
+#[test]
+fn compactar_espera_a_vm_soltar_o_disco_e_nao_liga_a_distro() {
+    let (mut windows, shared) = start(machine());
+    let result = disk::compact(&mut windows, &mut |_| {}).unwrap();
+    assert_eq!((result.before.mb, result.after.mb, result.freed_mb()), (42_000, 30_000, 12_000));
+    assert_eq!((result.before.path.as_str(), result.before.drive.as_str()), (r"%USERPROFILE%\wsl\ext4.vhdx", "C:"));
+    assert!(shared.borrow().running.is_empty());
+}
+#[test]
+fn compactar_recusa_com_a_distro_ligada_e_desiste_se_o_disco_nao_for_solto() {
+    let (mut windows, shared) = start(Machine { running: vec!["Ubuntu"], processes: BUSY.into(), ..machine() });
+    let error = disk::compact(&mut windows, &mut |_| {}).unwrap_err();
+    assert!(error.contains("precisa estar desligado") && windows.compact().is_err(), "{error}");
+    assert!(!shared.borrow().calls.iter().any(|call| call == "compactar"));
+    let (mut windows, _) = start(Machine { disk_busy: 1000, ..machine() });
+    assert!(disk::compact(&mut windows, &mut |_| {}).unwrap_err().contains("continua em uso"));
 }
 #[test]
 fn acompanhar_nao_acorda_a_placa_de_video() {

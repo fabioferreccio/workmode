@@ -23,6 +23,7 @@ struct World {
     programs: Vec<Program>,
     /// Processos que não atendem ao pedido de fechar.
     stubborn: usize,
+    compacted: bool,
     /// Memória que a VM ainda ocupa depois do `off`.
     vm_left_mb: u64,
 }
@@ -68,6 +69,16 @@ impl Platform for Fake {
         let left = world.stubborn;
         world.programs.retain(|program| program.place != place || program.name != name);
         Ok(Ended { asked: 3, left })
+    }
+    fn disk(&self) -> Result<Option<Disk>, String> {
+        let world = self.0.borrow();
+        let mb = if world.compacted { 29_798 } else { 43_827 };
+        let disk = Disk { path: "ext4.vhdx".into(), mb, drive: "C:".into(), free_mb: 102_400, sparse: false };
+        Ok((world.snapshot.distro != Distro::Native).then_some(disk))
+    }
+    fn compact(&mut self) -> Result<(), String> {
+        self.0.borrow_mut().compacted = true;
+        Ok(())
     }
     fn loaded(&self) -> Vec<Loaded> {
         let models = &self.0.borrow().snapshot.models;
@@ -129,6 +140,7 @@ fn world(distro: Distro) -> Rc<RefCell<World>> {
         snapshot,
         programs: vec![],
         stubborn: 0,
+        compacted: false,
         available_mb: 8000,
         done: vec![],
         reclaimed: 0,
@@ -272,6 +284,22 @@ fn encerrar_um_programa_so_o_que_a_plataforma_permite_e_sem_ambiguidade() {
     world.borrow_mut().stubborn = 1;
     let (code, report) = json(&world, "end msedge --yes");
     assert_eq!((code, &report["result"], &report["processesLeft"]), (2, &"stillOpen".into(), &1.into()));
+}
+#[test]
+fn compactar_so_com_o_ambiente_desligado_e_mostra_antes_e_depois() {
+    let on = busy();
+    let (code, _, err) = cli(&on, "compact --yes", &mut no_terminal);
+    assert!(code == 1 && err.contains("precisa estar desligado") && !on.borrow().compacted, "{err}");
+    let off = world(Distro::Stopped);
+    let (code, report) = json(&off, "compact --dry-run");
+    assert_eq!((code, &report["disk"]["mb"], off.borrow().compacted), (2, &43_827.into(), false));
+    let (code, out, _) = cli(&off, "compact", &mut no_terminal);
+    assert!(code == 0 && out.contains("42,8 GB -> 29,1 GB (13,7 GB devolvidos a C:)"), "{out}");
+    assert_eq!(json(&off, "compact").1["compact"]["after"]["mb"], 29_798);
+    off.borrow_mut().locked = true;
+    assert_eq!(cli(&off, "compact", &mut no_terminal).0, 1);
+    let (code, out, _) = cli(&world(Distro::Native), "compact", &mut no_terminal);
+    assert!(code == 0 && out.contains("não há disco virtual"), "{out}");
 }
 #[test]
 fn acao_pontual_respeita_a_trava() {
