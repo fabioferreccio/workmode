@@ -76,11 +76,12 @@ window.linha = () => {};               // Errado: global, e a outra janela pode 
 ### Partes que se encaixam
 ```js
 // Certo
-Card(Card.Header("Disco do WSL"), Card.Body(Meter({ value, max, label })))
+Card(Card.Header("Disco do WSL", Button({ onClick, small: true }, "Compactar")), List({}, ...items.map((item) => List.Item(item))))
 
 // Errado: o que é cada argumento?
-cartao("Disco do WSL", null, medidor(10, 20, "", false))
+cartao("Disco do WSL", botao("Compactar", onClick, "pequeno"), ...linhas)
 ```
+As peças estão em `app/janela/componentes.js`. `antigas.js` mantém os nomes antigos só enquanto as janelas não passam todas para elas.
 
 ### Texto do computador é texto
 ```js

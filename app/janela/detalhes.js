@@ -1,5 +1,7 @@
 // As telas de "Detalhes". A aba aberta e o que foi expandido ficam como estavam quando a tela é refeita
-import { abas, botao, botoes, cartao, criar, enviar, espera, faixa, irPara, perguntar, selo, semChamarAtencao, tela, trocar } from "./janela.js";
+import { abas, botao, cartao, faixa, perguntar, selo } from "./antigas.js";
+import { Banner, List, Meter, Tabs } from "./componentes.js";
+import { botoes, criar, enviar, espera, semChamarAtencao, tela, trocar } from "./janela.js";
 
 /** Uma função por tela. */
 export const telas = {};
@@ -14,21 +16,6 @@ function acao(nome, classe) {
 }
 let estadoAtual = "";
 
-// Os três medidores do topo
-function medidor(dados) {
-  const valor = criar("p", { className: "valor" + (dados.muted ? " apagado" : "") }, dados.value,
-    ...(dados.total ? [criar("small", {}, " " + dados.total)] : []));
-  const nivel = criar("div", { className: "nivel " + (dados.tone ?? ""), role: "meter", "aria-label": dados.title });
-  for (const [chave, numero] of [["min", 0], ["max", 100], ["now", dados.percent ?? 0]]) nivel.setAttribute("aria-value" + chave, numero);
-  nivel.style.setProperty("--parte", (dados.percent ?? 0) + "%");
-  nivel.hidden = dados.percent === undefined;
-  return criar("section", { className: "card medidor" }, criar("h2", {}, dados.title), valor, nivel, criar("small", { title: dados.caption }, dados.caption));
-}
-
-function itemDaLista(item, ...direita) {
-  return criar("li", { className: "item" }, criar("span", { title: item.name }, item.name), ...(item.detail ? [criar("small", {}, item.detail)] : []), ...direita);
-}
-
 /** Cinco terminais são uma linha só: "bash (5)". */
 function agrupar(sessoes) {
   const grupos = new Map();
@@ -39,12 +26,8 @@ function agrupar(sessoes) {
   return [...grupos.values()].map(({ name, detail, quantas }) => ({ name: quantas > 1 ? `${name} (${quantas})` : name, detail }));
 }
 
-function vazio(texto) {
-  return criar("p", { className: "apagado" }, texto);
-}
-
 function ligacao(texto, aba) {
-  return botao(texto + " →", () => { irPara(aba); document.getElementById("aba-" + aba).focus(); }, "ligacao");
+  return botao(texto + " →", () => { Tabs.open(aba); document.getElementById("aba-" + aba).focus(); }, "ligacao");
 }
 
 function pararContainer(item, celula) {
@@ -60,7 +43,7 @@ function encerrarPrograma(parte, item, celula) {
 /** Uma linha com um botão que pergunta no lugar dela. */
 function linhaComAcao(item, criarBotao) {
   let celula;
-  celula = itemDaLista(item, ...(criarBotao ? [criarBotao(() => celula)] : []));
+  celula = List.Item(item, ...(criarBotao ? [criarBotao(() => celula)] : []));
   return celula;
 }
 
@@ -69,10 +52,10 @@ function visaoGeral(dados) {
   if (dados.calm) esquerda.push(criar("div", { className: "card calmo" }, criar("span", { className: "chave" }), criar("p", {}, dados.calm)));
   if (dados.sessions && !dados.calm) {
     const sessoes = agrupar(dados.sessions);
-    const resto = sessoes.slice(4).map((item) => itemDaLista(item));
-    const lista = criar("ul", {}, ...sessoes.slice(0, 4).map((item) => itemDaLista(item)));
+    const resto = sessoes.slice(4).map((item) => List.Item(item));
+    const lista = List({}, ...sessoes.slice(0, 4).map((item) => List.Item(item)));
     const todas = botao("Ver todas", () => { lista.append(...resto); todas.remove(); }, "ligacao");
-    esquerda.push(cartao("Sessões abertas", selo(String(dados.sessions.length)), dados.sessions.length ? lista : vazio("Nenhuma sessão aberta"),
+    esquerda.push(cartao("Sessões abertas", selo(String(dados.sessions.length)), dados.sessions.length ? lista : List.Empty("Nenhuma sessão aberta"),
       ...(!dados.sessions.length && dados.terminal ? [botao("Abrir terminal nos projetos →", () => enviar("terminal"), "ligacao")] : []), ...(resto.length ? [todas] : [])));
   }
   if (!dados.calm) {
@@ -83,11 +66,11 @@ function visaoGeral(dados) {
       criar("p", { className: "curto" }, quantos(dados.models.length, "modelo do Ollama carregado", "modelos do Ollama carregados") + modelo)));
   }
   for (const [titulo, nomes] of [["Serviços da conta", dados.services], ["Outras distros ligadas", dados.otherDistros]]) {
-    if (nomes.length) esquerda.push(cartao(titulo, selo(String(nomes.length)), criar("ul", {}, ...nomes.map((name) => itemDaLista({ name })))));
+    if (nomes.length) esquerda.push(cartao(titulo, selo(String(nomes.length)), List({}, ...nomes.map((name) => List.Item({ name })))));
   }
   const maiores = dados.heavy.lists.flatMap((parte) => parte.items).sort((a, b) => b.mb - a.mb).slice(0, 3);
   direita.push(cartao("Maiores consumidores", botao("Liberar memória", () => enviar("reclaim"), "pequeno"),
-    maiores.length ? criar("ol", {}, ...maiores.map((item) => itemDaLista(item))) : vazio("Sem medida"), ligacao("Ver todos", "memoria")));
+    maiores.length ? List({ ordered: true }, ...maiores.map((item) => List.Item(item))) : List.Empty("Sem medida"), ligacao("Ver todos", "memoria")));
   if (dados.disk.size) {
     direita.push(cartao("Disco do WSL (.vhdx)", ligacao("Compactar", "disco"), criar("p", { className: "curto" }, `${dados.disk.size} em ${dados.disk.drive}`)));
   }
@@ -98,7 +81,7 @@ function memoriaEProcessos({ heavy }) {
   const coluna = (parte) => {
     const criarBotao = { end: (item) => (celula) => encerrarPrograma(parte, item, celula), stop: (item) => (celula) => pararContainer(item, celula) };
     const itens = parte.items.map((item) => linhaComAcao(item, criarBotao[item.action]?.(item)));
-    return cartao(parte.title, null, itens.length ? criar("ol", {}, ...itens) : vazio(parte.empty));
+    return cartao(parte.title, null, itens.length ? List({ ordered: true }, ...itens) : List.Empty(parte.empty));
   };
   return [
     criar("section", { className: "card chamada" }, criar("div", {}, criar("strong", {}, heavy.cache ?? "Liberar o que está parado"), criar("small", {}, heavy.hint)),
@@ -111,16 +94,16 @@ function memoriaEProcessos({ heavy }) {
 function conteineresEModelos(dados) {
   const conteineres = dados.containers.map((item) => linhaComAcao(item, (celula) => pararContainer(item, celula)));
   return [criar("div", { className: "lado" },
-    cartao("Contêineres Docker", selo(String(conteineres.length)), conteineres.length ? criar("ul", { className: "altas" }, ...conteineres) : vazio("Nenhum contêiner em execução")),
+    cartao("Contêineres Docker", selo(String(conteineres.length)), conteineres.length ? List({ roomy: true }, ...conteineres) : List.Empty("Nenhum contêiner em execução")),
     ollama(dados))];
 }
 
 // O servidor e os modelos carregados nele
 function ollama(dados) {
-  const modelos = dados.models.map((item) => itemDaLista(item, botao("Descarregar", () => enviar("unload", { name: item.name }), "pequeno")));
-  const lista = criar("ul", { className: "altas" }, ...modelos);
+  const modelos = dados.models.map((item) => List.Item(item, botao("Descarregar", () => enviar("unload", { name: item.name }), "pequeno")));
+  const lista = List({ roomy: true }, ...modelos);
   const servidor = dados.ollama;
-  if (!servidor) return cartao("Ollama", null, vazio("O Ollama não está instalado neste computador."));
+  if (!servidor) return cartao("Ollama", null, List.Empty("O Ollama não está instalado neste computador."));
   const estado = servidor.unknown ? selo("Não respondeu", "warning") : servidor.running ? selo("Ligado", "ok ponto") : selo("Desligado", "ponto");
   const linhaDoServidor = criar("div", { className: "pontas" }, estado);
   if (!servidor.refusal) {
@@ -135,7 +118,7 @@ function ollama(dados) {
   return cartao("Ollama", modelos.length ? selo(String(modelos.length)) : null, linhaDoServidor,
     ...(servidor.refusal ? [criar("small", { className: "dica" }, servidor.refusal)] : []),
     ...(modelos.length ? [lista, criar("small", { className: "dica" }, "Descarregar devolve a memória na hora e deixa o servidor pronto. O modelo volta no próximo uso.")]
-      : servidor.unknown ? [] : [vazio(frase)]));
+      : servidor.unknown ? [] : [List.Empty(frase)]));
 }
 
 function disco({ disk }, compactado) {
@@ -166,9 +149,7 @@ function resultado(dados) {
   }
   const mais = [...(dados.steps ?? []), ...(dados.note ? [dados.note] : [])].map((texto) => criar("small", {}, texto));
   if (mais.length) conteudo.push(criar("details", {}, criar("summary", {}, "O que foi feito"), ...mais));
-  const aviso = faixa(dados.tone, criar("div", {}, ...conteudo), criar("button", { type: "button", className: "fechar", "aria-label": "Dispensar o aviso", onclick: () => aviso.remove() }, "×"));
-  aviso.classList.add("dispensavel");
-  return aviso;
+  return Banner({ tone: dados.tone, dismissible: true }, criar("div", {}, ...conteudo));
 }
 
 /** Trocar com o ambiente desligado é direto. Com ele ligado, pergunta e diz o que muda. */
@@ -203,7 +184,7 @@ telas.details = (dados) => {
       if (dados.incomplete) avisos.push(botao("Ligar o que falta", () => enviar("on"), "pequeno"));
       conteudo.push(faixa("warning", ...avisos));
     }
-    conteudo.push(criar("div", { className: "medidores" }, ...dados.meters.map(medidor)));
+    conteudo.push(criar("div", { className: "medidores" }, ...dados.meters.map(Meter)));
     conteudo.push(...abas([
       { nome: "geral", titulo: "Visão geral", painel: visaoGeral(dados) },
       { nome: "memoria", titulo: "Memória & Processos", painel: memoriaEProcessos(dados) },
