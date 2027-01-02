@@ -1,6 +1,6 @@
 # Usar a bandeja
 
-Um ícone ao lado do relógio para ligar, pausar e desligar o ambiente já instalado pelo [setup](instalar.md). Faz o mesmo que a
+Um ícone ao lado do relógio para preparar o computador, ligar, pausar e desligar o ambiente e abrir seus projetos. Faz o mesmo que a
 [CLI](usar-a-cli.md), com as mesmas proteções.
 
 > **Ainda não foi provada em uso real.** Nunca abriu em um Windows real ([Fase 3](../planos/fase-3-bandeja.md#provas-na-vm)) nem em um
@@ -130,6 +130,7 @@ mudou e os botões **lazygit** e **>_ Terminal**, que abrem direto naquela pasta
 - **Encontrar:** digite parte do nome, da área ou da branch. `/` leva à busca, Esc a limpa e, sem nada digitado, fecha a janela.
 - **Um projeto que não pôde ser lido** aparece com o motivo, e o terminal dele continua disponível.
 - Sem o lazygit no ambiente, só o botão dele fica desativado.
+- **Ainda sem prova em uso real:** abrir o lazygit de verdade, no Windows 11 ou em um GNOME.
 
 O mesmo pelo terminal: [`workmode projects`](../referencia/cli.md#os-projetos).
 
@@ -205,4 +206,6 @@ modelos, o perfil e a preferência da bandeja, em `~/.config/dev.workmode.bandej
 Outros erros: [guia da CLI](usar-a-cli.md#se-algo-falhar).
 
 ## Remover
-Desative **Abrir com o Windows** em **Configurações…**, clique em **Sair** e apague os arquivos copiados e a pasta `%APPDATA%\dev.workmode.bandeja`.
+Em **Configurações… → Geral**, desative **Abrir com o Windows** e, se o Workmode controlava o Ollama, volte-o para **Iniciar com o Windows**. Clique em
+**Sair**. Se usou o instalador, remova pelas Configurações do Windows, como em [baixar e conferir](baixar-e-conferir.md#atualizar-e-remover-no-windows).
+Se copiou os arquivos à mão, apague-os junto com a pasta `%APPDATA%\dev.workmode.bandeja`.

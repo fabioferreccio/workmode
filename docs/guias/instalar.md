@@ -99,6 +99,6 @@ Só o `-Apply` grava arquivos. Os logs não contêm nome, e-mail nem a saída do
 
 ## Limites conhecidos
 
-- A parte Windows só foi testada com simulações, em PowerShell 7 no Linux. A prova em Windows 11 com PowerShell 5.1 está na
-  [Fase 0](../planos/fase-0-checklist.md).
+- Aplicar o setup no Windows (`-Apply`) só foi testado com simulações. O `-DryRun` já passou com o PowerShell 5.1 em um Windows descartável do
+  GitHub. A prova completa, em um Windows 11 em uso, está na [Fase 0](../planos/fase-0-checklist.md).
 - No contêiner de teste, o Ollama é um servidor simulado e não há GPU nem `systemd`.
