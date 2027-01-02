@@ -39,9 +39,9 @@ delas, para quem usa várias ao mesmo tempo. O porquê: [decisão 0026](../decis
 ### Garantias que os testes cobram
 - Conferir e simular não alteram nenhum arquivo.
 - A segunda execução não muda nada.
-- Toda alteração passa por um único ponto (`Invoke-Change` ou `change`).
+- Toda alteração passa por poucos pontos conhecidos: `Invoke-Change`, `change` e, em Rust, os de `core/src/ports.rs`.
 - Nome e e-mail não aparecem nos logs.
-- Bash, PowerShell e Rust aceitam e recusam os mesmos casos de `lifecycle`.
+- Bash, PowerShell e Rust aceitam e recusam os mesmos perfis (`tests/perfil-casos.json`).
 - Consultar o estado com a distro parada não entra nela, o que ligaria a VM.
 - No Linux nativo, só o que é do perfil é parado, e nenhum comando pede administrador.
 - Na CLI, a simulação e a execução usam o mesmo plano.

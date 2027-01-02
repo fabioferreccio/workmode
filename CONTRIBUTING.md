@@ -69,7 +69,8 @@ Se quebra: `!` depois do tipo **e** rodapé `BREAKING CHANGE: o que quebra e com
 <!-- matriz:fim -->
 
 ## Escrever código
-Onde cada coisa mora, com um exemplo certo e um errado: [padrões de código](docs/arquitetura/padroes.md). Os nomes vêm do
+Por onde começar, para cada tipo de mudança: [receitas](docs/arquitetura/receitas.md). Onde cada coisa mora, com um exemplo certo e um errado:
+[padrões de código](docs/arquitetura/padroes.md). Os nomes vêm do
 [glossário](docs/arquitetura/glossario.md).
 
 ## Criar um componente
@@ -90,7 +91,8 @@ Nos dois casos:
 
 ## Código
 - PowerShell compatível com a versão 5.1, em UTF-8 com BOM e CRLF. O `.gitattributes` cuida do CRLF, não do BOM.
-- Rust formatado com `cargo fmt` e sem aviso do `clippy`. Toda alteração no sistema é uma `Action` do plano.
+- Rust formatado com `cargo fmt` e sem aviso do `clippy`. O sistema só é alterado
+  pelos pontos listados em "Nunca", no [AGENTS.md](AGENTS.md#nunca).
 - Regra nova no perfil: mude o esquema e inclua casos em `tests/perfil-casos.json`, que valem para os três validadores. Se usar uma palavra de JSON
   Schema ainda não suportada, implemente-a nos três.
 - Bash aprovado pelo shellcheck. Python só com a biblioteca padrão.
