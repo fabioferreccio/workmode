@@ -269,6 +269,7 @@ Não há distro nem VM, e o Docker é da máquina toda. Por isso os comandos alc
 - O estado é `on` com algum contêiner do perfil de pé, `paused` só com serviços da conta e `off` sem nenhum dos dois. Em um perfil sem
   `composeFiles`, os serviços da conta bastam para `on`.
 - No JSON, `snapshot.distro` é `native`, e `usage.containersMb` traz a soma dos contêineres; `snapshot.services` traz os serviços da conta ativos, se houver. Os campos da VM ficam em zero.
+- `projects`, `lazygit` e `terminal` funcionam direto em `~/projetos`, sem precisar ligar nada.
 - Nenhum comando pede senha de administrador. A conta precisa ter acesso ao Docker.
 
 ## Códigos de saída
@@ -317,6 +318,8 @@ espera, porque a VM não vai parar.
 | `automation` | No `automation`: as regras em vigor |
 | `installed` | No `check-update`: `version` e `notes`, com `groups` (`title` e `items`) e, se não coube tudo, `more` |
 | `update` | No `check-update`: `includesPrereleases`; `available`, só se houver versão mais nova, com `version`, `prerelease`, `page` e `notes`; e `newerPrerelease`, o pré-lançamento ainda mais novo que ficou de fora |
+| `projects`, `lazygit` | No `projects`: os repositórios, com os campos [acima](#os-projetos), e se o lazygit está instalado no ambiente |
+| `project` | No `lazygit` e no `terminal`: o projeto aberto |
 | `target`, `processesLeft` | No `stop`, no `unload` e no `end`: o alvo e quantos processos continuam abertos |
 | `notes` | No `status`: o que explica um ambiente pela metade e o que fazer |
 | `plan` | `actions`, `warnings` e `needsConfirmation` |

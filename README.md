@@ -23,11 +23,11 @@ Pode rodar quantas vezes quiser: só mexe no que falta.
 
 **Em construção (Fases 2 e 3):** a [CLI `workmode`](docs/referencia/cli.md) e a [bandeja](docs/guias/usar-a-bandeja.md), com menu
 conforme o estado, as janelas **Detalhes** (ao vivo, com memória de vídeo, ações em um item só e compactação do disco do WSL),
-**Configurações** (troca rápida de perfil, controle opcional do Ollama e automação, desligada por padrão) e **Projetos** (os repositórios Git e
+**Configurações** (troca rápida de perfil, controle opcional do Ollama, automação, desligada por padrão, e aviso de versão nova, só a pedido e sem instalar nada) e **Projetos** (os repositórios Git e
 um clique para abrir o lazygit em cada um), o **Liberar memória**, que não fecha nada, e um atalho para abrir o terminal nos projetos. As janelas passaram em tela virtual no Linux, com Docker, Ollama e placa de vídeo
 simulados. O GitHub testa, em Windows descartável, abrir as quatro janelas, compactar um disco virtual, encerrar um programa, mudar o início
-automático do Ollama e parar os processos dele. Faltam as provas em uso real, no Windows 11 (distro, Ollama, Terminal do Windows, memória de vídeo
-devolvida, um dia de automação) e em um GNOME, que serão feitas [em bloco](docs/decisoes/0014-validacao-real-em-bloco.md). Os
+automático do Ollama e parar os processos dele. Faltam as provas em uso real: no Windows 11 (distro, Ollama, Terminal do Windows, memória de vídeo
+devolvida, um dia de automação), em um GNOME e com o lazygit de verdade. Serão feitas [em bloco](docs/decisoes/0014-validacao-real-em-bloco.md). Os
 [pré-lançamentos](docs/decisoes/0017-pre-lancamento-antes-das-provas.md) saem antes delas.
 
 **Em preparação (Fase 4):** o [instalador do Windows](docs/planos/fase-4-lancamentos-e-instalador-windows.md) e a

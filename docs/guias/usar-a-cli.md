@@ -1,6 +1,6 @@
 # Usar a CLI
 
-Para preparar o computador e ligar, pausar e desligar o ambiente. Opções, prazos e JSON:
+Para preparar o computador, ligar, pausar e desligar o ambiente, liberar memória e abrir seus projetos. Opções, prazos e JSON:
 [referência da CLI](../referencia/cli.md).
 
 > **Ainda não provada em uso real.** No Windows, só passou em simulação ([Fase 2](../planos/fase-2-ciclo-na-cli.md)); no Linux nativo,
@@ -95,6 +95,26 @@ Ele descarrega os modelos do Ollama, libera o cache do Linux e enxuga os aplicat
 memória de fato. O terceiro só leva as páginas paradas para a espera ou para o arquivo de paginação: elas voltam quando você usa o
 aplicativo, que pode demorar um instante. No Linux nativo, o cache já conta como disponível, e o número quase não muda.
 Para liberar a memória do ambiente todo, use o `off`. Etapa por etapa: [referência](../referencia/cli.md#o-que-o-reclaim-faz).
+
+## 6. Ver projetos e abrir o lazygit ou o terminal
+Com o ambiente ligado, liste os repositórios Git de `~/projetos` e abra um deles direto no lazygit ou em um terminal:
+
+```powershell
+.\workmode.exe projects --profile primary.json
+.\workmode.exe lazygit loja --profile primary.json
+.\workmode.exe terminal loja --profile primary.json
+```
+
+O projeto pode ser o caminho (`trabalho/cliente-a/loja`) ou só o nome (`loja`), se não houver outro igual. No Linux nativo, use `workmode` no
+lugar de `.\workmode.exe`; lá, não é preciso ligar nada antes. Detalhes: [referência](../referencia/cli.md#os-projetos).
+
+## 7. Saber se há versão nova
+```powershell
+.\workmode.exe check-update
+```
+
+Mostra a sua versão, o que mudou nela e se há uma mais nova no GitHub. Não baixa nem instala:
+[baixar e conferir](baixar-e-conferir.md#saber-se-há-versão-nova).
 
 ## Se algo falhar
 Rode o `status`: ele mostra como o ambiente ficou e o que fazer. Repetir o comando é seguro, porque ele confere tudo de novo e

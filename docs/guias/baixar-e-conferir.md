@@ -1,6 +1,6 @@
 # Baixar e conferir
 
-> Vale a partir da `v0.2.0`, a primeira com programas: a `v0.1.0` traz só o código do setup. A `v0.2.0`, a `v0.3.0`, a `v0.3.1`, a `v0.4.0`, a `v0.5.0` e a `v0.6.0` são **pré-lançamentos**, ainda
+> Vale a partir da `v0.2.0`, a primeira com programas: a `v0.1.0` traz só o código do setup. Da `v0.2.0` à `v0.7.0`, todas são **pré-lançamentos**, ainda
 > [sem prova em uso real](../decisoes/0017-pre-lancamento-antes-das-provas.md). Até lá, use em uma máquina de teste.
 
 ## 1. Baixar
@@ -70,17 +70,24 @@ normal para um arquivo local. Depois, abra o **Workmode** no menu de aplicativos
 O pacote não instala o Docker nem o Ollama e não dá à sua conta acesso ao Docker. Se faltar algo, o `workmode` diz o quê.
 O `apt` instala junto o `curl`, usado só para [verificar atualizações](../referencia/cli.md#verificar-atualizações); sem ele, o resto funciona igual.
 
+## Saber se há versão nova
+Em **Configurações… → Geral → Verificar atualizações**, ou com `workmode check-update`, o Workmode consulta o GitHub na hora e diz se há uma versão mais nova
+e o que mudou nela. Ele só avisa: baixar, conferir e instalar continuam com você. O GitHub vê o endereço IP de quem consulta, como qualquer site
+([detalhes](../referencia/cli.md#verificar-atualizações)). Enquanto as versões forem pré-lançamentos, ative **Incluir pré-lançamentos**.
+
 ## Atualizar e remover no Ubuntu
 - **Atualizar:** saia da bandeja, instale o `.deb` novo do mesmo jeito e abra de novo. O que está ligado continua ligado. Não há
-  atualização automática: `workmode --version` mostra a sua versão.
-- **Remover:** desmarque **Abrir ao entrar na conta**, saia da bandeja e rode `sudo apt remove workmode`. Ficam os contêineres, os volumes,
-  os modelos, o perfil e a preferência da bandeja, em `~/.config/dev.workmode.bandeja`. Se o ambiente estiver ligado, ele continua
-  ligado: desligue antes, se quiser a memória de volta.
+  atualização automática: veja [se há versão nova](#saber-se-há-versão-nova).
+- **Remover:** em **Configurações… → Geral**, desative **Abrir ao entrar na conta** e, se o Workmode controlava o Ollama, volte-o para **Iniciar com
+  o sistema**. Saia da bandeja e rode `sudo apt remove workmode`. Ficam os contêineres, os volumes, os modelos, o perfil e a preferência da
+  bandeja, em `~/.config/dev.workmode.bandeja`. Se o ambiente estiver ligado, ele continua ligado: desligue antes, se quiser a memória de volta.
 
 ## Atualizar e remover no Windows
 - **Atualizar:** rode o instalador novo por cima. O perfil continua no lugar e o ambiente ligado não é desligado.
+  Não há atualização automática: veja [se há versão nova](#saber-se-há-versão-nova).
 - Se o instalador oferecer **desinstalar antes de instalar** e você aceitar, ative de novo o **Abrir com o Windows** depois, em **Configurações…**.
-- **Remover:** **Configurações → Aplicativos → Workmode → Desinstalar**. Ficam a distro, os volumes, os modelos e o seu perfil. Se o
+- **Remover:** se o Workmode controlava o Ollama, volte-o antes para **Iniciar com o Windows**, em **Configurações… → Geral**. Depois, no Windows, vá em
+  **Configurações → Aplicativos → Workmode → Desinstalar**. Ficam a distro, os volumes, os modelos e o seu perfil. Se o
   ambiente estiver ligado, ele continua ligado: desligue antes, se quiser a memória de volta.
 - A opção de **apagar os dados do aplicativo** remove só as preferências da bandeja, nunca o perfil nem a distro.
 - Se aparecer que o Workmode está ligando, pausando ou desligando, espere terminar e escolha **Repetir**.
