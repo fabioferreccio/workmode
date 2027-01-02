@@ -5,6 +5,9 @@ Como lançar: [versionamento](docs/guias/versionamento.md).
 
 ## [Unreleased]
 
+### Adicionado
+- **CLI (`workmode status`):** mostra a memória de vídeo das placas NVIDIA, em uso e total, e quanto volta ao descarregar os modelos do Ollama. O `pause`, o `off` e o `reclaim` dizem quanto dela voltou ([referência](docs/referencia/cli.md#o-que-o-status-consulta)).
+
 ### Corrigido
 - **Windows:** ao instalar por cima de uma versão anterior, o atalho da Área de Trabalho e a barra de tarefas continuavam com o ícone antigo até o Windows reiniciar. Agora o instalador manda o Windows refazer os ícones.
 - **Windows:** o desinstalador passa a usar o ícone do Workmode.

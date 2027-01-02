@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use workmode_core::reclaim::{self, Reclaimed};
 use workmode_core::text::{self, Limit};
-use workmode_core::{Command, Distro, Heavy, Profile, Ranking, SessionKind, Snapshot, State, Usage};
+use workmode_core::{Command, Distro, Heavy, Loaded, Profile, Ranking, SessionKind, Snapshot, State, Usage};
 
 /// Argumento que abre esta janela em vez da bandeja.
 pub const DETAILS: &str = "--detalhes";
@@ -98,7 +98,7 @@ impl<P: Page> Details<P> {
         let now = platform.query()?;
         let usage = platform.measure()?;
         self.progress("Vendo quem mais ocupa memória");
-        Ok(view(&path, &profile, &now, &usage, &platform.model_sizes(), &platform.ranking()))
+        Ok(view(&path, &profile, &now, &usage, &platform.loaded(), &platform.ranking()))
     }
 
     /// Sem pergunta: nada é fechado. O texto que explica fica ao lado do botão.
@@ -189,14 +189,7 @@ fn heavy(ranking: &Ranking, native: bool) -> Value {
     })
 }
 
-fn view(
-    path: &Path,
-    profile: &Profile,
-    now: &Snapshot,
-    usage: &Usage,
-    sizes: &[(String, u64)],
-    ranking: &Ranking,
-) -> Value {
+fn view(path: &Path, profile: &Profile, now: &Snapshot, usage: &Usage, sizes: &[Loaded], ranking: &Ranking) -> Value {
     let state = now.state(profile);
     let notes = now.notes(profile, usage);
     let mut lists = vec![];
@@ -216,7 +209,7 @@ fn view(
     }
     add("Serviços da conta", "", plain(&now.services));
     let models = now.models.iter().map(|name| {
-        let size = sizes.iter().find(|(model, _)| model == name).map(|(_, mb)| format!("{} GB", gigabytes(*mb)));
+        let size = sizes.iter().find(|model| model.name == *name).map(|model| format!("{} GB", gigabytes(model.mb)));
         json!({ "name": name, "detail": size })
     });
     add("Modelos do Ollama na memória", "Nenhum modelo carregado", models.collect());

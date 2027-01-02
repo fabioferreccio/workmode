@@ -40,8 +40,8 @@ impl Platform for Fake {
     fn measure_after_off(&self) -> Result<Usage, String> {
         self.measure()
     }
-    fn model_sizes(&self) -> Vec<(String, u64)> {
-        vec![("bge-m3".into(), 1229)]
+    fn loaded(&self) -> Vec<Loaded> {
+        vec![Loaded { name: "bge-m3".into(), mb: 1229, vram_mb: 1229 }]
     }
     fn lock(&self) -> Result<Lock, String> {
         if self.0.lock().unwrap().locked { Err("outra operação em andamento".into()) } else { Ok(Box::new(())) }

@@ -17,6 +17,9 @@ pub struct Output {
     pub stderr: Vec<u8>,
 }
 
+/// Começo do erro de um programa que não existe ou não pode ser aberto.
+pub const CANNOT_OPEN: &str = "não foi possível abrir";
+
 pub trait System {
     /// Roda até o fim. Passou do limite, encerra o programa e devolve erro.
     fn run(&self, program: &str, args: &[&str], limit: Duration) -> Result<Output, String>;
@@ -66,7 +69,7 @@ impl System for Real {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|e| format!("não foi possível abrir o {program}: {e}"))?;
+            .map_err(|e| format!("{CANNOT_OPEN} o {program}: {e}"))?;
         let stdout = read_all(child.stdout.take());
         let stderr = read_all(child.stderr.take());
         let start = Instant::now();

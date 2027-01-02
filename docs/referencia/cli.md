@@ -77,6 +77,9 @@ editados depois.
 - **Modelos:** API do Ollama desta conta, na porta do perfil.
 - **Contêineres e sessões:** só com a distro já ligada, porque é preciso entrar nela. Entrar reinicia a contagem de
   ociosidade; por isso, não rode o `status` em laço se quiser que ela pare sozinha.
+- **Memória de vídeo:** `nvidia-smi`, que vem com o driver da NVIDIA. Sem placa NVIDIA, a linha não aparece, e isso não é falha. O que volta
+  ao descarregar os modelos é o que o Ollama informa que eles ocupam na placa. No `--json`, é o campo `vram`. O `pause`, o `off` e o
+  `reclaim` medem antes e depois, se havia modelo carregado.
 - **Maior consumo de memória:** contador do Windows, para os aplicativos; `ps` e `docker stats`, para o que está na distro, também só
   se ela já estiver ligada.
 

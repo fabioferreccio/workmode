@@ -2,6 +2,7 @@
 
 pub mod cycle;
 pub mod draft;
+pub mod gpu;
 pub mod inventory;
 pub mod plan;
 pub mod profile;
@@ -13,6 +14,7 @@ pub mod text;
 pub mod watch;
 
 pub use cycle::{Consent, Finish, Memory, Prepared, Step};
+pub use gpu::{Gpu, Loaded, Vram};
 pub use plan::{Action, Command, Plan, Refusal, plan};
 pub use profile::{Mode, Profile};
 pub use ranking::{Heavy, Ranking};
@@ -34,9 +36,13 @@ pub trait Platform {
     fn measure(&self) -> Result<Usage, String>;
     /// Mede depois do `off`, dando tempo para a memória voltar: a VM só para depois de um tempo ociosa.
     fn measure_after_off(&self) -> Result<Usage, String>;
-    /// Quanto cada modelo carregado ocupa, em MB. Só informa: sem resposta, a lista vem vazia.
-    fn model_sizes(&self) -> Vec<(String, u64)> {
+    /// Quanto cada modelo carregado ocupa. Só informa: sem resposta, a lista vem vazia.
+    fn loaded(&self) -> Vec<Loaded> {
         vec![]
+    }
+    /// As placas de vídeo NVIDIA. Vazio se não houver; é erro se há e ela não respondeu.
+    fn gpus(&self) -> Result<Vec<Gpu>, String> {
+        Ok(vec![])
     }
     /// Quem mais ocupa memória, sem ligar o ambiente. Só informa: o que não der para medir vira aviso.
     fn ranking(&self) -> Ranking {
