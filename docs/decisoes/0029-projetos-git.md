@@ -1,7 +1,7 @@
 # 0029: projetos Git, só para ver e abrir
-- **Situação:** proposta; vale quando for integrada
-- **Data:** 2027-01-01
-- **Quem decidiu:** o responsável pelo projeto escolheu o alcance (D4) e a janela própria (D5) na DEM-025; os detalhes esperam a revisão dele
+- **Situação:** aceita
+- **Data:** 2027-01-02
+- **Quem decidiu:** o responsável pelo projeto escolheu o alcance (D4) e a janela própria (D5) na DEM-025; aceitou os detalhes na revisão (D7)
 
 ## Contexto
 Para abrir o lazygit é preciso entrar antes na pasta certa, e saber quais projetos têm trabalho pendente exige olhar um por um.

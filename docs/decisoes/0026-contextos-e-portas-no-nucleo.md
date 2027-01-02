@@ -1,7 +1,7 @@
 # 0026: contextos e portas pequenas no núcleo
-- **Situação:** proposta; vale quando for integrada
-- **Data:** 2027-01-01
-- **Quem decidiu:** o responsável pelo projeto aprovou o plano (DEM-025); os detalhes esperam a revisão dele
+- **Situação:** aceita
+- **Data:** 2027-01-02
+- **Quem decidiu:** o responsável pelo projeto aprovou o plano (DEM-025); aceitou os detalhes na revisão (D7)
 
 ## Contexto
 As dependências já descem em uma direção só: `cli` e `app` usam `platform`, que usa `core`. Mas o `core/src` juntou 16 módulos em uma pasta só,
