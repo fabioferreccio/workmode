@@ -68,6 +68,10 @@ Se quebra: `!` depois do tipo **e** rodapé `BREAKING CHANGE: o que quebra e com
 - Na dúvida entre dois tipos, separe em dois commits. Se não der, use o de maior incremento.
 <!-- matriz:fim -->
 
+## Escrever código
+Onde cada coisa mora, com um exemplo certo e um errado: [padrões de código](docs/arquitetura/padroes.md). Os nomes vêm do
+[glossário](docs/arquitetura/glossario.md).
+
 ## Criar um componente
 Todo componente tem duas partes: **conferir**, que nunca altera nada, e **aplicar**.
 

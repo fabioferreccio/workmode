@@ -30,6 +30,9 @@ situação da antiga.
 | [0023](0023-pausar-sozinho.md) | Pausar sozinho, por falta de uso ou horário | Aceita |
 | [0024](0024-servidor-do-ollama.md) | O servidor do Ollama acompanha o ambiente, se a pessoa quiser | Aceita |
 | [0025](0025-detalhes-ao-vivo.md) | Detalhes se atualiza sozinha enquanto está aberta | Aceita |
+| [0026](0026-contextos-e-portas-no-nucleo.md) | Contextos e portas pequenas no núcleo | Proposta |
+| [0027](0027-janelas-em-modulos-e-componentes.md) | Janelas em módulos e componentes, sem dependências | Proposta |
+| [0028](0028-padroes-dos-scripts.md) | Uma linguagem por finalidade e um padrão para os componentes | Proposta |
 
 ## Modelo
 
