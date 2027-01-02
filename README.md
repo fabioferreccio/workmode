@@ -12,7 +12,7 @@ devolvendo RAM, CPU e VRAM ao fim do expediente e mostrando o consumo de memóri
 > single click, start or shut down your entire dev and AI stack (dedicated WSL, Docker, AI agents, and Ollama),
 > reclaiming RAM, CPU, and VRAM when you clock out, with memory usage shown right in the tray.
 
-![Janela Detalhes do Workmode com o estado, o maior consumo de memória e o botão Liberar memória](docs/design/capturas/detalhes.png)
+![Janela Detalhes do Workmode com os medidores de memória e de vídeo, as abas e os maiores consumos](docs/design/capturas/detalhes.png)
 
 ## Situação
 
