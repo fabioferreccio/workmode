@@ -8,8 +8,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, channel};
-use workmode_core::reclaim::{Answer, Step};
-use workmode_core::setup::{Elevated, Found, Item};
+use workmode_core::memory::reclaim::{Answer, Step};
+use workmode_core::preparation::setup::{Elevated, Found, Item};
 use workmode_core::{Action, Distro, Glance, Lock, Snapshot, Usage};
 
 /// O que aconteceu, na ordem, e o que ainda falta no computador.

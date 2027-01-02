@@ -99,7 +99,7 @@ porque o que há dentro dela já está na do ambiente. No Windows, o valor é a 
 distro, a soma dos processos é aproximada, porque eles compartilham partes. Se algo não puder ser medido, o resto do `status` continua.
 
 As sessões aparecem só com nomes fixos, como `claude`, `nvim` ou `terminal (2)`: sem usuário, pasta ou argumento. São
-reconhecidos os agentes, editores e terminais listados em `core/src/inventory.rs`; outro programa aberto não aparece, mas o
+reconhecidos os agentes, editores e terminais listados em `core/src/environment/inventory.rs`; outro programa aberto não aparece, mas o
 `off` também o encerra. Nome de contêiner e caminho do Compose aparecem como estão. A CLI não grava log.
 
 ## Como o `on` mantém a distro ligada

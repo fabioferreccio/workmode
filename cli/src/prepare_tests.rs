@@ -8,9 +8,9 @@ use std::collections::VecDeque;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use workmode_core::draft::{Computer, System};
-use workmode_core::reclaim::{Answer, Step};
-use workmode_core::setup::{Elevated, Found, Host, Item, Report};
+use workmode_core::memory::reclaim::{Answer, Step};
+use workmode_core::preparation::draft::{Computer, System};
+use workmode_core::preparation::setup::{Elevated, Found, Host, Item, Report};
 use workmode_core::{Action, Distro, Glance, Lock, Platform, Profile, Snapshot, Usage};
 
 /// O que falta no computador e o que foi feito nele. Aplicar resolve tudo.

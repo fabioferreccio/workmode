@@ -17,7 +17,7 @@ Resumo: 0 alterado(s), 4 pendente(s), 0 com erro
 ";
 
 fn profile(mode: &str) -> Profile {
-    let text = include_str!("../../config/primary.example.json").replace("\"primary\"", &format!("\"{mode}\""));
+    let text = include_str!("../../../config/primary.example.json").replace("\"primary\"", &format!("\"{mode}\""));
     Profile::parse(&text.replace("11434", if mode == "secondary" { "11435" } else { "11434" })).unwrap()
 }
 

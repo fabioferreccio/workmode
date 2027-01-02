@@ -1,39 +1,12 @@
 //! Uma ação em uma coisa só: parar um contêiner, descarregar um modelo ou encerrar um programa. Quem age confere de novo, com a trava na
 //! mão, se o alvo ainda existe e ainda pode ser encerrado (decisão 0021).
 
-use crate::plan::count;
-use crate::{Action, Platform, Profile, gpu, ollama};
+use crate::environment::ollama;
+use crate::environment::plan::count;
+use crate::memory::{gpu, programs};
+use crate::{Action, Place, Platform, Profile};
 use serde::Serialize;
 use std::fmt;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Place {
-    /// Dentro da distro; no Linux nativo, o que é do perfil, o Docker e os agentes.
-    Environment,
-    /// O resto do computador.
-    Computer,
-}
-
-/// O que dá para fazer com um item do ranking.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Way {
-    /// Encerrar o programa.
-    End,
-    /// Parar o contêiner.
-    Stop,
-}
-
-/// Programa da própria conta que pode ser encerrado, com todos os processos de mesmo nome.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Program {
-    pub place: Place,
-    pub name: String,
-    pub processes: usize,
-    pub mb: u64,
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
@@ -66,31 +39,12 @@ impl fmt::Display for Target {
     }
 }
 
-/// Quantos processos receberam o pedido e quantos continuam abertos.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct Ended {
-    pub asked: usize,
-    pub left: usize,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Done {
     /// Processos que não fecharam: o programa pode estar perguntando se é para salvar.
     pub left: usize,
     /// Só ao descarregar um modelo, com placa NVIDIA.
     pub vram_freed_mb: Option<u64>,
-}
-
-/// Os programas com este nome, sem diferenciar maiúsculas.
-pub fn programs(platform: &dyn Platform, name: &str) -> Result<Vec<Program>, String> {
-    let mut all = platform.programs()?;
-    all.retain(|program| program.name.to_lowercase() == name.to_lowercase());
-    if all.is_empty() {
-        return Err(format!(
-            "{name} não está aberto na sua conta ou é parte do sistema, que o Workmode não encerra. Nada foi alterado"
-        ));
-    }
-    Ok(all)
 }
 
 /// O que a pessoa lê antes de confirmar. É erro se não há mais o que fazer.
@@ -126,12 +80,11 @@ pub fn describe(platform: &dyn Platform, profile: &Profile, target: &Target) -> 
             Ok(lines)
         }
         Target::Program { place, name } => {
-            let program = programs(platform, name)?.into_iter().find(|program| program.place == *place);
-            let program = program.ok_or(format!("{name} não está mais aberto ali. Nada foi alterado"))?;
+            let program = programs::find(platform, *place, name)?;
             let processes = count(program.processes, "processo", "processos");
             Ok(vec![
                 format!("Será feito: {target} ({processes}, cerca de {} MB).", program.mb),
-                format!("Atenção: {}.", END_NOTE),
+                format!("Atenção: {}.", programs::END_NOTE),
             ])
         }
     }
@@ -139,9 +92,6 @@ pub fn describe(platform: &dyn Platform, profile: &Profile, target: &Target) -> 
 
 /// Vem depois do nome dos modelos.
 pub const STOP_NOTE: &str = "sai da memória, e uma resposta em andamento é interrompida";
-
-pub const END_NOTE: &str = "o que não foi salvo nele pode se perder. No Windows, programa com janela aberta recebe o pedido de fechar e pode \
-    perguntar se você quer salvar";
 
 pub fn run(platform: &mut dyn Platform, profile: &Profile, target: &Target) -> Result<Done, String> {
     let _lock = platform.lock()?;

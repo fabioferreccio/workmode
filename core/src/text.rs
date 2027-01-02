@@ -1,9 +1,9 @@
 //! Os textos sobre o ambiente, iguais na CLI e na bandeja. Uma linha por item, sem quebra no fim.
 
-use crate::cycle::{Memory, Prepared};
-use crate::plan::count;
-use crate::reclaim::{Outcome, Reclaimed, Status, Step};
-use crate::setup::{End, Found, Item, Report, shown};
+use crate::environment::cycle::{Memory, Prepared};
+use crate::environment::plan::count;
+use crate::memory::reclaim::{Outcome, Reclaimed, Status, Step};
+use crate::preparation::setup::{End, Found, Item, Report, shown};
 use crate::{Action, Command, Compacted, Disk, Distro, Heavy, Profile, Ranking, Snapshot, State, Usage, Vram};
 
 pub const NOTHING: &str = "Nada a fazer.";

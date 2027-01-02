@@ -3,7 +3,7 @@
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
-use workmode_core::routine::Automation;
+use workmode_core::automation::routine::Automation;
 
 /// Quantos perfis usados antes continuam na lista.
 const RECENT: usize = 5;

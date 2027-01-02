@@ -4,12 +4,12 @@ use crate::prepare::{self, Desk};
 use serde::Serialize;
 use std::io::Write;
 use std::path::Path;
-use workmode_core::disk::{self, Compacted, Disk};
-use workmode_core::ollama;
-use workmode_core::reclaim;
-use workmode_core::routine::Automation;
-use workmode_core::setup::Item;
-use workmode_core::single::{self, Target};
+use workmode_core::automation::routine::Automation;
+use workmode_core::environment::ollama;
+use workmode_core::environment::single::{self, Target};
+use workmode_core::maintenance::disk::{self, Compacted, Disk};
+use workmode_core::memory::{programs, reclaim};
+use workmode_core::preparation::setup::Item;
 use workmode_core::text::{self, Limit};
 use workmode_core::{
     Command, Consent, Distro, Finish, Place, Plan, Platform, Prepared, Profile, Ranking, Reclaimed, Server, Snapshot,
@@ -375,7 +375,7 @@ fn find(platform: &dyn Platform, kind: Kind, name: &str, place: Option<Place>) -
         Kind::Container => Target::Container { name },
         Kind::Model => Target::Model { name },
         Kind::Program => {
-            let mut all = single::programs(platform, &name)?;
+            let mut all = programs::named(platform, &name)?;
             all.retain(|program| place.is_none_or(|place| program.place == place));
             match &all[..] {
                 [program] => Target::Program { place: program.place, name: program.name.clone() },

@@ -3,9 +3,9 @@
 use crate::common::{self, COMPOSE_LIMIT, DOCKER_LIMIT, DOCKER_VERSION, DROP_CACHES, QUERY_LIMIT, SYNC_LIMIT, reason};
 use crate::system::{Output, System};
 use std::time::Duration;
-use workmode_core::inventory;
-use workmode_core::ranking::{self, Item, Resident};
-use workmode_core::reclaim::{Answer, Step};
+use workmode_core::environment::inventory;
+use workmode_core::memory::ranking::{self, Item, Resident};
+use workmode_core::memory::reclaim::{Answer, Step};
 use workmode_core::{
     Action, Container, Distro, Ended, Glance, Gpu, Loaded, Lock, Place, Platform, Profile, Program, Ranking, Server,
     Snapshot, Usage,

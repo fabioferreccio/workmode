@@ -14,9 +14,9 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use system::System;
-use workmode_core::draft::{self, Computer};
-use workmode_core::routine::Clock;
-use workmode_core::setup::Host;
+use workmode_core::automation::routine::Clock;
+use workmode_core::preparation::draft::{self, Computer};
+use workmode_core::preparation::setup::Host;
 use workmode_core::{Platform, Profile};
 
 /// Lê e valida o perfil do disco.

@@ -3,7 +3,7 @@
 use crate::app::{Outcome, Report};
 use crate::prepare::Desk;
 use std::io::Write;
-use workmode_core::routine::{Act, Automation, Days};
+use workmode_core::automation::routine::{Act, Automation, Days};
 use workmode_platform::settings;
 
 /// As opções, cada uma com um valor.

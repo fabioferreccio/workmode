@@ -8,7 +8,7 @@ use crate::wizard::PREPARE;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
-use workmode_core::routine::{Act, Clock, Routine};
+use workmode_core::automation::routine::{Act, Clock, Routine};
 use workmode_core::text::{self, Limit};
 use workmode_core::{Command, Look, Platform, Prepared, Profile, State, Usage, Watch};
 

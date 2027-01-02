@@ -10,6 +10,8 @@ ALLOWED = {"core": set(), "platform": {"core"}, "cli": {"core", "platform"}, "ap
 # O nome do pacote não é sempre o da pasta
 PACKAGES = {"workmode-core": "core", "workmode-platform": "platform", "workmode": "cli", "workmode-bandeja": "app"}
 CORE_LIBRARIES = {"regex", "serde", "serde_json"}
+CONTEXTS = {"environment", "memory", "preparation", "automation", "maintenance", "projects"}
+SHARED = {"lib.rs", "profile.rs", "text.rs"}
 SYSTEM = r"(?:fs|process|net|env|os)"
 TOUCHES = re.compile(rf"\bstd\s*::\s*(?:{SYSTEM}\b|\{{[^;]*?\b{SYSTEM}\b)|\bprintln!|\beprintln!|\bSystemTime\b|\bInstant\b")
 UNSAFE = {"platform/src/apps.rs", "platform/src/disk.rs"}
@@ -48,6 +50,9 @@ def main(root):
                 errors.append(f"{name}: o núcleo não toca no sistema: {' '.join(found[0].split())}")
             if name not in UNSAFE and re.search(r"\bunsafe\b", source):
                 errors.append(f"{name}: unsafe fora de {' e '.join(sorted(UNSAFE))}")
+    for path in sorted((root / "core/src").iterdir()):
+        if path.name not in (CONTEXTS if path.is_dir() else SHARED):
+            errors.append(f"core/src/{path.name}: no núcleo, cada arquivo fica na pasta do seu contexto: {', '.join(sorted(CONTEXTS))}")
     if not files:
         errors.append("nada foi conferido")
     if errors:

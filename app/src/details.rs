@@ -11,12 +11,13 @@ use crate::settings;
 use crate::wizard::PREPARE;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
-use workmode_core::reclaim::{self, Reclaimed};
-use workmode_core::single::{self, Place, Target, Way};
+use workmode_core::environment::single::{self, Target};
+use workmode_core::memory::programs::{self, Place, Way};
+use workmode_core::memory::reclaim::{self, Reclaimed};
 use workmode_core::text::{self, Limit, size};
 use workmode_core::{
     Command, Disk, Distro, Heavy, Loaded, Platform, Prepared, Profile, Ranking, Server, SessionKind, Snapshot, State,
-    Usage, Vram, disk,
+    Usage, Vram, maintenance::disk,
 };
 
 /// Argumento que abre esta janela em vez da bandeja.
@@ -352,7 +353,7 @@ fn heavy(ranking: &Ranking, native: bool) -> Value {
         let items: Vec<_> = items.iter().map(item).collect();
         // Só no Windows há o pedido de fechar que deixa salvar
         let windows = place == Place::Computer && !native;
-        let note = single::END_NOTE.split_inclusive(". ").take(if windows { 2 } else { 1 }).collect::<String>();
+        let note = programs::END_NOTE.split_inclusive(". ").take(if windows { 2 } else { 1 }).collect::<String>();
         let note = format!("{}{}.", note[..1].to_uppercase(), note[1..].trim_end_matches(['.', ' ']));
         json!({ "title": title, "place": place, "origin": origin, "empty": empty, "items": items, "endNote": note })
     };

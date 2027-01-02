@@ -6,8 +6,8 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
-use workmode_core::reclaim::{Answer, Step};
-use workmode_core::routine::{Automation, Daily, Idle};
+use workmode_core::automation::routine::{Automation, Daily, Idle};
+use workmode_core::memory::reclaim::{Answer, Step};
 use workmode_core::{Action, Container, Distro, Glance, Lock, Session, SessionKind, Snapshot};
 
 const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../config/primary.example.json");
