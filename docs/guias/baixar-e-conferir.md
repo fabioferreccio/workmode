@@ -85,7 +85,8 @@ e o que mudou nela. Ele só avisa: baixar, conferir e instalar continuam com voc
 ## Atualizar e remover no Windows
 - **Atualizar:** rode o instalador novo por cima. O perfil continua no lugar e o ambiente ligado não é desligado.
   Não há atualização automática: veja [se há versão nova](#saber-se-há-versão-nova).
-- Se o instalador oferecer **desinstalar antes de instalar** e você aceitar, ative de novo o **Abrir com o Windows** depois, em **Configurações…**.
+- Se o instalador oferecer **desinstalar antes de instalar**, tanto faz aceitar: o **Abrir com o Windows** continua como estava. Até a 0.6.0, a
+  atualização podia desativá-lo; se foi o seu caso, ative-o uma vez em **Configurações… → Geral**.
 - **Remover:** se o Workmode controlava o Ollama, volte-o antes para **Iniciar com o Windows**, em **Configurações… → Geral**. Depois, no Windows, vá em
   **Configurações → Aplicativos → Workmode → Desinstalar**. Ficam a distro, os volumes, os modelos e o seu perfil. Se o
   ambiente estiver ligado, ele continua ligado: desligue antes, se quiser a memória de volta.

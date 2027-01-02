@@ -146,6 +146,71 @@ foreach ($item in $windows) {
 }
 ./tests/janelas-no-windows.ps1 "$folder\workmode-bandeja.exe"
 Assert (-not (Get-Process workmode-bandeja -ErrorAction SilentlyContinue)) 'sem perfil, não sobra bandeja aberta'
+
+# Atualizar pelas telas, como a pessoa faz: avança com o que já vem marcado, "Desinstalar antes de instalar"
+Add-Type -TypeDefinition @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
+public static class Wizard {
+    delegate bool Each(IntPtr window, IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, Each each, IntPtr data);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr window);
+    [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr window, int id);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr window, int index);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder name, int size);
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr w, IntPtr l, uint flags, uint wait, out IntPtr result);
+    static string ClassOf(IntPtr window) { var name = new StringBuilder(64); GetClassName(window, name, 64); return name.ToString(); }
+    static void Send(IntPtr window, uint message, int w) { IntPtr result; SendMessageTimeout(window, message, (IntPtr)w, IntPtr.Zero, 0, 3000, out result); }
+    // Deixa as caixas da página como pedido e aperta o botão principal (o de número 1). Falso se ainda não dá
+    public static bool Next(int process, bool check) {
+        var found = IntPtr.Zero;
+        EnumWindows((window, _) => {
+            uint owner; GetWindowThreadProcessId(window, out owner);
+            if (owner == process && IsWindowVisible(window) && ClassOf(window) == "#32770") found = window;
+            return true;
+        }, IntPtr.Zero);
+        var button = found == IntPtr.Zero ? found : GetDlgItem(found, 1);
+        if (button == IntPtr.Zero || !IsWindowEnabled(button)) return false;
+        var boxes = new List<IntPtr>();
+        EnumChildWindows(found, (child, _) => {
+            // BS_AUTOCHECKBOX
+            if (ClassOf(child) == "Button" && IsWindowVisible(child) && (GetWindowLong(child, -16) & 0xF) == 3) boxes.Add(child);
+            return true;
+        }, IntPtr.Zero);
+        foreach (var box in boxes) Send(box, 0xF1, check ? 1 : 0);
+        Send(found, 0x111, 1);
+        return true;
+    }
+}
+'@
+$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+function Get-AtLogin { (Get-Item $run).GetValue('Workmode') }
+function Update-ByWindow([string]$What) {
+    Set-Content $settings '{"profile":"C:\\perfil.json"}'
+    Set-ItemProperty $uninstallKey DisplayVersion '0.0.1'
+    Wait-Free $What
+    $installer = Start-Process $Setup -PassThru
+    $removed = $false
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    while (-not $installer.HasExited) {
+        if ($clock.Elapsed.TotalSeconds -gt 120) { Stop-Process $installer; throw "FALHOU: ${What}: o instalador não terminou" }
+        # A da desinstalação apaga os dados; a do fim não abre o programa
+        foreach ($old in @(Get-Process uninstall -ErrorAction SilentlyContinue)) { if ([Wizard]::Next($old.Id, $true)) { $removed = $true } }
+        [void][Wizard]::Next($installer.Id, $false)
+        Start-Sleep -Milliseconds 300
+    }
+    Assert $removed "${What}: desinstala antes de instalar"
+    Assert (-not (Test-Path $settings)) "${What}: os dados do programa são apagados"
+    Assert ((Get-ItemPropertyValue $uninstallKey DisplayVersion) -eq $Version) "${What}: a versão nova fica instalada"
+}
+if (-not (Test-Path $run)) { New-Item $run | Out-Null }
+Update-ByWindow 'atualiza sem início automático'
+Assert ($null -eq (Get-AtLogin)) 'o início automático desativado continua desativado'
+Set-ItemProperty $run Workmode "`"$program`" --ao-entrar"
+Update-ByWindow 'atualiza com início automático'
+Assert ((Get-AtLogin) -eq "`"$program`" --ao-entrar") "o início automático volta (atual: $(Get-AtLogin))"
 Set-Content $settings '{"profile":"C:\\perfil.json"}'
 ./tests/preparacao-no-windows.ps1 "$folder\workmode.exe"
 Remove-Item "$folder\simulacao.json"
@@ -159,6 +224,7 @@ for ($i = 0; $i -lt 30 -and (Test-Path $folder); $i++) { Start-Sleep 1 }
 Assert (-not (Test-Path $folder)) 'a pasta do programa some'
 Assert (-not (Test-Path $uninstallKey)) 'some de Aplicativos instalados'
 Assert-Path $original 'PATH volta ao que era'
+Assert ($null -eq (Get-AtLogin)) 'desinstalar de vez tira o início automático'
 Assert ($null -eq (Get-Item $runOnce).GetValue('WorkmodePreparar')) 'a continuação agendada some'
 Assert (-not (Test-Path "$env:LOCALAPPDATA\dev.workmode.*")) 'os arquivos das janelas somem'
 Assert (Test-Path "$env:USERPROFILE\.workmode\perfil.json") 'o perfil criado fica'
