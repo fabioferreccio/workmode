@@ -39,12 +39,61 @@ $code = Invoke-Silent $Setup
 $lock.Unlock(0, 1); $lock.Dispose()
 Assert ($code -ne 0 -and -not (Test-Path "$folder\workmode.exe")) 'desiste durante uma operação'
 
+# Uma versão antiga, com outro ícone. Daqui só dá para conferir o que o arquivo novo traz: cada processo guarda os próprios ícones, e o
+# aviso que o instalador dá é para o Explorer
+Add-Type -AssemblyName System.Drawing
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+public static class ShellIcon {
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Info {
+        public IntPtr Icon; public int Index; public uint Attributes;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string Name;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)] public string Type;
+    }
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SHGetFileInfo(string path, uint attributes, ref Info info, uint size, uint flags);
+    [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr icon);
+    // SHGFI_ICON: o desenho de 32 pontos que o Windows tem guardado para o caminho
+    public static IntPtr Get(string path) {
+        var info = new Info();
+        SHGetFileInfo(path, 0, ref info, (uint)Marshal.SizeOf(info), 0x100);
+        return info.Icon;
+    }
+}
+'@
+function Get-ShellIcon([string]$Path) {
+    $handle = [ShellIcon]::Get($Path)
+    if ($handle -eq [IntPtr]::Zero) { throw "sem ícone: $Path" }
+    $image = [Drawing.Icon]::FromHandle($handle).ToBitmap()
+    $pixels = foreach ($y in 0..($image.Height - 1)) { foreach ($x in 0..($image.Width - 1)) { $image.GetPixel($x, $y).ToArgb().ToString('x8') } }
+    $image.Dispose()
+    [void][ShellIcon]::DestroyIcon($handle)
+    -join $pixels
+}
+# Um caminho nunca visto não tem nada guardado: mostra o ícone que o arquivo traz de fato
+function Get-RealIcon([string]$Program) {
+    $copy = Join-Path $env:RUNNER_TEMP "$([guid]::NewGuid()).exe"
+    Copy-Item $Program $copy
+    Get-ShellIcon $copy
+    Remove-Item $copy
+}
+$program = "$folder\workmode-bandeja.exe"
+Copy-Item "$env:WINDIR\System32\charmap.exe" $program
+$old = Get-RealIcon $program
+
 foreach ($round in @('instala') + (1..5 | ForEach-Object { "instala por cima ($_)" })) {
     Wait-Free $round
     $code = Invoke-Silent $Setup
     Assert ($code -eq 0) "$round (código $code; presos depois: [$(@(Get-Held) -join ', ')])"
     Assert ((& "$folder\workmode.exe" --version) -eq "workmode $Version") "${round}: a CLI abre"
     Assert-Path "$original;$folder" "${round}: PATH com a pasta uma vez e o resto igual"
+}
+$new = Get-RealIcon $program
+Assert ($new -ne $old) 'instalar por cima troca o ícone do programa'
+Assert ((Get-RealIcon "$folder\uninstall.exe") -eq $new) 'o desinstalador usa o mesmo ícone'
+$shell = New-Object -ComObject WScript.Shell
+foreach ($place in 'Desktop', 'Programs') {
+    $link = $shell.CreateShortcut("$([Environment]::GetFolderPath($place))\Workmode.lnk")
+    Assert ($link.TargetPath -eq $program -and $link.IconLocation -eq ',0') "o atalho em $place usa o ícone do programa"
 }
 Assert ((Get-ItemPropertyValue $uninstallKey DisplayVersion) -eq $Version) 'aparece em Aplicativos instalados'
 foreach ($file in 'workmode-bandeja.exe', 'LICENSE.txt', 'LICENCAS-DE-TERCEIROS.txt', 'setup\setup.ps1') { Assert (Test-Path "$folder\$file") $file }

@@ -32,6 +32,9 @@
 !macro NSIS_HOOK_POSTINSTALL
   !insertmacro WORKMODE_RODAR Incluir
   !insertmacro WORKMODE_AVISAR_PATH
+  ; O Explorer guarda o ícone pelo caminho do programa: ao instalar por cima, a Área de Trabalho e a barra de tarefas ficariam com o antigo.
+  ; SHCNE_ASSOCCHANGED com SHCNF_FLUSH refaz todos; avisar só do arquivo (SHCNE_UPDATEITEM) não basta
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0x1000, p 0, p 0)'
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
