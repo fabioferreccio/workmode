@@ -25,7 +25,10 @@
   };
   const { detalhes, desligado, semPerfil, desligar, configuracoes, inicio, formulario, revisao, fim } = cenas;
 
-  await conferir("a página avisa que está pronta", async () => igual(window.prontos, ["ready"]));
+  // Como o programa: nada é mostrado antes de a página avisar. Os módulos podem terminar depois de a página carregar
+  for (let vez = 0; vez < 200 && !pedidos.length; vez++) await dormir(25);
+  const aoAbrir = [...pedidos], errosAoAbrir = [...erros];
+  await conferir("a página avisa que está pronta", async () => { igual(errosAoAbrir, []); igual(aoAbrir, [{ kind: "ready" }]); });
   for (const [nome, cena] of Object.entries(cenas)) {
     await conferir("desenha " + nome, async () => {
       mostrar(cena);

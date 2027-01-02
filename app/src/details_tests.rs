@@ -2,13 +2,14 @@
 
 use super::*;
 use crate::settings;
+use serde_json::{Value, json};
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
-use workmode_core::memory::programs::{Ended, Program};
+use workmode_core::memory::programs::{Ended, Program, Way};
 use workmode_core::memory::reclaim::{Answer, Step};
 use workmode_core::{Action, Container, Glance, Gpu, Lock, Session};
 use workmode_core::{Activity, Environment, Launcher, MemoryProbe, MemoryReclaimer, Programs, VirtualDisk};
@@ -329,7 +330,7 @@ fn mostra_quem_mais_ocupa_memoria_com_a_explicacao_ao_lado_do_botao() {
     assert_eq!(heavy["lists"][0]["title"], "No ambiente (WSL)");
     assert_eq!(
         heavy["lists"][0]["items"],
-        json!([{ "name": "db", "detail": "2,0 GB", "action": "stop", "mb": 2048 }, { "name": "claude", "detail": "700 MB", "action": "", "mb": 700 }])
+        json!([{ "name": "db", "detail": "2,0 GB", "action": "stop", "mb": 2048 }, { "name": "claude", "detail": "700 MB", "action": null, "mb": 700 }])
     );
     assert_eq!(
         heavy["lists"][1]["items"],

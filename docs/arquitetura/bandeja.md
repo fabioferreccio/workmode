@@ -133,7 +133,7 @@ termina inteira ao fechar.
 | **Perfis** | `profiles.rs` monta a lista para as duas janelas e diz o que a troca muda. Trocar não liga, desliga nem reinstala nada |
 | **Configurações** | `preferences.rs`. Ativar um perfil vale na hora. Ao salvar o resto, grava só o que a pessoa mudou. Com a abertura automática ligada, refaz a entrada dela, porque a de versões anteriores não traz `--ao-entrar` |
 | **Ligar ao iniciar** | Só com `--ao-entrar` e a preferência ligada. Sem pergunta e sem aviso, a não ser que falhe: aí avisa uma vez e não insiste |
-| **Página** | `app/janela/`: `janela.js` e `janela.css` são comuns, e cada janela tem o arquivo das telas dela |
+| **Página** | `app/janela/`, em módulos: `inicio.js` é a entrada, `janela.js` e `janela.css` são comuns, e cada janela tem o arquivo das telas dela. O que cada tela recebe está em `screens.rs` |
 
 Conferido em 01/01/2027, em contêiner, com tela virtual e um Docker simulado, só pelo teclado: abrir, segunda abertura, Esc e Enter na
 pergunta, desligar, ligar e fechar sem deixar processo. Com um anfitrião de ícones simulado: o menu em cada estado, salvar as

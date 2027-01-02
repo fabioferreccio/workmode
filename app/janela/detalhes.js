@@ -1,5 +1,8 @@
 // As telas de "Detalhes". A aba aberta e o que foi expandido ficam como estavam quando a tela é refeita
-"use strict";
+import { abas, botao, botoes, cartao, criar, enviar, espera, faixa, irPara, perguntar, selo, semChamarAtencao, tela, trocar } from "./janela.js";
+
+/** Uma função por tela. */
+export const telas = {};
 
 const ACOES = { on: "Ligar ambiente", pause: "Pausar", off: "Desligar ambiente…" };
 let abaAberta = "geral";
@@ -249,9 +252,7 @@ telas.fresh = ({ screen }) => {
   const noTitulo = foco?.tagName === "H1";
   const rolagem = () => [tela, tela.querySelector(".painel:not([hidden])")];
   const alturas = rolagem().map((parte) => parte?.scrollTop ?? 0);
-  discreto = true;
-  telas.details(screen);
-  discreto = false;
+  semChamarAtencao(() => telas.details(screen));
   // Os avisos já foram lidos quando apareceram
   tela.querySelectorAll(".faixa").forEach((parte) => parte.removeAttribute("role"));
   rolagem().forEach((parte, indice) => { if (parte) parte.scrollTop = alturas[indice]; });

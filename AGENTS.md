@@ -20,11 +20,11 @@ Projeto **Workmode**: prepara e, a partir da Fase 2, liga e desliga um ambiente 
 | `core/` | Regras em Rust, uma pasta por contexto: `environment/` (estado, planos, ciclo de uma ação, sessões e servidor do Ollama), `memory/` (consumo, liberar e encerrar programas), `preparation/` (perfil novo e instalação), `automation/`, `maintenance/` (disco) e `projects/` (pastas em `~/projetos`). `ports.rs` diz o que elas pedem ao sistema; `profile.rs` e `text.rs` servem a todos. Não toca no sistema |
 | `platform/` | Acesso ao sistema, usado pela CLI e pela bandeja. `windows.rs` e `linux.rs` trazem as regras de cada sistema; `common.rs`, o que é igual; `system.rs`, o contato direto; `apps.rs`, os aplicativos do Windows, e `disk.rs`, o disco virtual, são os únicos com `unsafe` (decisões 0020 a 0022) |
 | `cli/` | Comando `workmode`: argumentos, pergunta no terminal e JSON. `prepare.rs` traz o `init` e o `setup`; `amostras/`, as respostas que não podem mudar sem querer |
-| `app/` | Bandeja do Windows e do Linux. `desk.rs` decide o que mostrar e é testado sem o Tauri; `wizard.rs`, `details.rs` e `preferences.rs`, as telas de cada janela; `profiles.rs`, a lista de perfis; `operation.rs`, a ação pedida em qualquer um deles; `shell.rs` liga tudo ao Tauri; `janela/` são as páginas, que só desenham; `instalador/`, o que vai no instalador do Windows e o atalho do `.deb` |
+| `app/` | Bandeja do Windows e do Linux. `desk.rs` decide o que mostrar e é testado sem o Tauri; `wizard.rs`, `details.rs` e `preferences.rs`, as telas de cada janela; `screens.rs`, os tipos de tudo o que uma página recebe; `profiles.rs`, a lista de perfis; `operation.rs`, a ação pedida em qualquer um deles; `shell.rs` liga tudo ao Tauri; `janela/` são as páginas, em módulos que só desenham: `inicio.js` é a entrada; `instalador/`, o que vai no instalador do Windows e o atalho do `.deb` |
 | `schema/profile.schema.json` | Formato do perfil, lido por Bash, PowerShell e Rust |
 | `config/*.example.json` | Perfis de exemplo; os reais ficam fora do Git |
 | `tests/` | Testes rápidos e E2E |
-| `tests/tela/` | As páginas das janelas em um WebKit de verdade: `roteiro.js` é o que a pessoa faz, e `cenas.json`, o que cada tela recebe |
+| `tests/tela/` | As páginas das janelas em um WebKit de verdade: `roteiro.js` é o que a pessoa faz, e `cenas.json`, o que cada tela recebe, gerado por `app/src/screens_tests.rs` |
 | `tests/fase-0/` | VM temporária e provas da Fase 0. Só o usuário executa; os testes rápidos simulam |
 | `docs/design/` | Identidade visual aprovada: cores, componentes, ícones e as três janelas |
 | `packaging/` | Etapas do lançamento que rodam fora do GitHub: notas, licenças, zip, instalador, `.deb`, somas e rascunho |

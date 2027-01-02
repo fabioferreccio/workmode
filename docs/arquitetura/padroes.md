@@ -61,6 +61,18 @@ Button({ disabled: Boolean(data.refusal), title: data.refusal }, "Compactar")
 Button({ disabled: data.distro === "running" }, "Compactar")
 ```
 
+### Os dados da tela têm tipo
+Um campo novo nasce em `app/src/screens.rs`, entra nas cenas de `screens_tests.rs` e só então é lido na página. As cenas do teste das páginas são
+gravadas a partir daí, com `WORKMODE_GRAVAR_AMOSTRAS=1`.
+
+### Cada arquivo é um módulo
+```js
+import { criar } from "./janela.js";   // Certo: dá para ver de onde veio
+export const telas = {};
+
+window.linha = () => {};               // Errado: global, e a outra janela pode ter a sua
+```
+
 ### Partes que se encaixam
 ```js
 // Certo

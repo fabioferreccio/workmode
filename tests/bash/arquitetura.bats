@@ -4,6 +4,7 @@
 setup() {
   ROOT="$BATS_TEST_DIRNAME/../.."; R="$BATS_TEST_TMPDIR"
   for crate in core platform cli app; do mkdir -p "$R/$crate"; cp "$ROOT/$crate/Cargo.toml" "$R/$crate"; cp -r "$ROOT/$crate/src" "$R/$crate"; done
+  cp -r "$ROOT/app/janela" "$R/app"
 }
 confere() { run python3 -B "$ROOT/tests/arquitetura.py" "$R"; }
 recusa() { confere; echo "$output"; [ "$status" -eq 1 ]; [[ "$output" == *"$1"* ]]; }
@@ -41,4 +42,13 @@ depende() { sed -i "s|^\[dependencies\]|&\n$2|" "$R/$1/Cargo.toml"; }
 }
 @test "arquitetura: unsafe só nos dois arquivos do Windows" {
   no_codigo platform/src/linux.rs 'fn x() { unsafe { y() } }'; recusa "platform/src/linux.rs: unsafe fora"
+}
+@test "arquitetura: as janelas não voltam a dividir o mesmo espaço de nomes" {
+  echo 'window.linha = () => {};' >> "$R/app/janela/detalhes.js"; recusa "app/janela/detalhes.js: linha ficou global"
+  echo 'window.outra = 1;' >> "$R/app/janela/inicio.js"; recusa "app/janela/inicio.js: outra ficou global"
+  echo 'telas.welcome = () => {};' >> "$R/app/janela/detalhes.js"; recusa "app/janela/preparar.js: a tela welcome já está em detalhes.js"
+}
+@test "arquitetura: arquivo de janela fora dos módulos é recusado" {
+  touch "$R/app/janela/solto.js"; recusa "app/janela/solto.js: ninguém importa"
+  sed -i 's|</head>|<script defer src="solto.js"></script></head>|' "$R/app/janela/index.html"; recusa "só carrega inicio.js, como módulo"
 }

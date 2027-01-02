@@ -2,8 +2,9 @@
 //! quando parar é decisão do `core`.
 
 use crate::pane::{Closed, Page, Pane};
+use crate::screens::{Screen, Tone};
 use crate::settings;
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::path::{Path, PathBuf};
 use workmode_core::preparation::draft::{self, Answers, Computer, System};
 use workmode_core::preparation::setup::{self, End, Host, Report, Talk};
@@ -98,7 +99,7 @@ impl<P: Page, G: Ground> Wizard<P, G> {
                             Ok(()) => "Nada ficou agendado. Abra esta janela de novo quando quiser continuar.".into(),
                             Err(error) => error,
                         };
-                        self.pane.show(&end("Continuação cancelada", "ok", &[text], &[], &[]));
+                        self.pane.show(&end("Continuação cancelada", Tone::Ok, &[text], &[], &[]));
                         self.pane.wait(&[])?;
                     }
                     _ => break,
@@ -120,12 +121,11 @@ impl<P: Page, G: Ground> Wizard<P, G> {
             let path = if std::mem::take(&mut create) {
                 self.create()?
             } else {
-                self.pane.show(&json!({
-                    "kind": "welcome",
-                    "existing": existing.as_ref().map(|path| path.display().to_string()),
-                    "windows": cfg!(windows),
-                    "error": problem.take(),
-                }));
+                self.pane.show(&Screen::Welcome {
+                    existing: existing.as_ref().map(|path| path.display().to_string()),
+                    windows: cfg!(windows),
+                    error: problem.take(),
+                });
                 let answer = self.pane.wait(&["use", "pick", "new"])?;
                 match answer["kind"].as_str() {
                     Some("use") => existing.clone(),
@@ -150,21 +150,20 @@ impl<P: Page, G: Ground> Wizard<P, G> {
         let computer = match self.ground.computer() {
             Ok(computer) => computer,
             Err(error) => {
-                self.pane.show(&end("Não deu para começar", "error", &[error], &[], &["back"]));
+                self.pane.show(&end("Não deu para começar", Tone::Error, &[error], &[], &["back"]));
                 self.pane.wait(&["back"])?;
                 return Ok(None);
             }
         };
         let (mut mode, mut answers, mut errors) = (Mode::Primary, Answers::new(), vec![]);
         loop {
-            self.pane.show(&json!({
-                "kind": "form",
-                "windows": computer.system == System::Windows,
-                "secondary": mode == Mode::Secondary,
-                "questions": draft::questions(&computer, mode),
-                "answers": answers,
-                "errors": errors,
-            }));
+            self.pane.show(&Screen::Form {
+                windows: computer.system == System::Windows,
+                secondary: mode == Mode::Secondary,
+                questions: draft::questions(&computer, mode),
+                answers: answers.clone(),
+                errors: std::mem::take(&mut errors),
+            });
             let answer = self.pane.wait(&["mode", "save", "back"])?;
             let kind = answer["kind"].as_str().unwrap_or_default();
             if kind == "back" {
@@ -176,7 +175,6 @@ impl<P: Page, G: Ground> Wizard<P, G> {
                 // Os padrões mudam com o tipo da conta; fica só o que a pessoa escreveu e ainda existe
                 let keys: Vec<_> = draft::questions(&computer, mode).into_iter().map(|question| question.key).collect();
                 answers.retain(|key, _| keys.contains(&key.as_str()));
-                errors.clear();
                 continue;
             }
             let saved = draft::draft(&computer, mode, &answers).and_then(|text| {
@@ -192,7 +190,7 @@ impl<P: Page, G: Ground> Wizard<P, G> {
     }
 
     /// Prepara e liga. Devolve a última tela e se há uma continuação agendada.
-    fn prepare(&mut self, path: &Path) -> (Value, bool) {
+    fn prepare(&mut self, path: &Path) -> (Screen, bool) {
         let result = workmode_platform::load_profile(path).and_then(|profile| {
             let mut host = self.ground.host(path, &profile)?;
             Ok((setup::prepare(host.as_mut(), self, &profile)?, profile))
@@ -200,31 +198,31 @@ impl<P: Page, G: Ground> Wizard<P, G> {
         let (finish, profile) = match result {
             Ok(result) => result,
             Err(error) => {
-                return (end("Não foi possível continuar", "error", &[error], &[], &["retry", "back"]), false);
+                return (end("Não foi possível continuar", Tone::Error, &[error], &[], &["retry", "back"]), false);
             }
         };
         let lines = text::setup_end(&finish);
         match finish {
-            End::Cancelled => (end("Você parou a preparação", "warning", &lines, &[], &["back"]), false),
+            End::Cancelled => (end("Você parou a preparação", Tone::Warning, &lines, &[], &["back"]), false),
             End::Stuck { why, left } => {
                 let last = lines.last().cloned().unwrap_or_default();
-                (end("Ainda falta algo", "warning", &[why, last], &left, &["retry", "back"]), false)
+                (end("Ainda falta algo", Tone::Warning, &[why, last], &left, &["retry", "back"]), false)
             }
             End::Restart { not_scheduled } => {
                 let scheduled = not_scheduled.is_none();
-                let buttons: &[&str] = if scheduled { &["forget"] } else { &[] };
-                (end("Falta reiniciar o Windows", "warning", &lines, &[], buttons), scheduled)
+                let buttons: &[&'static str] = if scheduled { &["forget"] } else { &[] };
+                (end("Falta reiniciar o Windows", Tone::Warning, &lines, &[], buttons), scheduled)
             }
             End::Ready { left } => {
                 let screen = match self.turn_on(&profile) {
                     Ok(()) => {
                         let text =
                             "O ambiente está ligado. Daqui em diante, use o ícone do Workmode ao lado do relógio.";
-                        end("Tudo pronto", "ok", &[text.into()], &left, &[])
+                        end("Tudo pronto", Tone::Ok, &[text.into()], &left, &[])
                     }
                     Err(error) => {
                         let text = format!("O computador está preparado, mas o ambiente não ligou: {error}");
-                        end("Não foi possível ligar", "error", &[text], &left, &["retry"])
+                        end("Não foi possível ligar", Tone::Error, &[text], &left, &["retry"])
                     }
                 };
                 (screen, false)
@@ -254,7 +252,7 @@ impl<P: Page, G: Ground> Talk for Wizard<P, G> {
     }
 
     fn review(&mut self, report: &Report) -> Option<Vec<String>> {
-        self.pane.show(&json!({ "kind": "review", "items": setup::shown(&report.items), "manual": report.manual }));
+        self.pane.show(&Screen::Review { items: setup::shown(&report.items), manual: report.manual });
         let answer = self.pane.wait(&["apply", "back"]).ok()?;
         if answer["kind"] == "back" {
             return None;
@@ -269,8 +267,9 @@ impl<P: Page, G: Ground> Talk for Wizard<P, G> {
     }
 }
 
-fn end(title: &str, tone: &str, lines: &[String], left: &[setup::Item], buttons: &[&str]) -> Value {
-    json!({ "kind": "end", "title": title, "tone": tone, "lines": lines, "items": setup::shown(left), "buttons": buttons })
+fn end(title: &str, tone: Tone, lines: &[String], left: &[setup::Item], buttons: &[&'static str]) -> Screen {
+    let (title, lines) = (title.into(), lines.to_vec());
+    Screen::End { title, tone, lines, items: setup::shown(left), buttons: buttons.to_vec() }
 }
 
 #[cfg(test)]

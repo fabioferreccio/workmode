@@ -4,6 +4,7 @@
 use crate::details::CHANGED;
 use crate::pane::{Closed, Page, Pane};
 use crate::profiles;
+use crate::screens::{self, OllamaChoice, Outcome, Saved, Screen};
 use crate::settings;
 use crate::wizard::CREATE;
 use serde_json::{Value, json};
@@ -53,18 +54,16 @@ impl<P: Page, S: System> Preferences<P, S> {
         self.pane.wait(&["ready"])?;
         // O que a pessoa mudou e ainda não salvou: só os campos mudados
         let mut draft = json!({});
-        let mut result = Value::Null;
+        let mut result = None;
         let mut shown = Value::Null;
         // Perguntar leva cerca de um segundo: só ao abrir e depois de mudar
         let mut ollama = self.ollama();
         loop {
-            let mut screen = self.screen(&draft);
-            screen["ollama"] = ollama.clone();
-            screen["result"] = result.take();
+            let screen = self.screen(&draft, ollama.clone(), result.take());
             // Ao voltar para a janela sem novidade, redesenhar só tiraria o foco do lugar
-            if screen != shown {
+            if json!(screen) != shown {
                 self.pane.show(&screen);
-                shown = screen;
+                shown = json!(screen);
             }
             let answer = self.pane.wait(&["focus", "pick", "new", "activate", "ollama", "save"])?;
             if answer["draft"].is_object() {
@@ -73,32 +72,32 @@ impl<P: Page, S: System> Preferences<P, S> {
             match answer["kind"].as_str() {
                 Some("pick") => {
                     if let Some(path) = self.pane.pick_profile() {
-                        result = self.activate(&path);
+                        result = Some(self.activate(&path));
                     }
                     shown = Value::Null;
                 }
                 Some("activate") => {
-                    result = self.activate(Path::new(answer["path"].as_str().unwrap_or_default()));
+                    result = Some(self.activate(Path::new(answer["path"].as_str().unwrap_or_default())));
                     shown = Value::Null;
                 }
                 // O início automático voltou, e a pessoa pediu para tirá-lo de novo
                 Some("ollama") => {
-                    result = match self.control_ollama(true) {
-                        Ok(()) => json!({ "tone": "ok", "text": "O Ollama não inicia mais com o sistema." }),
-                        Err(error) => json!({ "tone": "error", "text": error }),
-                    };
+                    result = Some(match self.control_ollama(true) {
+                        Ok(()) => Outcome::ok("O Ollama não inicia mais com o sistema."),
+                        Err(error) => Outcome::error(error),
+                    });
                     ollama = self.ollama();
                     shown = Value::Null;
                 }
                 Some("new") => self.system.start(CREATE),
                 Some("save") => {
-                    result = match self.save(&draft) {
+                    result = Some(match self.save(&draft) {
                         Ok(()) => {
                             draft = json!({});
-                            json!({ "tone": "ok", "text": "Alterações salvas." })
+                            Outcome::ok("Alterações salvas.")
                         }
-                        Err(error) => json!({ "tone": "error", "text": error }),
-                    };
+                        Err(error) => Outcome::error(error),
+                    });
                     ollama = self.ollama();
                     // Mesmo com erro, parte pode ter sido gravada
                     self.system.start(CHANGED);
@@ -109,50 +108,37 @@ impl<P: Page, S: System> Preferences<P, S> {
         }
     }
 
-    fn screen(&self, draft: &Value) -> Value {
+    fn screen(&self, draft: &Value, ollama: Option<OllamaChoice>, result: Option<Outcome>) -> Screen {
         let saved = settings::read(&self.file);
-        let profiles = profiles::known(&self.file, self.system.profiles().as_deref());
-        let profiles: Vec<_> = profiles
-            .iter()
-            .map(|known| {
-                json!({
-                    "path": known.path.to_string_lossy(),
-                    "name": known.name(),
-                    "current": known.current,
-                    "summary": known.profile.as_ref().ok().map(profiles::summary),
-                    "error": known.profile.as_ref().err(),
-                })
-            })
-            .collect();
-        json!({
-            "kind": "settings",
-            "tab": self.tab,
-            "windows": cfg!(windows),
-            "saved": {
-                "startup": self.system.opens_at_login(),
-                "turnOn": saved.turn_on,
-                "automation": saved.automation,
+        Screen::Settings(Box::new(screens::Settings {
+            tab: self.tab,
+            windows: cfg!(windows),
+            saved: Saved {
+                startup: self.system.opens_at_login(),
+                turn_on: saved.turn_on,
+                automation: saved.automation,
             },
-            "draft": draft,
-            "profiles": profiles,
-        })
+            draft: draft.clone(),
+            profiles: profiles::known(&self.file, self.system.profiles().as_deref()),
+            ollama,
+            result,
+        }))
     }
 
-    /// `choice`: "workmode" ou "system". Vazio quando o Ollama não inicia sozinho e ninguém cuida dele.
-    fn ollama(&self) -> Value {
+    /// Vazio se o Ollama não existe neste computador.
+    fn ollama(&self) -> Option<OllamaChoice> {
         match self.system.ollama() {
-            Ok(None) => Value::Null,
-            Ok(Some(server)) => json!({
-                "choice": match (server.managed, server.at_login) {
+            Ok(server) => server.map(|server| OllamaChoice {
+                choice: match (server.managed, server.at_login) {
                     (true, _) => "workmode",
                     (false, true) => "system",
                     (false, false) => "",
                 },
-                "cameBack": server.came_back(),
-                "systemWide": server.system_wide,
-                "refusal": server.refusal,
+                came_back: server.came_back(),
+                system_wide: server.system_wide,
+                refusal: server.refusal,
             }),
-            Err(error) => json!({ "choice": "", "refusal": error }),
+            Err(error) => Some(OllamaChoice { refusal: Some(error), ..OllamaChoice::default() }),
         }
     }
 
@@ -163,12 +149,12 @@ impl<P: Page, S: System> Preferences<P, S> {
     }
 
     /// Vale na hora, sem esperar o "Salvar": é um clique só.
-    fn activate(&self, path: &Path) -> Value {
+    fn activate(&self, path: &Path) -> Outcome {
         let result = profiles::choose(&self.file, path);
         if result.is_ok() {
             self.system.start(CHANGED);
         }
-        result.unwrap_or_else(|error| json!({ "tone": "error", "text": error }))
+        result.unwrap_or_else(Outcome::error)
     }
 
     fn save(&self, draft: &Value) -> Result<(), String> {
