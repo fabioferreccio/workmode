@@ -3,6 +3,7 @@
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
+use workmode_core::routine::Automation;
 
 /// Quantos perfis usados antes continuam na lista.
 const RECENT: usize = 5;
@@ -14,6 +15,8 @@ pub struct Settings {
     pub recent: Vec<PathBuf>,
     /// Liga o ambiente quando o Workmode é aberto pelo sistema, ao entrar na conta.
     pub turn_on: bool,
+    /// Pausar ou desligar sozinho.
+    pub automation: Automation,
 }
 
 /// Vale o padrão para o que faltar ou não puder ser lido: no pior caso, basta escolher o perfil de novo.
@@ -23,6 +26,11 @@ pub fn read(file: &Path) -> Settings {
         profile: value["profile"].as_str().map(PathBuf::from),
         recent: value["recent"].as_array().into_iter().flatten().filter_map(Value::as_str).map(PathBuf::from).collect(),
         turn_on: value["turnOnAtStartup"] == true,
+        // Um valor que não dá para usar desliga tudo: nada age sozinho por engano
+        automation: serde_json::from_value::<Automation>(value["automation"].clone())
+            .ok()
+            .filter(|automation| automation.check().is_ok())
+            .unwrap_or_default(),
     }
 }
 
@@ -51,6 +59,25 @@ pub fn save_turn_on(file: &Path, on: bool) -> Result<(), String> {
     change(file, &[("turnOnAtStartup", json!(on))])
 }
 
+pub fn save_automation(file: &Path, automation: &Automation) -> Result<(), String> {
+    automation.check()?;
+    change(file, &[("automation", json!(automation))])
+}
+
+/// Onde ficam, para a CLI: a pasta que a bandeja usa, pelo identificador dela.
+pub fn file() -> Result<PathBuf, String> {
+    let folder = |name: &str| std::env::var_os(name).map(PathBuf::from).filter(|path| path.is_absolute());
+    let base = if cfg!(windows) {
+        folder("APPDATA")
+    } else {
+        folder("XDG_CONFIG_HOME").or_else(|| folder("HOME").map(|home| home.join(".config")))
+    };
+    Ok(base.ok_or("não foi possível localizar a pasta de preferências desta conta")?.join(TRAY).join("bandeja.json"))
+}
+
+/// O "identifier" de `app/tauri.conf.json`.
+const TRAY: &str = "dev.workmode.bandeja";
+
 fn value(file: &Path) -> Value {
     fs::read_to_string(file).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default()
 }
@@ -77,6 +104,10 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_cli_e_a_bandeja_usam_o_mesmo_arquivo() {
+        assert!(include_str!("../../app/tauri.conf.json").contains(&format!("\"identifier\": \"{TRAY}\"")));
+    }
+    #[test]
     fn cada_gravacao_muda_so_o_seu_campo_e_entende_o_arquivo_antigo() {
         let folder = std::env::temp_dir().join(format!("workmode-preferencias-{}", std::process::id()));
         let file = folder.join("nova/bandeja.json");
@@ -97,6 +128,12 @@ mod tests {
         assert_eq!(settings.recent, ["/7.json", "/8.json", "/6.json", "/5.json", "/4.json"].map(PathBuf::from));
         assert!(fs::read_to_string(&file).unwrap().contains(r#""futuro":1"#));
         assert_eq!(fs::read_dir(file.parent().unwrap()).unwrap().count(), 1, "não sobra arquivo temporário");
+        // Valor que não dá para usar desliga a automação, sem levar o resto junto
+        let automation = Automation { off_with_sessions: true, ..Automation::default() };
+        save_automation(&file, &automation).unwrap();
+        assert_eq!(read(&file).automation, automation);
+        change(&file, &[("automation", json!({ "idle": { "on": true, "minutes": 0 } }))]).unwrap();
+        assert!(read(&file).automation == Automation::default() && read(&file).turn_on);
         // Ilegível vale como novo
         fs::write(&file, "[1").unwrap();
         save_turn_on(&file, true).unwrap();

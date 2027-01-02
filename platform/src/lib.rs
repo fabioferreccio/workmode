@@ -5,6 +5,7 @@ mod common;
 #[cfg(windows)]
 mod disk;
 mod linux;
+pub mod settings;
 mod setup;
 mod system;
 mod windows;
@@ -14,6 +15,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use system::System;
 use workmode_core::draft::{self, Computer};
+use workmode_core::routine::Clock;
 use workmode_core::setup::Host;
 use workmode_core::{Platform, Profile};
 
@@ -107,6 +109,24 @@ pub fn setup(path: &Path, profile: &Profile, door: Door) -> Result<Box<dyn Host>
     }))
 }
 
+/// O relógio desta conta, no fuso dela.
+pub fn clock() -> Option<Clock> {
+    #[cfg(windows)]
+    return Some(apps::clock());
+    #[cfg(not(windows))]
+    {
+        let output = system::Real::new().run("date", &["+%Y%m%d %u %H %M"], Duration::from_secs(5)).ok()?;
+        read_clock(&String::from_utf8_lossy(&output.stdout))
+    }
+}
+
+#[cfg_attr(windows, allow(dead_code))]
+fn read_clock(text: &str) -> Option<Clock> {
+    let [day, weekday, hour, minute] = text.split_whitespace().collect::<Vec<_>>()[..] else { return None };
+    let minute = hour.parse::<u16>().ok()? * 60 + minute.parse::<u16>().ok()?;
+    Some(Clock { day: day.parse().ok()?, weekday: weekday.parse().ok()?, minute })
+}
+
 /// Nome da continuação agendada. O instalador usa o mesmo para apagá-la ao desinstalar.
 const RESUME: &str = "WorkmodePreparar";
 
@@ -192,6 +212,13 @@ mod tests {
         assert!(
             hooks.contains(&format!("DeleteRegValue HKCU \"{}\" \"{RESUME}\"", &setup::RUN_ONCE["HKCU\\".len()..]))
         );
+    }
+    #[test]
+    fn relogio_desta_conta() {
+        assert_eq!(read_clock("20270101 5 19 05\n"), Some(Clock { day: 20_270_101, weekday: 5, minute: 1145 }));
+        assert_eq!(read_clock("erro"), None);
+        let now = clock().unwrap();
+        assert!(now.day > 20_260_000 && (1..=7).contains(&now.weekday) && now.minute < 1440, "{now:?}");
     }
     #[test]
     fn so_a_resposta_clara_muda_o_icone() {

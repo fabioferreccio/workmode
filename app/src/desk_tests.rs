@@ -7,6 +7,7 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use workmode_core::reclaim::{Answer, Step};
+use workmode_core::routine::{Automation, Daily, Idle};
 use workmode_core::{Action, Container, Distro, Glance, Lock, Session, SessionKind, Snapshot};
 
 const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../config/primary.example.json");
@@ -66,6 +67,9 @@ struct World {
     entered: usize,
     /// Consultas leves.
     glances: usize,
+    /// Há quanto tempo ninguém digita, e quanto o ambiente já trabalhou.
+    keyboard: Duration,
+    processor: Duration,
 }
 
 #[derive(Clone)]
@@ -90,6 +94,12 @@ impl Platform for Fake {
     }
     fn measure_after_off(&self) -> Result<Usage, String> {
         self.measure()
+    }
+    fn keyboard_idle(&self) -> Result<Duration, String> {
+        Ok(self.0.lock().unwrap().keyboard)
+    }
+    fn processor_used(&self) -> Result<Duration, String> {
+        Ok(self.0.lock().unwrap().processor)
     }
     fn lock(&self) -> Result<Lock, String> {
         if self.0.lock().unwrap().locked { Err("outra operação em andamento".into()) } else { Ok(Box::new(())) }
@@ -129,6 +139,8 @@ struct Setup {
     world: Arc<Mutex<World>>,
     during: Rc<RefCell<Option<During>>>,
     folder: PathBuf,
+    /// Minutos desde a abertura.
+    clock: Arc<AtomicUsize>,
 }
 impl Drop for Setup {
     fn drop(&mut self) {
@@ -175,13 +187,22 @@ fn setup(distro: Distro) -> Setup {
         fails_at: None,
         entered: 0,
         glances: 0,
+        keyboard: Duration::ZERO,
+        processor: Duration::ZERO,
     }));
     let screen = FakeScreen::default();
     let (seen, during) = (screen.0.clone(), screen.1.clone());
     let fake = Fake(world.clone());
     let open: Open = Box::new(move |_| Ok(Box::new(fake.clone())));
-    let desk = Desk::new(screen, open, folder.join("nova/bandeja.json"));
-    Setup { desk, seen, world, during, folder }
+    let clock = Arc::new(AtomicUsize::new(0));
+    let passed = clock.clone();
+    let time = Box::new(move || {
+        let minutes = passed.load(Ordering::Relaxed);
+        let clock = Clock { day: 1 + minutes as u32 / 1440, weekday: 5, minute: ((1080 + minutes) % 1440) as u16 };
+        (Duration::from_secs(60 * minutes as u64), Some(clock))
+    });
+    let desk = Desk::new(screen, open, folder.join("nova/bandeja.json")).with_time(time);
+    Setup { desk, seen, world, during, folder, clock }
 }
 fn with_profile(distro: Distro) -> Setup {
     let setup = setup(distro);
@@ -616,4 +637,83 @@ fn o_icone_acompanha_o_estado_e_nao_muda_no_meio_da_operacao() {
     let faces: Vec<_> = tray.seen.borrow().menus.iter().map(|menu| menu.face).collect();
     let (last, before) = faces.split_last().unwrap();
     assert!(*last == Face::Off && before.iter().all(|face| *face == Face::On), "{faces:?}");
+}
+
+/// Passa o tempo com a bandeja aberta, minuto a minuto, a partir das 18:00 de uma sexta-feira.
+fn pass(tray: &mut Setup, minutes: u64, away: bool) {
+    for _ in 0..minutes {
+        let keyboard =
+            if away { tray.world.lock().unwrap().keyboard + Duration::from_secs(60) } else { Duration::ZERO };
+        tray.world.lock().unwrap().keyboard = keyboard;
+        tray.clock.fetch_add(1, Ordering::Relaxed);
+        tray.desk.refresh();
+        tray.desk.automate();
+    }
+}
+fn automated(distro: Distro, automation: &Automation) -> Setup {
+    let mut tray = with_profile(distro);
+    settings::save_automation(&tray.settings(), automation).unwrap();
+    tray.desk.start();
+    tray
+}
+fn idle(act: Act) -> Automation {
+    Automation { idle: Idle { on: true, minutes: 30, act }, ..Automation::default() }
+}
+
+#[test]
+fn sem_uso_so_pausa_uma_vez_e_nao_fecha_nada() {
+    let mut tray = automated(Distro::Running, &idle(Act::Pause));
+    pass(&mut tray, 35, false);
+    pass(&mut tray, 30, true);
+    assert!(tray.done().is_empty());
+    pass(&mut tray, 45, true);
+    assert!(matches!(&tray.done()[..], [Action::StopContainer { name, .. }] if name == "db"), "{:?}", tray.done());
+    assert!(tray.told().starts_with("30 minutos sem uso.") && tray.told().contains("Ambiente pausado."));
+    assert_eq!(tray.seen.borrow().told.len(), 1);
+}
+#[test]
+fn desligar_sozinho_com_sessao_aberta_vira_pausa() {
+    let mut tray = automated(Distro::Running, &idle(Act::Off));
+    pass(&mut tray, 45, true);
+    assert!(!tray.done().iter().any(|action| matches!(action, Action::TerminateDistro { .. })));
+    assert!(tray.told().contains("porque há sessões abertas"), "{}", tray.told());
+
+    // Sem sessão aberta, ou com a permissão da pessoa, desliga
+    for allowed in [false, true] {
+        let mut tray = automated(Distro::Running, &Automation { off_with_sessions: allowed, ..idle(Act::Off) });
+        if !allowed {
+            tray.world.lock().unwrap().snapshot.sessions.clear();
+        }
+        pass(&mut tray, 45, true);
+        assert!(matches!(tray.done().last(), Some(Action::TerminateDistro { .. })), "{allowed}");
+        assert_eq!((tray.menu().face, tray.seen.borrow().asked_off.len()), (Face::Off, 0));
+    }
+}
+#[test]
+fn rotina_do_horario_age_mesmo_com_a_pessoa_presente_e_uma_vez() {
+    let daily = Daily { on: true, time: "18:30".into(), ..Daily::default() };
+    let mut tray = automated(Distro::Running, &Automation { daily, ..Automation::default() });
+    pass(&mut tray, 29, false);
+    assert!(tray.done().is_empty());
+    pass(&mut tray, 35, false);
+    assert!(tray.done().len() == 1 && tray.told().starts_with("Horário da rotina: 18:30."), "{}", tray.told());
+}
+#[test]
+fn automacao_desligada_ambiente_desligado_ou_ocupado_nao_faz_nada() {
+    let daily = Daily { on: true, time: "18:30".into(), act: Act::Off, ..Daily::default() };
+    let both = Automation { daily, ..idle(Act::Off) };
+    for (distro, automation) in [(Distro::Running, &Automation::default()), (Distro::Stopped, &both)] {
+        let mut tray = automated(distro, automation);
+        pass(&mut tray, 45, true);
+        assert!(tray.done().is_empty() && tray.seen.borrow().told.is_empty());
+    }
+    // A outra operação termina um minuto depois do horário: a rotina ainda vale
+    let mut tray = automated(Distro::Running, &both);
+    pass(&mut tray, 29, false);
+    tray.world.lock().unwrap().locked = true;
+    pass(&mut tray, 2, false);
+    assert!(tray.done().is_empty());
+    tray.world.lock().unwrap().locked = false;
+    pass(&mut tray, 1, false);
+    assert!(!tray.done().is_empty());
 }

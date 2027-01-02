@@ -159,6 +159,7 @@ impl System for Fake {
                     "C:\\Users\\Conta Fictícia\\wsl\\ext4.vhdx\r\n{size}\r\n1073741824\r\nFalse\r\nC:\\Users\\Conta Fictícia\r\n"
                 ))
             }
+            ("powershell.exe", [.., command]) if command.contains("PercentProcessorTime") => ok("15000000\r\n"),
             ("powershell.exe", _) => ok(machine.memory),
             _ => panic!("pedido inesperado: {call}"),
         }
@@ -195,6 +196,9 @@ impl System for Fake {
         machine.calls.push("compactar".into());
         machine.disk_busy = machine.disk_busy.saturating_sub(1);
         Ok(machine.disk_busy == 0)
+    }
+    fn keyboard_idle(&self) -> Result<Duration, String> {
+        Ok(Duration::from_secs(90))
     }
     fn lock(&self) -> Result<Lock, String> {
         Ok(Box::new(()))
@@ -319,6 +323,12 @@ fn compactar_recusa_com_a_distro_ligada_e_desiste_se_o_disco_nao_for_solto() {
     assert!(!shared.borrow().calls.iter().any(|call| call == "compactar"));
     let (mut windows, _) = start(Machine { disk_busy: 1000, ..machine() });
     assert!(disk::compact(&mut windows, &mut |_| {}).unwrap_err().contains("continua em uso"));
+}
+#[test]
+fn saber_se_o_ambiente_trabalha_nao_entra_na_distro() {
+    let (windows, shared) = start(Machine { running: vec!["Ubuntu"], processes: BUSY.into(), ..machine() });
+    assert_eq!(windows.processor_used(), Ok(Duration::from_millis(1500)));
+    assert!(!shared.borrow().calls.iter().any(|call| call.starts_with("wsl.exe")));
 }
 #[test]
 fn acompanhar_nao_acorda_a_placa_de_video() {

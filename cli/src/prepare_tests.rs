@@ -141,6 +141,9 @@ impl Desk for Scene {
     fn default_profile(&self) -> Result<PathBuf, String> {
         Ok(self.profile())
     }
+    fn settings(&self) -> Result<PathBuf, String> {
+        Ok(self.profile().with_file_name("bandeja.json"))
+    }
     fn host(&self, _: &Path, _: &Profile, _: bool) -> Result<Box<dyn Host>, String> {
         Ok(Box::new(self.pc.clone()))
     }
@@ -274,4 +277,36 @@ fn setup_mostra_cada_pendencia_do_ubuntu() {
     let out = scene.cli(&["setup"]).1;
     assert!(scene.asked[0].contains("Ubuntu: Nome e e-mail do Git"), "{:?}", scene.asked);
     assert!(out.contains("Ficou como estava") && !out.contains("Programas dentro"), "{out}");
+}
+
+#[test]
+fn automacao_mostra_muda_so_o_pedido_e_recusa_o_que_nao_entende() {
+    let mut scene = Scene::new("automacao", System::Windows);
+    let (code, out, _) = scene.cli(&["automation"]);
+    assert!(
+        code == 0 && out.contains("Sem uso: não faz nada.") && !out.contains("bandeja do Workmode aberta"),
+        "{out}"
+    );
+    assert_eq!(scene.cli(&["automation", "--idle", "45", "--dry-run"]).0, 2);
+    assert!(scene.cli(&["automation"]).1.contains("Sem uso: não faz nada."));
+    let (code, out, _) = scene.cli(&["automation", "--idle", "45", "--daily", "18:30", "--daily-action", "off"]);
+    assert_eq!(code, 0);
+    for text in ["depois de 45 minutos, pausa.", "às 18:30, de segunda a sexta, desliga; com sessão aberta, só pausa."]
+    {
+        assert!(out.contains(text), "{text}: {out}");
+    }
+    let (_, out, _) = scene.cli(&["automation", "--idle", "off", "--json"]);
+    let report: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(report["automation"]["idle"]["on"], false);
+    assert_eq!(
+        (&report["automation"]["daily"]["time"], &report["automation"]["offWithSessions"]),
+        (&"18:30".into(), &false.into())
+    );
+    for args in
+        [&["--idle", "1"][..], &["--idle", "x"], &["--daily", "25:00"], &["--days", "x"], &["--idle-action", "on"]]
+    {
+        assert_eq!(scene.cli(&[&["automation"], args].concat()).0, 1, "{args:?}");
+    }
+    assert!(scene.cli(&["automation"]).1.contains("às 18:30"));
+    assert_eq!(scene.cli(&["status", "--idle", "30"]).0, 1);
 }

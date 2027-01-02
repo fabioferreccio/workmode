@@ -2,4 +2,5 @@
 
 pub mod app;
 mod args;
+mod automation;
 pub mod prepare;

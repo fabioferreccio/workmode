@@ -1,10 +1,12 @@
 use crate::args::{self, Kind, Options, Request, Task};
+use crate::automation;
 use crate::prepare::{self, Desk};
 use serde::Serialize;
 use std::io::Write;
 use std::path::Path;
 use workmode_core::disk::{self, Compacted, Disk};
 use workmode_core::reclaim;
+use workmode_core::routine::Automation;
 use workmode_core::setup::Item;
 use workmode_core::single::{self, Target};
 use workmode_core::text::{self, Limit};
@@ -71,6 +73,9 @@ pub(crate) struct Report {
     /// Quanto de memória de vídeo voltou ao pausar ou desligar.
     #[serde(skip_serializing_if = "Option::is_none")]
     vram_freed_mb: Option<u64>,
+    /// As regras em vigor, no `automation`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) automation: Option<Automation>,
     /// O disco virtual do WSL, no `status` e no `compact --dry-run`.
     #[serde(skip_serializing_if = "Option::is_none")]
     disk: Option<Disk>,
@@ -122,6 +127,7 @@ impl Report {
             ranking: None,
             vram: None,
             vram_freed_mb: None,
+            automation: None,
             disk: None,
             compact: None,
             target: None,
@@ -166,6 +172,7 @@ pub fn run(
     let (json, wait) = match &request {
         Request::Run(options) => (options.json, false),
         Request::Prepare(options) => (options.json, options.wait),
+        Request::Automation(options) => (options.json, false),
         Request::Help | Request::Version => (false, false),
     };
     // Com --json, o texto para pessoas é descartado e só o relatório vai para a saída.
@@ -173,6 +180,7 @@ pub fn run(
     let text: &mut dyn Write = if json { &mut quiet } else { &mut *out };
     let result = match &request {
         Request::Prepare(options) => prepare::run(options, desk, open, text),
+        Request::Automation(options) => automation::run(options, desk, text),
         Request::Run(options) => execute(options, open, confirm, text),
         Request::Help | Request::Version => return 0,
     };

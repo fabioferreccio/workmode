@@ -33,7 +33,7 @@ workmode <stop|unload|end> <nome> --profile <arquivo.json> [--in <environment|co
 | `--yes` | Confirma o `off`, o `stop` e o `end` sem perguntar: o que não foi salvo se perde. O `on`, o `pause`, o `unload` e o `reclaim` aceitam a opção, mas nunca perguntam |
 | `--json` | Responde em JSON, em uma linha, e nunca pergunta |
 
-Valem para os comandos acima, com as exceções da tabela. Para criar o perfil e preparar o computador, veja [abaixo](#preparar-o-computador).
+Valem para os comandos acima, com as exceções da tabela. O `automation`, que não usa perfil, está [mais abaixo](#agir-sozinho). Para criar o perfil e preparar o computador, veja [abaixo](#preparar-o-computador).
 
 Passo a passo e solução de problemas: [usar a CLI](../guias/usar-a-cli.md).
 
@@ -151,6 +151,28 @@ Windows ([decisão 0022](../decisoes/0022-compactar-o-disco-do-wsl.md)):
 - Mede antes e depois e mostra quanto voltou. Pode levar minutos. Não abra o Ubuntu nem desligue o computador até terminar.
 - Com `--dry-run`, mostra o tamanho atual e se dá para compactar. Quanto volta só se sabe compactando.
 - No Linux nativo não há `.vhdx`: diz isso e sai com `0`.
+
+## Agir sozinho
+```
+workmode automation [--idle <minutos|off>] [--idle-action <pause|off>] [--daily <HH:MM|off>] [--daily-action <pause|off>]
+                    [--days <weekdays|all>] [--off-with-sessions <yes|no>] [--dry-run] [--json]
+```
+
+Sem opções, mostra as regras em vigor. Com elas, muda só o que foi pedido. São as mesmas da aba **Automação** das configurações, e
+**quem age é a bandeja**: com ela fechada, nada acontece ([decisão 0023](../decisoes/0023-pausar-sozinho.md)).
+
+| Opção | Padrão | O que faz |
+|---|---|---|
+| `--idle` | Desligada; 30 minutos | Age depois desse tempo, de 5 a 720 minutos, sem ninguém no teclado **e** com o ambiente parado |
+| `--daily` | Desligada; 19:00 | Age nesse horário, mesmo com você usando o computador. Só se a bandeja estava aberta quando ele passou |
+| `--days` | `weekdays` | De segunda a sexta (`weekdays`) ou todos os dias (`all`), para o `--daily` |
+| `--idle-action`, `--daily-action` | `pause` | `pause` para os contêineres e descarrega os modelos. `off` também desliga o ambiente |
+| `--off-with-sessions` | `no` | Com `no`, o `off` vira pausa se houver terminal, editor ou agente aberto. Com `yes`, **eles são fechados, e o que não foi salvo se perde** |
+
+- "Ambiente parado" é usar menos de um quarto de um núcleo do processador. Uma compilação conta como uso. No Linux nativo, conta o
+  computador todo.
+- No Linux, `--idle` depende do GNOME. Em outro ambiente gráfico, a bandeja avisa que a regra não funciona.
+- No Linux nativo o Workmode não lê sessões, e o `off` não fecha nenhuma.
 
 ## No Linux nativo
 Não há distro nem VM, e o Docker é da máquina toda. Por isso os comandos alcançam menos coisa

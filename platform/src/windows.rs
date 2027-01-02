@@ -41,6 +41,11 @@ const APPS: &str = "$ErrorActionPreference = 'Stop'; \
     ForEach-Object { '{0} {1}' -f $_.WorkingSetPrivate, $_.Name } } \
     catch { Get-Process | ForEach-Object { '{0} {1}' -f $_.WorkingSet64, $_.Name } }";
 
+/// Processador que a VM já usou, em unidades de 100 ns. Sem a VM, zero.
+const PROCESSOR: &str = "$ErrorActionPreference = 'Stop'; \
+    $vm = Get-CimInstance Win32_PerfRawData_PerfProc_Process -Filter \"Name LIKE 'vmmem%'\" -Property PercentProcessorTime; \
+    [uint64]($vm | Measure-Object PercentProcessorTime -Sum).Sum";
+
 /// Onde está o disco da distro, pelo registro do WSL: caminho, tamanho em bytes, espaço livre em bytes e se é esparso. O `{}` é a distro.
 const DISK: &str = "$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); \
     $entry = Get-ChildItem HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Lxss | Get-ItemProperty | \
@@ -305,6 +310,16 @@ impl<S: System> Platform for Windows<S> {
             Ok(all.into_iter().filter(|item| item.may_end && item.name.eq_ignore_ascii_case(name)).collect())
         };
         common::end(&self.system, find, |args, limit| self.exec(args, limit))
+    }
+
+    fn keyboard_idle(&self) -> Result<Duration, String> {
+        self.system.keyboard_idle()
+    }
+
+    fn processor_used(&self) -> Result<Duration, String> {
+        let output = self.powershell(PROCESSOR)?;
+        let units = String::from_utf8_lossy(&output.stdout).trim().parse::<u64>().ok().filter(|_| output.code == 0);
+        units.map(|units| Duration::from_micros(units / 10)).ok_or_else(|| reason(&output))
     }
 
     fn disk(&self) -> Result<Option<Disk>, String> {

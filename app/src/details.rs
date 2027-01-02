@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use workmode_core::reclaim::{self, Reclaimed};
 use workmode_core::text::{self, Limit};
-use workmode_core::{Command, Distro, Heavy, Loaded, Profile, Ranking, SessionKind, Snapshot, State, Usage};
+use workmode_core::{Command, Distro, Heavy, Loaded, Prepared, Profile, Ranking, SessionKind, Snapshot, State, Usage};
 
 /// Argumento que abre esta janela em vez da bandeja.
 pub const DETAILS: &str = "--detalhes";
@@ -125,7 +125,7 @@ impl<P: Page> Asker for Person<'_, P> {
         self.0.progress(text);
     }
 
-    fn confirm(&mut self, lines: &[String]) -> bool {
+    fn confirm(&mut self, _: &Prepared, lines: &[String]) -> bool {
         self.0.pane.show(&json!({ "kind": "confirm", "lines": lines }));
         self.0.pane.wait(&["confirm", "cancel"]).is_ok_and(|answer| answer["kind"] == "confirm")
     }
